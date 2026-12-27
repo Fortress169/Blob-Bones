@@ -69,7 +69,7 @@ footer .btn small{font:800 12px/1.1 Nunito,sans-serif;-webkit-text-stroke:0;text
 #powers{position:absolute;display:flex;gap:6px;justify-content:center;pointer-events:none}
 #powers .btn{--a:#b795ff;--b:#8557e8;--c:#5a34ab;pointer-events:auto;flex:1;max-width:33%;min-height:0;padding:0 0 1px;overflow:hidden;font-size:16px;gap:3px;-webkit-text-stroke-width:2.2px}
 #powers i{position:absolute;inset:0;background:#0c0713b3;transform-origin:left}#powers .ic,#powers b{position:relative;font-weight:400}
-#toast{position:absolute;z-index:6;left:0;right:0;bottom:calc(115px + env(safe-area-inset-bottom));max-width:560px;margin:auto;padding:3px 14px 5px;background:linear-gradient(90deg,#0000,var(--k) 7% 93%,#0000);--k:#6a42c4;font-family:var(--big);font-size:20px;line-height:1.15;text-align:center;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;opacity:0;transform:scaleX(.7);transition:opacity .15s,transform .2s;pointer-events:none}
+#toast{position:absolute;z-index:6;left:0;right:0;bottom:127px;max-width:560px;margin:auto;padding:2px 14px 4px;display:grid;place-items:center;background:linear-gradient(90deg,#0000,var(--k) 7% 93%,#0000);--k:#6a42c4;font-family:var(--big);font-size:20px;line-height:1.15;text-align:center;-webkit-text-stroke:4px var(--ink);paint-order:stroke fill;opacity:0;transform:scaleX(.7);transition:opacity .15s,transform .2s;pointer-events:none}
 #toast.on{opacity:1;transform:none}#toast.t-boss{--k:#d93b45}#toast.t-goal{--k:#c98a10}
 
 /* Fenster */

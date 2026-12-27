@@ -229,6 +229,7 @@ $('powers').addEventListener('click', e => {
   else if (game.power(id)) { toast(D.POWERS[id].name + '!'); save(); }
 });
 function place() {
+  const tip = $('hint').getBoundingClientRect(); $('toast').style.bottom = innerHeight - tip.bottom + 'px'; $('toast').style.minHeight = tip.height + 'px'; // Banner genau über der Tippzeile
   view.resize(); const c = $('game'), k = c.offsetWidth / D.W, b = $('powers').style;
   b.left = c.offsetLeft + 74 * k + 'px'; b.top = c.offsetTop + 3 * k + 'px'; b.width = 242 * k + 'px'; b.height = 42 * k + 'px';
 }
