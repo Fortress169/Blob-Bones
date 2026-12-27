@@ -1,40 +1,8 @@
-// Lädt Bilder aus assets/. Fehlt eins, wird die gezeichnete Platzhalterfigur benutzt.
-import { MONSTERS, HEROES } from './data.js';
+// Alle Figuren: zuerst das Bild aus der Sprite-Pipeline (sprites.js), sonst die gezeichnete Platzhalterfigur.
 import { INK, toon, shine } from './toon.js';
-const img = {};
-const files = {
-  ...Object.fromEntries(Object.keys(MONSTERS).map(k => [k, k])),
-  ...Object.fromEntries(Object.keys(HEROES).map(k => [k, 'hero_' + k])), minion: 'minion', dungeon: 'dungeon',
-};
-// Liste der vorhandenen Bilder steht in assets/list.json, z. B. ["slime","fire"]
-export async function loadArt() {
-  let list = [];
-  try { list = await (await fetch('assets/list.json')).json(); } catch { /* nur Platzhalter */ }
-  await Promise.all(Object.entries(files).filter(([, f]) => list.includes(f)).map(([k, f]) => new Promise(done => {
-    const i = new Image();
-    i.onload = () => { img[k] = k === 'dungeon' ? i : cutout(i); done(); };
-    i.onerror = done;
-    i.src = `assets/${f}.png`;
-  })));
-}
-// Entfernt den pinken Hintergrund und schneidet auf die Figur zu
-function cutout(i) {
-  const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
-  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0, S, S);
-  const px = g.getImageData(0, 0, S, S), d = px.data;
-  let x0 = S, y0 = S, x1 = 0, y1 = 0;
-  for (let n = 0; n < d.length; n += 4) {
-    const m = Math.min(d[n], d[n + 2]) - d[n + 1];
-    if (m > 40) { d[n + 3] *= Math.max(0, 1 - (m - 40) / 90); d[n] -= m * 0.8; d[n + 2] -= m * 0.8; }
-    if (d[n + 3] > 30) { const x = n / 4 % S, y = n / 4 / S | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
-  }
-  g.putImageData(px, 0, 0);
-  if (x1 <= x0) return c;
-  const s = Math.max(x1 - x0, y1 - y0) + 2, o = document.createElement('canvas'); o.width = o.height = s;
-  o.getContext('2d').drawImage(c, x0, y0, x1 - x0 + 1, y1 - y0 + 1, (s - (x1 - x0)) / 2, s - (y1 - y0) - 1, x1 - x0 + 1, y1 - y0 + 1);
-  return o;
-}
-export const background = () => img.dungeon;
+import { spriteOf, paintSprite } from './sprites.js';
+export { loadSprites, footing } from './sprites.js';
+export const background = () => spriteOf('dungeon')?.img;
 
 const shape = (g, fill, fn) => toon(g, fill, fn);
 const eyes = (g, x, y, r = 9, glow) => {
@@ -89,19 +57,23 @@ const GLOSS = {
   skeleton_mushroom: [[-12, -36, 8, 2.500, -0.3, 0.8]], bat_mushroom: [[-34, -24, 6, 3, -0.5, 0.7], [22, -26, 6, 3, -0.5, 0.7]], minion: [HEAD], knight: [HEAD, [-32, 2, 3, 6, 0.3, 0.7]], thief: [[-8, -34, 6, 3, -0.6, 0.6]], healer: [[-7, -38, 2.500, 7, 0.5, 0.8]], boss: [[-10, -29, 6, 2.500, -0.4, 0.9]],
 };
 // Jede Figur wird einmal groß gerendert (normal und ganz in Weiß) und danach nur noch kopiert
-const BOX = 136, RES = 2, cache = {};
+// und dabei auf ihren sichtbaren Teil zugeschnitten, denn durchsichtige Fläche kostet beim Kopieren genauso viel.
+const BOX = 176, RES = 2, FOOT = 43.68, cache = {};
 function sprite(key) {
   if (cache[key]) return cache[key];
-  const [c, w] = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = c.height = BOX * RES; return c; });
-  const g = c.getContext('2d'); g.scale(RES, RES); g.translate(BOX / 2, BOX / 2);
-  if (img[key]) g.drawImage(img[key], -52, -52, 104, 104); else { draw[key](g); for (const s of GLOSS[key] || []) shine(g, ...s); }
-  const h = w.getContext('2d'); h.drawImage(c, 0, 0); h.globalCompositeOperation = 'source-in'; h.fillStyle = '#fff'; h.fillRect(0, 0, w.width, w.height);
-  return cache[key] = { c, w };
+  const n = BOX * RES, f = document.createElement('canvas'); f.width = f.height = n;
+  const g = f.getContext('2d', { willReadFrequently: true }); g.scale(RES, RES); g.translate(BOX / 2, BOX / 2);
+  const s = spriteOf(key); if (s) paintSprite(g, s, 47, 104); else { draw[key](g); for (const s of GLOSS[key] || []) shine(g, ...s); }
+  const d = g.getImageData(0, 0, n, n).data; let x0 = n, y0 = n, x1 = 0, y1 = 0;
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+  x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); const pw = Math.min(n, x1 + 2) - x0, ph = Math.min(n, y1 + 2) - y0;
+  const [c, w] = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = pw; c.height = ph; c.getContext('2d').drawImage(f, -x0, -y0); return c; });
+  const h = w.getContext('2d'); h.globalCompositeOperation = 'source-in'; h.fillStyle = '#fff'; h.fillRect(0, 0, pw, ph);
+  return cache[key] = { c, w, x: x0 / RES - BOX / 2, y: y0 / RES - BOX / 2 - FOOT, sw: pw / RES, sh: ph / RES }; // Lage gemessen vom Fußpunkt
 }
 // white: 0 = normal, 1 = ganz weiß (Treffer, Level-Up)
 export function drawFigure(g, key, x, y, size, squash = 0, white = 0) {
-  const p = sprite(key), k = size / 104, w = BOX * k * (1 + squash), h = BOX * k * (1 - squash), foot = y + size * 0.42;
-  const top = foot - (BOX / 2 + 43.68) * k * (1 - squash);
-  g.drawImage(p.c, x - w / 2, top, w, h);
-  if (white > 0.02) { const a = g.globalAlpha; g.globalAlpha = a * Math.min(1, white); g.drawImage(p.w, x - w / 2, top, w, h); g.globalAlpha = a; }
+  const p = sprite(key), k = size / 104, kx = k * (1 + squash), ky = k * (1 - squash), l = x + p.x * kx, t = y + size * 0.42 + p.y * ky, w = p.sw * kx, h = p.sh * ky;
+  g.drawImage(p.c, l, t, w, h);
+  if (white > 0.02) { const a = g.globalAlpha; g.globalAlpha = a * Math.min(1, white); g.drawImage(p.w, l, t, w, h); g.globalAlpha = a; }
 }

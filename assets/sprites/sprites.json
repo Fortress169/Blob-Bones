@@ -1,0 +1,8 @@
+{
+  "active": ["slime", "fire", "skeleton"],
+  "tune": {
+    "slime": { "size": 1 },
+    "fire": { "size": 1 },
+    "skeleton": { "size": 1.02 }
+  }
+}

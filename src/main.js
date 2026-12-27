@@ -6,7 +6,7 @@ import { labCost, labTime, slotCost, raidHours, maxSpeed, startJob, settleLab } 
 import { waveGoals, listGoals, readyGoals, claim } from './goals.js';
 import { icon, loadIcons } from './icons.js';
 import { drawScene } from './scene.js';
-import { loadArt, drawFigure } from './art.js';
+import { loadSprites, drawFigure } from './art.js';
 
 const $ = id => document.getElementById(id), KEY = 'blob-bones';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -47,7 +47,7 @@ function overlay(name, html, wire = {}, kind = 'modal') {
   });
   for (const c of card.querySelectorAll('canvas[data-m]')) {
     c.width = c.height = 320; const g = c.getContext('2d'); g.scale(320 / 108, 320 / 108); drawFigure(g, c.dataset.m, 54, 54, 90);
-    if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#7fa6cf'; g.fillRect(0, 0, 108, 108); }
+    if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#4a4346'; g.fillRect(0, 0, 108, 108); }
   }
 }
 // Bausteine
@@ -56,7 +56,7 @@ const pic = (k, dark) => `<canvas data-m="${k}" data-dark="${dark ? 1 : 0}"></ca
 const money = (kind, n) => `<div class="chip">${icon(kind, 30)}<span>${short(Math.floor(n))}</span></div>`;
 const badge = n => n ? `<span class="badge">${n === true ? '!' : n}</span>` : '';
 const prize = (g, sep = ' ') => [g.gold && `${icon('coin', 16)}${short(g.gold)}`, g.shards && `${icon('shard', 16)}${g.shards}`].filter(Boolean).join(sep);
-const TINT = { dmg: '#ea4d52', mana: '#3f8dff', lives: '#74d133', raid: '#e29a3a', hole: '#cbb2ff', rush: '#74d133', time: '#59d3f7', auto: '#59d3f7', speed: '#8c5cf0', brood: '#8c5cf0', luck: '#f8eed8', cd: '#74d133', trap: '#ea4d52', blood: '#ffd0d0', greed: '#74d133', wild: '#cbb2ff' };
+const TINT = { dmg: '#9c2c2c', mana: '#2f5c94', lives: '#7a4a22', raid: '#8f5a26', hole: '#6e5a55', rush: '#7a4a22', time: '#3f6674', auto: '#3f6674', speed: '#96481f', brood: '#7a3a2c', luck: '#8d7f68', cd: '#5a6e34', trap: '#9c2c2c', blood: '#6b2326', greed: '#7a5a20', wild: '#7a3a2c' };
 const tile = (id, lv) => `<div class="tile" style="--t:${TINT[id]}">${icon(id, 36)}${lv === undefined ? '' : `<span class="lv">Stufe ${lv}</span>`}</div>`;
 const row = (id, name, n, desc, now, next, right) => `<div class="card row">${tile(id, n)}<div><b>${name}</b>${desc ? `<p>${desc}</p>` : ''}<p class="now">${nb(now)}${next ? ` <em>→ ${nb(next)}</em>` : ''}</p></div>${right}</div>`;
 const nb = t => t.replace(/ %/g, '\u00a0%'); // Zahl und Prozent bleiben zusammen
@@ -298,6 +298,6 @@ loadIcons();
 for (const e of document.querySelectorAll('[data-i]')) e.outerHTML = icon(e.dataset.i, { chest: 30, coin: 27, trap: 42, fight: 46, mana: 24, skull: 20 }[e.dataset.i] || 20);
 settleLab(meta);
 // Schrift abwarten (auch für die Zahlen im Spielfeld), aber höchstens kurz
-await Promise.all([loadArt(), Promise.race([document.fonts.load('40px Titan'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
+await Promise.all([loadSprites(), Promise.race([document.fonts.load('40px Titan'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
 buildPowers(); place(); requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
