@@ -1,30 +1,41 @@
 # Bilder für Blob & Bones
 
-Alle Figuren liegen als PNG in **`assets/sprites/`**. Der Dateiname ist der Asset-Key.
+Alle Figuren liegen in **`assets/sprites/`**. Der Dateiname ist der Asset-Key. Fehlt ein Bild, zeigt das Spiel die gezeichnete Figur.
 
-## Ein Bild austauschen
+## Weg 1: Animationsbogen (am schönsten)
 
-1. PNG unter dem Namen aus der Tabelle in `assets/sprites/` legen, z. B. `assets/sprites/slime.png`. Eine vorhandene Datei einfach überschreiben.
-2. Nur bei einer neuen Figur: ihren Key in `assets/sprites/sprites.json` bei `active` ergänzen.
+Ein Bild mit allen Posen, aufgebaut wie beim Schleim: 5 Reihen, links die Beschriftung.
 
-Fehlt ein Bild oder ist es kaputt, zeigt das Spiel weiter die gezeichnete Figur.
+| Reihe | Posen | Wann im Spiel |
+|---|---|---|
+| IDLE | 5 | steht auf dem Brett, winkt ab und zu |
+| ATTACK | 5 | bei jedem Schuss |
+| HIT / DAMAGE | 4 | nach dem Umsetzen betäubt |
+| MERGE / LEVEL UP | 4 | nach dem Verschmelzen (Pose 2 und 4) |
+| DEFEAT / DEATH | 4 | beim Freilassen |
 
-## So soll das PNG aussehen
+Daraus macht `python3 tools/sheet.py bogen.png <key>` den fertigen Atlas `<key>_sheet.webp` und `<key>_sheet.json`. Danach den Key in `sprites.json` bei `sheets` eintragen.
 
-- Quadratisch, am besten 1024 × 1024 (mindestens 512 × 512)
-- Transparenter Hintergrund. Einfarbiges Pink (#FF00FF) geht auch, das Spiel entfernt es.
-- Ganze Figur, leicht von oben gesehen, Füße unten. Rand ist egal, das Spiel schneidet ihn ab.
-- **Kein Bodenschatten im Bild.** Das Spiel misst die Standfläche und zeichnet den Schatten selbst.
+**Prompt**, den Schleim-Bogen als Stil- und Aufbau-Referenz mitgeben und `[MOTIV]` ersetzen:
+
+```
+Sprite sheet in exactly the same art style and layout as the reference image: [MOTIV]. Glossy hand-painted mobile game character, dark outline in the character's own color, big shiny eyes, soft highlights, rosy cheeks. Front view, slightly from above. Same character, same size and same ground line in every pose. 5 rows: IDLE (5 poses), ATTACK (5), HIT / DAMAGE (4), MERGE / LEVEL UP (4), DEFEAT / DEATH (4). Aspect ratio 4:3. Plain solid magenta background (#FF00FF), no pink on the character, no ground shadows, no glow or aura around the character.
+```
+
+## Weg 2: Einzelbild
+
+1. PNG als `assets/sprites/<key>.png` ablegen, quadratisch, am besten 1024 × 1024.
+2. Key in `sprites.json` bei `active` ergänzen.
+
+Hintergrund transparent oder pink (#FF00FF), kein Bodenschatten im Bild, Füße unten. Rand und Schatten übernimmt das Spiel.
 
 ## Keys
 
-`TEST` = Platzhalterbild liegt schon da, einfach überschreiben.
-
 | Datei | Figur | `[MOTIV]` für den Prompt |
 |---|---|---|
-| `slime.png` TEST | Schleim | `a round glossy green slime with a cheeky grin and small bubbles inside` |
-| `fire.png` TEST | Feuergeist | `a small living flame spirit, orange and yellow, cheeky face` |
-| `skeleton.png` TEST | Skelett | `a small chubby skeleton warrior with a big skull, glowing ember eyes and an oversized sword` |
+| `slime` ✔ Bogen vorhanden | Schleim | `a round glossy green slime with a cheeky grin and small bubbles inside` |
+| `fire.png` | Feuergeist | `a small living flame spirit, orange and yellow, cheeky face` |
+| `skeleton.png` | Skelett | `a small chubby skeleton warrior with a big skull, glowing ember eyes and an oversized sword` |
 | `bat.png` | Fledermaus | `a chubby dark violet bat with big ears, spread wings and tiny fangs` |
 | `mushroom.png` | Pilzling | `a grumpy little mushroom creature with a red spotted cap and stubby legs` |
 | `hybrid_lava.png` | Lavaschleim | `a slime made of glowing lava with cracked dark rock plates` |
@@ -43,20 +54,18 @@ Fehlt ein Bild oder ist es kaputt, zeigt das Spiel weiter die gezeichnete Figur.
 | `hero_healer.png` | Heiler | `a plump human healer in white robes with a pointed hood and a green cross` |
 | `hero_boss.png` | Ritterkönig | `a huge pompous knight king with a golden crown, golden armor and a red cape` |
 
-## Prompt
-
-Mach zuerst `slime.png` und nutze es danach als Referenzbild, damit der Stil gleich bleibt.
+## Prompt für ein Einzelbild
 
 ```
-Cute but mischievous mobile game character, [MOTIV]. Polished 3D render, chunky toy-like shapes, soft rounded forms, glossy material, big expressive eyes, readable at very small size. Warm key light from the upper left, subtle red torch rim light from the right. Full body, three-quarter front view, seen slightly from above, centered, single character. Plain solid magenta background (#FF00FF), no pink or magenta on the character, no ground shadow, no text. Square 1:1.
+[MOTIV], in exactly the same art style as the reference image. Glossy hand-painted mobile game character, dark outline in the character's own color, big shiny eyes, soft highlights, rosy cheeks. Full body, front view, slightly from above, centered. Plain solid magenta background (#FF00FF), no pink on the character, no ground shadow, no glow, no text. Square 1:1.
 ```
 
 ## Hintergrund `background.png` (freiwillig)
 
-Ersetzt nur die Mauer im Spielfeld. Weg und Brett zeichnet das Spiel darüber. Hochformat, Key `background`.
+Ersetzt nur den Steinboden. Weg und Brett zeichnet das Spiel darüber, und es kippt das Bild selbst nach hinten. Hochformat, Key `background`.
 
 ```
-Top-down view of a dark dungeon stone wall and floor for a mobile game, black and anthracite stone, small red torches only along the outer edges, large calm empty center, low contrast, no characters, no text, no grid, no path. Vertical 3:4.
+Flat top-down view of a dark dungeon floor for a mobile game, large smooth blue-grey stone slabs, glossy hand-painted cartoon style, large calm empty center, low contrast, no characters, no text, no grid, no path. Vertical 3:4.
 ```
 
 ## Feineinstellung
@@ -70,5 +79,5 @@ In `sprites.json` unter `tune`, alles freiwillig:
 | `shadow` | Breite des Schattens, 0 = keiner | automatisch |
 
 ```json
-{ "active": ["slime", "fire", "skeleton", "bat"], "tune": { "bat": { "size": 1.1, "y": -0.1 } } }
+{ "active": ["bat"], "sheets": ["slime"], "tune": { "bat": { "size": 1.1, "y": -0.1 } } }
 ```

@@ -1,4 +1,5 @@
 // Sprite-Pipeline: austauschbare 2.5D-Bilder aus assets/sprites/<asset-key>.png.
+// Animierte Figuren liegen als Atlas daneben: <key>_sheet.webp + <key>_sheet.json (macht tools/sheet.py).
 // Aktive Schlüssel und Feineinstellung stehen in assets/sprites/sprites.json.
 // Fehlt ein Bild oder ist es kaputt, zeichnet art.js die Platzhalterfigur.
 const DIR = 'assets/sprites/';
@@ -16,8 +17,9 @@ const num = (v, lo, hi, or) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)
 
 export async function loadSprites() {
   let cfg; try { cfg = await (await fetch(DIR + 'sprites.json')).json(); } catch { return; }
-  const active = new Set(cfg.active || []);
-  await Promise.all(Object.entries(ASSETS).filter(([, a]) => active.has(a)).map(async ([id, a]) => {
+  const active = new Set(cfg.active || []), sheets = new Set(cfg.sheets || []);
+  await Promise.all(Object.entries(ASSETS).filter(([, a]) => active.has(a) || sheets.has(a)).map(async ([id, a]) => {
+    if (sheets.has(a)) try { sprites[id] = await sheet(a, cfg.tune?.[a] || {}); return; } catch { console.warn(`Sprite-Bogen fehlt oder ist kaputt: ${DIR}${a}_sheet`); if (!active.has(a)) return; }
     try { const i = await image(`${DIR}${a}.png`); sprites[id] = id === 'dungeon' ? { img: i } : prepare(i, cfg.tune?.[a] || {}); }
     catch { console.warn(`Sprite fehlt oder ist kaputt: ${DIR}${a}.png`); }
   }));
@@ -45,3 +47,17 @@ function prepare(i, tune) {
 }
 // Zeichnet ins Figurenraster: Füße auf Höhe foot, unit = Kantenlänge einer Standardfigur
 export function paintSprite(g, s, foot, unit) { const w = s.w * unit, h = s.h * unit; g.imageSmoothingQuality = 'high'; g.drawImage(s.img, s.sx, s.sy, s.sw, s.sh, -w / 2, foot - h + s.y * unit, w, h); }
+
+// Animationsbogen: rows.idle[i] = [x, y, Breite, Höhe, Abstand zur Fußmitte x, y]
+async function sheet(a, tune) {
+  const [i, m] = await Promise.all([image(`${DIR}${a}_sheet.webp`), fetch(`${DIR}${a}_sheet.json`).then(r => r.json())]);
+  if (!m.unit || !m.frames?.idle?.length) throw new Error('leer');
+  const size = num(tune.size, 0.5, 1.25, 1);
+  return { img: i, rows: m.frames, k: size / m.unit, y: num(tune.y, -0.3, 0.3, 0), shadow: num(tune.shadow, 0, 2, size) };
+}
+// Wie viele Posen eine Reihe hat, 0 = keine Animation vorhanden
+export const poses = (id, row) => sprites[id]?.rows?.[row]?.length || 0;
+export function paintFrame(g, s, row, i, foot, unit) {
+  const r = s.rows[row]?.length ? s.rows[row] : s.rows.idle, f = r[Math.min(i, r.length - 1)], k = s.k * unit;
+  g.imageSmoothingQuality = 'high'; g.drawImage(s.img, f[0], f[1], f[2], f[3], f[4] * k, foot + f[5] * k + s.y * unit, f[2] * k, f[3] * k);
+}

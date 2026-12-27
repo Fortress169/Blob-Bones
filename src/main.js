@@ -6,7 +6,8 @@ import { labCost, labTime, slotCost, raidHours, maxSpeed, startJob, settleLab } 
 import { waveGoals, listGoals, readyGoals, claim } from './goals.js';
 import { icon, loadIcons } from './icons.js';
 import { drawScene } from './scene.js';
-import { loadSprites, drawFigure } from './art.js';
+import { VW } from './proj.js';
+import { loadSprites, drawFigure, warm } from './art.js';
 
 const $ = id => document.getElementById(id), KEY = 'blob-bones';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -47,7 +48,7 @@ function overlay(name, html, wire = {}, kind = 'modal') {
   });
   for (const c of card.querySelectorAll('canvas[data-m]')) {
     c.width = c.height = 320; const g = c.getContext('2d'); g.scale(320 / 108, 320 / 108); drawFigure(g, c.dataset.m, 54, 54, 90);
-    if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#4a4346'; g.fillRect(0, 0, 108, 108); }
+    if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#5d6e7c'; g.fillRect(0, 0, 108, 108); }
   }
 }
 // Bausteine
@@ -56,7 +57,7 @@ const pic = (k, dark) => `<canvas data-m="${k}" data-dark="${dark ? 1 : 0}"></ca
 const money = (kind, n) => `<div class="chip">${icon(kind, 30)}<span>${short(Math.floor(n))}</span></div>`;
 const badge = n => n ? `<span class="badge">${n === true ? '!' : n}</span>` : '';
 const prize = (g, sep = ' ') => [g.gold && `${icon('coin', 16)}${short(g.gold)}`, g.shards && `${icon('shard', 16)}${g.shards}`].filter(Boolean).join(sep);
-const TINT = { dmg: '#9c2c2c', mana: '#2f5c94', lives: '#7a4a22', raid: '#8f5a26', hole: '#6e5a55', rush: '#7a4a22', time: '#3f6674', auto: '#3f6674', speed: '#96481f', brood: '#7a3a2c', luck: '#8d7f68', cd: '#5a6e34', trap: '#9c2c2c', blood: '#6b2326', greed: '#7a5a20', wild: '#7a3a2c' };
+const TINT = { dmg: '#e2504a', mana: '#3f8df0', lives: '#e29a3a', raid: '#e29a3a', hole: '#8fa3b4', rush: '#6fc93a', time: '#4ab8dc', auto: '#4ab8dc', speed: '#f08a2e', brood: '#6fc93a', luck: '#e8dcb8', cd: '#6fc93a', trap: '#e2504a', blood: '#e89a94', greed: '#e8b83a', wild: '#6fc93a' };
 const tile = (id, lv) => `<div class="tile" style="--t:${TINT[id]}">${icon(id, 36)}${lv === undefined ? '' : `<span class="lv">Stufe ${lv}</span>`}</div>`;
 const row = (id, name, n, desc, now, next, right) => `<div class="card row">${tile(id, n)}<div><b>${name}</b>${desc ? `<p>${desc}</p>` : ''}<p class="now">${nb(now)}${next ? ` <em>→ ${nb(next)}</em>` : ''}</p></div>${right}</div>`;
 const nb = t => t.replace(/ %/g, '\u00a0%'); // Zahl und Prozent bleiben zusammen
@@ -230,14 +231,14 @@ $('powers').addEventListener('click', e => {
 });
 function place() {
   const tip = $('hint').getBoundingClientRect(); $('toast').style.bottom = innerHeight - tip.top + 2 + 'px'; // Meldung schwebt über dem unteren Weg, nie über Monstern
-  view.resize(); const c = $('game'), k = c.offsetWidth / D.W, b = $('powers').style;
-  b.left = c.offsetLeft + 74 * k + 'px'; b.top = c.offsetTop + 2 * k + 'px'; b.width = 242 * k + 'px'; b.height = 39 * k + 'px';
+  view.resize(); const c = $('game'), k = c.offsetWidth / VW, b = $('powers').style;
+  b.left = c.offsetLeft + 97 * k + 'px'; b.top = c.offsetTop + 2 * k + 'px'; b.width = 196 * k + 'px'; b.height = 33 * k + 'px';
 }
 $('next').onclick = () => { if (!shown) game.startWave(); };
 $('pause').onclick = () => { if (running) { paused = true; sync(); save(); } };
 $('speed').onclick = () => { speed = speed >= maxSpeed(meta) ? 1 : speed + 1; save(); };
 $('auto').onclick = () => { if (shown) return; meta.auto = game.s.auto = !game.s.auto; toast(game.s.auto ? 'Auto an: Hybride machst du selbst' : 'Auto aus'); save(); };
-$('hint').addEventListener('click', e => { if (e.target.id === 'free' && !shown) { game.release(ui.sel); ui.sel = -1; hintText = ''; } });
+$('hint').addEventListener('click', e => { if (e.target.id === 'free' && !shown) { const u = game.s.units[ui.sel]; if (u) view.leave(ui.sel, u); game.release(ui.sel); ui.sel = -1; hintText = ''; } });
 // App verlassen = pausieren und speichern
 const leave = () => { if (running) paused = true; ui.drag = down = null; sync(); save(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
@@ -299,5 +300,6 @@ for (const e of document.querySelectorAll('[data-i]')) e.outerHTML = icon(e.data
 settleLab(meta);
 // Schrift abwarten (auch für die Zahlen im Spielfeld), aber höchstens kurz
 await Promise.all([loadSprites(), Promise.race([document.fonts.load('40px Titan'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
+Object.keys(D.MONSTERS).forEach((k, i) => setTimeout(() => warm(k), 300 + i * 60));
 buildPowers(); place(); requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
