@@ -60,6 +60,19 @@ export const POWERS = {
 export const powerCost = (id, n) => POWERS[id].cost + n * 3;
 export const bossShards = depth => Math.ceil((depth + 1) / 2);
 
+// Hexenlabor: Kosten in Gold, Dauer in Minuten, beides wächst pro Stufe
+export const LAB_SLOTS = [0, 500, 2000, 6000];
+export const LAB = {
+  auto:  { name: 'Fleißige Diener', icon: '🤖', cost: 150, grow: 1, min: 10, slow: 1, max: 1, desc: 'Auto-Modus: beschwört und verschmilzt gleiche Monster', text: n => n ? 'Auto-Knopf im Spiel' : 'noch nicht erforscht' },
+  speed: { name: 'Zeitraffer', icon: '⏩', cost: 250, grow: 5, min: 45, slow: 6, max: 2, desc: 'Schnelleres Spieltempo', text: n => `bis ${2 + n}×` },
+  raid:  { name: 'Lange Raubzüge', icon: '🌙', cost: 120, grow: 1.6, min: 20, slow: 1.6, max: 8, desc: 'Raubzüge laufen länger', text: n => `${8 + n * 2} Stunden` },
+  brood: { name: 'Günstige Brut', icon: '🥚', cost: 120, grow: 1.9, min: 20, slow: 1.8, max: 5, desc: 'Beschwören kostet weniger', text: n => `−${n * 4} % Mana` },
+  luck:  { name: 'Wildes Erbgut', icon: '🍀', cost: 150, grow: 1.9, min: 30, slow: 1.8, max: 5, desc: 'Verschmelzen überspringt manchmal eine Stufe', text: n => `${n * 3} % Chance` },
+  cd:    { name: 'Uralte Rituale', icon: '📜', cost: 200, grow: 1.9, min: 30, slow: 1.8, max: 5, desc: 'Mächte laden schneller', text: n => `−${n * 6} % Ladezeit` },
+  trap:  { name: 'Geölte Falle', icon: '⚙️', cost: 100, grow: 1.9, min: 15, slow: 1.8, max: 5, desc: 'Falle lädt schneller', text: n => `−${n * 8} % Ladezeit` },
+};
+export const AUTO_EVERY = 0.8;
+
 // Raubzüge: Gold pro Stunde und Monster, höchstens RAID_HOURS lang
 export const RAID_SLOTS = 3, RAID_HOURS = 8, RAID_BASE = 10, RAID_HYBRID = 22;
 

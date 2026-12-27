@@ -6,12 +6,12 @@ import { Game, newState, reaches, cellPos, posAt } from '../src/sim.js';
 import * as D from '../src/data.js';
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const bots = {
-  'nur beschwören': { think: 1 }, 'verschmelzen': { think: 1, merge: 1 },
+  'nur beschwören': { think: 1 }, 'nur Auto-Modus': { think: 99, auto: 1 }, 'Labor voll': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1, lab: { brood: 5, luck: 5, trap: 5, cd: 5 } }, 'verschmelzen': { think: 1, merge: 1 },
   'Hybride, gemütlich': { think: 2, merge: 1, hybrid: 1 }, 'Hybride+Position+Falle': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1 },
   'alles+Blutpakt': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'blood' }, 'alles+Gier': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'greed' }, 'alles+Zucht': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'wild' },
 };
-function play(b, seed, depth = 1, up = {}, team = undefined, powers = {}) {
-  const g = new Game(newState(depth, up, team, powers), undefined, rng(seed)), s = g.s; let t = 0, think = 0;
+function play(b, seed, depth = 1, up = {}, team = undefined, powers = {}, lab = {}) {
+  const g = new Game(newState(depth, up, team, powers, lab), undefined, rng(seed)), s = g.s; let t = 0, think = 0; s.auto = !!b.auto;
   while (!s.over && !s.won && t < 3000) {
     if (s.choosePact) g.pickPact(b.pact === 'blood' && s.lives <= 3 ? null : b.pact);
     g.step(1 / 30); t += 1 / 30;
@@ -43,7 +43,7 @@ function job(name) {
     return `${name.padEnd(32)} Sieg ${String(Math.round(r.filter(x => x.won).length / r.length * 100)).padStart(3)}% | Ø Welle ${avg(r, 'wave')}`;
   }
   if (name !== 'Fortschritt') {
-    const r = [...Array(24).keys()].map(i => play(bots[name], i + 1));
+    const r = [...Array(24).keys()].map(i => play(bots[name], i + 1, 1, {}, undefined, {}, bots[name].lab));
     return `${name.padEnd(24)} Sieg ${Math.round(r.filter(x => x.won).length / r.length * 100)}% | Ø Welle ${avg(r, 'wave')} | ${avg(r, 'min')} min | Leben ${avg(r, 'lives')} | Gold ${avg(r, 'gold')}`;
   }
   let depth = 1, gold = 0, shards = 0; const powers = {}; const up = { dmg: 0, mana: 0, lives: 0, raid: 0 }, log = [];

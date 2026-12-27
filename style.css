@@ -38,3 +38,8 @@ footer button{min-height:62px;padding:6px}footer span{display:block}footer small
 .shards{font-size:18px;color:#8fe9ff!important}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.two button{padding:10px 6px;min-height:54px}
 @media(max-width:350px),(max-height:560px){#powers button{font-size:14px}#powers b{font-size:12px;margin-left:2px}}
+header #auto{font-size:13px}#auto.on{background:#2f8f5b}
+.two button:last-child:nth-child(odd){grid-column:span 2}
+.row em{text-align:right}.row em small{display:block;font-size:12px}.row.busy{background:#4a3580}.row u{display:block;height:5px;margin-top:6px;border-radius:3px;background:#8fe9ff}
+@media(max-width:350px){header{gap:5px;padding:8px}.stat b{font-size:16px}header button{width:42px}}
+#card p.good{color:#a6f58a}

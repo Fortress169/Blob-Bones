@@ -1,5 +1,7 @@
 // Prüft jede Fähigkeit einzeln: npm test
 import assert from 'node:assert/strict';
+import { settleLab, startJob, raidHours } from '../src/lab.js';
+import { settleRaid, collectRaid } from '../src/raid.js';
 import { Game, newState } from '../src/sim.js';
 function run(t, hp, heroes = 5, sec = 25) {
   const ev = {}, g = new Game(newState(), (k, e) => { ev[k] = (ev[k] || 0) + 1; }, () => 0.5), s = g.s, r = { ev, s, back: 0, hp: [], slow: 0, poison: 0, minions: 0 };
@@ -41,4 +43,14 @@ f = field('knight', [500, 100], { time: 1 }); f.g.power('time'); assert.deepEqua
 f = field('boss', [500], { time: 1 }); f.g.power('time'); assert.equal(f.s.heroes[0].d, 390);
 f.g.hurt(f.s.heroes[0], 1e9); assert.equal(f.s.shards, 1, 'Splitter');
 f = field('knight', [500, 500], { rush: 1 }); f.g.hurt(f.s.heroes[0], 1e9); const g1 = f.s.gold; f.g.power('rush'); f.g.hurt(f.s.heroes[0], 1e9); assert.equal(f.s.gold, g1 * 4, 'dreifach');
+// Labor und Raubzug nach Uhrzeit
+const H = 3.6e6, m = { gold: 1000, depth: 1, up: {}, lab: { lv: {}, jobs: [], slots: 1, news: [] }, raid: { team: ['slime'], since: 0, hours: 0, gold: 0 } };
+assert(startJob(m, 'raid', 0)); assert(!startJob(m, 'raid', 0) && !startJob(m, 'auto', 0), 'nur ein Platz'); assert.equal(m.gold, 880);
+assert.deepEqual(settleLab(m, 19 * 60e3), []); assert.deepEqual(settleLab(m, 20 * 60e3), ['raid']); assert.equal(raidHours(m), 10);
+settleRaid(m, 50 * H); assert.equal(Math.round(m.raid.gold), 100, '10 Stunden zu 10 Gold'); assert.equal(collectRaid(m, 50 * H), 100);
+// Auto-Modus: verschmilzt gleiche bis ★★★, lässt ★★★ stehen, solange Platz ist
+const ga = new Game(newState(1, {}, undefined, {}, { auto: 1 }), undefined, () => 0.99), sa = ga.s; sa.auto = true; sa.mana = 0; sa.breakT = 999;
+sa.units[0] = { t: 'slime', lv: 2, cd: 0 }; sa.units[1] = { t: 'slime', lv: 2, cd: 0 }; sa.units[5] = { t: 'slime', lv: 3, cd: 0 }; sa.units[8] = { t: 'fire', lv: 3, cd: 0 };
+for (let i = 0; i < 90; i++) ga.step(1 / 30);
+assert.deepEqual(sa.units.filter(Boolean).map(u => u.t + u.lv).sort(), ['fire3', 'slime3', 'slime3']);
 console.log('Alle Fähigkeiten funktionieren');

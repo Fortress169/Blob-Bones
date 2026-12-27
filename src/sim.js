@@ -44,7 +44,8 @@ export const reaches = (type, cell) => {
   return nearestOnPath(p.x, p.y).dist <= D.MONSTERS[type].range;
 };
 
-export const newState = (depth = 1, up = {}, team = D.BASE.slice(0, D.TEAM), powers = {}) => ({
+export const newState = (depth = 1, up = {}, team = D.BASE.slice(0, D.TEAM), powers = {}, lab = {}) => ({
+  lab: { ...lab }, auto: false, autoT: 0,
   powers: { ...powers }, pcd: {}, hole: null, rush: 0, shards: 0,
   depth, team: [...team], minions: [], dmgUp: up.dmg || 0,
   v: 1, wave: 0, breakT: 10, fighting: false, queue: [], spawnT: 0,
@@ -62,7 +63,7 @@ export class Game {
   get blocked() { const s = this.s; return s.over || s.choosePact || (s.won && !s.endless); }
   get cost() {
     const s = this.s;
-    return Math.round((D.SUMMON_COST + s.summons * D.SUMMON_STEP) * Math.pow(1.3, s.pacts.wild));
+    return Math.round((D.SUMMON_COST + s.summons * D.SUMMON_STEP) * Math.pow(1.3, s.pacts.wild) * (1 - 0.04 * (s.lab.brood || 0)));
   }
   damage(u) {
     return D.MONSTERS[u.t].dmg * Math.pow(D.LEVEL_MULT, u.lv - 1) * Math.pow(1.4, this.s.pacts.blood) * Math.pow(1.1, this.s.dmgUp)
@@ -96,7 +97,7 @@ export class Game {
     const u = this.s.units, kind = this.mergeKind(a, b);
     if (this.blocked || a === b || !u[a]) return null;
     if (kind === 'level') {
-      const skip = this.rnd() < 1 - Math.pow(0.75, this.s.pacts.wild) ? 2 : 1;
+      const skip = this.rnd() < 1 - Math.pow(0.75, this.s.pacts.wild) * (1 - 0.03 * (this.s.lab.luck || 0)) ? 2 : 1;
       u[b] = { t: u[b].t, lv: Math.min(D.MAX_LEVEL, u[b].lv + skip), cd: 0.2, kills: Math.max(u[a].kills || 0, u[b].kills || 0) };
       u[a] = null;
       this.emit('merge', { cell: b, skip: skip === 2 });
@@ -128,7 +129,7 @@ export class Game {
     const s = this.s;
     if (this.blocked || s.trapCd > 0) return false;
     const p = nearestOnPath(x, y);
-    s.trapCd = D.TRAP_CD;
+    s.trapCd = D.TRAP_CD * (1 - 0.08 * (s.lab.trap || 0));
     this.emit('trap', p);
     for (const h of [...s.heroes]) {
       const q = posAt(h.d);
@@ -138,12 +139,24 @@ export class Game {
     }
     return true;
   }
+  // Auto-Modus: ab ★★★ bleibt das Verschmelzen dem Spieler (Hybride!), außer das Feld ist voll
+  autoPlay() {
+    const s = this.s, full = !s.units.includes(null);
+    let best = null;
+    s.units.forEach((u, a) => s.units.forEach((_, b) => {
+      if (this.mergeKind(a, b) !== 'level' || (u.lv >= D.HYBRID_FROM && !full)) return;
+      const v = (reaches(u.t, b) ? 10 : 0) - u.lv;
+      if (!best || v > best.v) best = { a, b, v };
+    }));
+    if (best) this.move(best.a, best.b);
+    else if (!full && s.mana >= this.cost) this.summon();
+  }
   // Uralte Mächte; x/y braucht nur das Schwarze Loch
   power(id, x, y) {
     const s = this.s, n = s.powers[id], P = D.POWERS[id];
     if (!n || this.blocked || s.pcd[id] > 0) return false;
     if (id !== 'rush' && !s.heroes.length) { this.emit('msg', 'Noch keine Helden da'); return false; }
-    s.pcd[id] = P.cd;
+    s.pcd[id] = P.cd * (1 - 0.06 * (s.lab.cd || 0));
     if (id === 'hole') { const p = nearestOnPath(x, y); s.hole = { x: p.x, y: p.y, d: pathDist(p.x, p.y), r: P.r(n), t: D.HOLE_T, tick: 0.5, dps: P.dps(n) }; }
     if (id === 'rush') s.rush = P.dur(n);
     if (id === 'time') for (const h of s.heroes) { const from = h.d; h.d = Math.max(0, h.d - P.back(n) * (h.k === 'boss' ? 0.5 : 1)); this.emit('rewind', { from, to: h.d }); }
@@ -186,6 +199,7 @@ export class Game {
     if (this.blocked) return;
     s.trapCd = Math.max(0, s.trapCd - dt);
     s.rush = Math.max(0, s.rush - dt);
+    if (s.auto && !this.hold && (s.autoT -= dt) <= 0) { s.autoT = D.AUTO_EVERY; this.autoPlay(); }
     for (const id in s.pcd) s.pcd[id] = Math.max(0, s.pcd[id] - dt);
     if (s.hole) {
       const o = s.hole; o.t -= dt; o.tick -= dt;
