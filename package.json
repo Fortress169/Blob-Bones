@@ -1,1 +1,1 @@
-{"name":"blob-bones","private":true,"type":"module","scripts":{"balance":"node tools/balance.mjs","start":"python3 -m http.server 8080"}}
+{"name":"blob-bones","private":true,"type":"module","scripts":{"test":"node tools/abilities.mjs","balance":"node tools/balance.mjs","start":"python3 -m http.server 8080"}}

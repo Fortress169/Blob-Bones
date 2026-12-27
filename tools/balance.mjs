@@ -10,8 +10,8 @@ const bots = {
   'Hybride, gemütlich': { think: 2, merge: 1, hybrid: 1 }, 'Hybride+Position+Falle': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1 },
   'alles+Blutpakt': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'blood' }, 'alles+Gier': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'greed' }, 'alles+Zucht': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'wild' },
 };
-function play(b, seed, depth = 1, up = {}) {
-  const g = new Game(newState(depth, up), undefined, rng(seed)), s = g.s; let t = 0, think = 0;
+function play(b, seed, depth = 1, up = {}, team = undefined) {
+  const g = new Game(newState(depth, up, team), undefined, rng(seed)), s = g.s; let t = 0, think = 0;
   while (!s.over && !s.won && t < 3000) {
     if (s.choosePact) g.pickPact(b.pact === 'blood' && s.lives <= 3 ? null : b.pact);
     g.step(1 / 30); t += 1 / 30;
@@ -33,7 +33,12 @@ function play(b, seed, depth = 1, up = {}) {
   return { won: s.won, wave: s.wave, lives: s.lives, gold: s.gold, min: t / 60 };
 }
 const avg = (r, k) => (r.reduce((a, x) => a + x[k], 0) / r.length).toFixed(1);
+const teams = D.BASE.flatMap((a, i) => D.BASE.slice(i + 1).flatMap((b, j) => D.BASE.slice(i + j + 2).map(c => [a, b, c])));
 function job(name) {
+  if (name.startsWith('Team ')) {
+    const team = name.slice(5).split('+'), r = [...Array(24).keys()].map(i => play(bots['Hybride+Position+Falle'], i + 1, 1, { dmg: 3 }, team));
+    return `${name.padEnd(32)} Sieg ${String(Math.round(r.filter(x => x.won).length / r.length * 100)).padStart(3)}% | Ø Welle ${avg(r, 'wave')}`;
+  }
   if (name !== 'Fortschritt') {
     const r = [...Array(24).keys()].map(i => play(bots[name], i + 1));
     return `${name.padEnd(24)} Sieg ${Math.round(r.filter(x => x.won).length / r.length * 100)}% | Ø Welle ${avg(r, 'wave')} | ${avg(r, 'min')} min | Leben ${avg(r, 'lives')} | Gold ${avg(r, 'gold')}`;
@@ -48,7 +53,7 @@ function job(name) {
   return 'Fortschritt ohne Raubzüge:\n  ' + log.join('\n  ');
 }
 if (process.send) { process.on('message', n => process.send(job(n))); } else {
-  const jobs = ['Fortschritt', ...Object.keys(bots)], out = {}; let next = 0, open = 0;
+  const jobs = ['Fortschritt', ...Object.keys(bots), ...teams.map(t => 'Team ' + t.join('+'))], out = {}; let next = 0, open = 0;
   const all = [...jobs];
   for (let i = 0; i < Math.min(availableParallelism(), jobs.length); i++) {
     const c = fork(process.argv[1]); let cur; open++;

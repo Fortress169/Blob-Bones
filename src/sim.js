@@ -13,6 +13,17 @@ export function posAt(d) {
   }
   return at(SEG[SEG.length - 1], 1);
 }
+// Strecke bis zum wegnächsten Punkt eines Feldes, Start für kleine Skelette
+function pathDist(x, y) {
+  let sum = 0, best = [1e9, 0];
+  for (const s of SEG) {
+    const t = Math.max(0, Math.min(1, ((x - s.a[0]) * (s.b[0] - s.a[0]) + (y - s.a[1]) * (s.b[1] - s.a[1])) / (s.len * s.len)));
+    const p = at(s, t), d = Math.hypot(p.x - x, p.y - y);
+    if (d <= best[0]) best = [d, sum + t * s.len];
+    sum += s.len;
+  }
+  return best[1];
+}
 const at = (s, t) => ({ x: s.a[0] + (s.b[0] - s.a[0]) * t, y: s.a[1] + (s.b[1] - s.a[1]) * t });
 export function nearestOnPath(x, y) {
   let best = null;
@@ -33,8 +44,8 @@ export const reaches = (type, cell) => {
   return nearestOnPath(p.x, p.y).dist <= D.MONSTERS[type].range;
 };
 
-export const newState = (depth = 1, up = {}) => ({
-  depth, dmgUp: up.dmg || 0,
+export const newState = (depth = 1, up = {}, team = D.BASE.slice(0, D.TEAM)) => ({
+  depth, team: [...team], minions: [], dmgUp: up.dmg || 0,
   v: 1, wave: 0, breakT: 10, fighting: false, queue: [], spawnT: 0,
   mana: D.START_MANA + (up.mana || 0) * 10, lives: D.LIVES + (up.lives || 0), gold: 0, kills: 0, summons: 0,
   units: Array(D.COLS * D.ROWS).fill(null), heroes: [], pools: [],
@@ -53,7 +64,8 @@ export class Game {
     return Math.round((D.SUMMON_COST + s.summons * D.SUMMON_STEP) * Math.pow(1.3, s.pacts.wild));
   }
   damage(u) {
-    return D.MONSTERS[u.t].dmg * Math.pow(D.LEVEL_MULT, u.lv - 1) * Math.pow(1.4, this.s.pacts.blood) * Math.pow(1.1, this.s.dmgUp);
+    return D.MONSTERS[u.t].dmg * Math.pow(D.LEVEL_MULT, u.lv - 1) * Math.pow(1.4, this.s.pacts.blood) * Math.pow(1.1, this.s.dmgUp)
+      * (1 + (D.MONSTERS[u.t].grow || 0) * Math.min(D.GROW_MAX, u.kills || 0));
   }
 
   summon() {
@@ -62,7 +74,7 @@ export class Game {
     if (!free.length) { this.emit('msg', 'Kein Platz! Verschmilz erst Monster.'); return false; }
     if (s.mana < this.cost) { this.emit('msg', 'Zu wenig Mana'); return false; }
     s.mana -= this.cost; s.summons++;
-    const t = D.BASE[Math.floor(this.rnd() * D.BASE.length)];
+    const t = s.team[Math.floor(this.rnd() * s.team.length)];
     // bevorzugt Plätze, von denen aus das Monster den Weg erreicht
     const good = free.filter(i => reaches(t, i)), pool = good.length ? good : free;
     const cell = pool[Math.floor(this.rnd() * pool.length)];
@@ -84,7 +96,7 @@ export class Game {
     if (this.blocked || a === b || !u[a]) return null;
     if (kind === 'level') {
       const skip = this.rnd() < 1 - Math.pow(0.75, this.s.pacts.wild) ? 2 : 1;
-      u[b] = { t: u[b].t, lv: Math.min(D.MAX_LEVEL, u[b].lv + skip), cd: 0.2 };
+      u[b] = { t: u[b].t, lv: Math.min(D.MAX_LEVEL, u[b].lv + skip), cd: 0.2, kills: Math.max(u[a].kills || 0, u[b].kills || 0) };
       u[a] = null;
       this.emit('merge', { cell: b, skip: skip === 2 });
     } else if (kind === 'hybrid') {
@@ -147,6 +159,12 @@ export class Game {
     const mana = k.mana * Math.pow(1.5, s.pacts.greed);
     s.mana += mana; s.gold += k.gold * Math.pow(1.6, s.pacts.greed) * D.goldMult(s.depth); s.kills++;
     this.emit('kill', { d: h.d, k: h.k, mana });
+    if (h.boom) {
+      const p = posAt(h.d);
+      this.emit('boom', p);
+      for (const o of [...s.heroes]) { const q = posAt(o.d); if (Math.hypot(q.x - p.x, q.y - p.y) <= D.BOOM_R) this.hurt(o, h.boom, '#ffb03a'); }
+    }
+    return true;
   }
 
   step(dt) {
@@ -167,7 +185,16 @@ export class Game {
     }
     for (const h of [...s.heroes]) {
       h.slowT = Math.max(0, h.slowT - dt); h.stunT = Math.max(0, h.stunT - dt); h.immT = Math.max(0, h.immT - dt);
-      if (h.stunT <= 0) h.d += D.HEROES[h.k].speed * (h.slowT > 0 ? 1 - h.slow : 1) * dt;
+      if (h.psn?.length) {
+        let d = 0;
+        for (const p of h.psn) { d += p.dps * Math.min(dt, p.t); p.t -= dt; }
+        h.psn = h.psn.filter(p => p.t > 0); h.psnD = (h.psnD || 0) + d; h.psnT = (h.psnT || 0) + dt;
+        if (h.psnT >= 0.5 || !h.psn.length) { const x = h.psnD; h.psnD = h.psnT = 0; if (this.hurt(h, x, '#b6e05a')) continue; }
+        if (!h.psn.length) h.boom = 0;
+      }
+      h.fearT = Math.max(0, (h.fearT || 0) - dt);
+      if (h.fearT > 0) h.d = Math.max(0, h.d - D.HEROES[h.k].speed * dt);
+      else if (h.stunT <= 0) h.d += D.HEROES[h.k].speed * (h.slowT > 0 ? 1 - h.slow : 1) * dt;
       if (h.d >= PATH_LEN) {
         s.heroes.splice(s.heroes.indexOf(h), 1);
         s.lives = Math.max(0, s.lives - D.HEROES[h.k].steal);
@@ -193,10 +220,18 @@ export class Game {
       p.tick += 0.5;
       for (const h of [...s.heroes]) {
         const q = posAt(h.d);
-        if (Math.hypot(q.x - p.x, q.y - p.y) <= p.r) this.hurt(h, p.dps * 0.5, '#ff9a5a');
+        if (Math.hypot(q.x - p.x, q.y - p.y) > p.r) continue;
+        if (p.slow) { h.slow = Math.max(h.slowT > 0 ? h.slow : 0, p.slow); h.slowT = Math.max(h.slowT, 0.7); }
+        this.hurt(h, p.dps * 0.5, p.slow ? '#b6e05a' : '#ff9a5a');
       }
     }
     s.pools = s.pools.filter(p => p.t > 0);
+    for (const m of s.minions) {
+      m.d -= D.MINION_SPEED * dt;
+      const h = s.heroes.find(h => Math.abs(h.d - m.d) < 16);
+      if (h) { m.d = -1; this.hurt(h, m.dmg, '#e9e4d0'); }
+    }
+    s.minions = s.minions.filter(m => m.d > 0);
     s.units.forEach((u, cell) => {
       if (!u) return;
       if (u.st > 0) { u.st -= dt; return; }
@@ -210,17 +245,30 @@ export class Game {
       }
       if (!target) { u.cd = 0; return; }
       u.cd = 1 / m.rate;
-      const dmg = this.damage(u);
+      const dmg = this.damage(u), power = dmg / m.dmg;
+      if (m.minion) { s.minions.push({ d: pathDist(p.x, p.y), dmg }); this.emit('spawn', { cell }); return; }
       this.emit('shot', { cell, x: tp.x, y: tp.y, t: u.t, splash: m.splash || 0 });
-      const hit = m.splash
-        ? s.heroes.filter(h => { const q = posAt(h.d); return Math.hypot(q.x - tp.x, q.y - tp.y) <= m.splash; })
-        : [target];
+      const near = (o, r) => s.heroes.filter(h => { const q = posAt(h.d); return Math.hypot(q.x - o.x, q.y - o.y) <= r; });
+      let hit = [target];
+      if (m.splash) hit = near(tp, m.splash);
+      if (m.multi) {
+        hit = near(p, m.range).sort((a, b) => b.d - a.d).slice(0, m.multi);
+        for (const h of hit.slice(1)) this.emit('shot', { cell, ...posAt(h.d), t: u.t, splash: 0 });
+      }
+      for (let n = 0, from = tp; n < (m.chain || 0); n++) {
+        const next = near(from, 85).find(h => !hit.includes(h));
+        if (!next) break;
+        const q = posAt(next.d); this.emit('shot', { cell, ...q, x0: from.x, y0: from.y, t: u.t, splash: 0 });
+        hit.push(next); from = q;
+      }
       for (const h of hit) {
         if (m.slow) { h.slow = Math.max(h.slowT > 0 ? h.slow : 0, m.slow); h.slowT = Math.max(h.slowT, m.slowT); }
         if (m.stun && h.immT <= 0) { h.stunT = m.stun * (h.k === 'boss' ? 0.4 : 1); h.immT = 2.5; }
-        this.hurt(h, dmg, m.color);
+        if (m.fear && h.immT <= 0) { h.fearT = m.fear * (h.k === 'boss' ? 0.3 : 1); h.immT = 3.5; }
+        if (m.poison) { (h.psn ??= []).push({ dps: m.poison * power, t: m.poisonT }); if (m.boom) h.boom = Math.max(h.boom || 0, m.boom * power); }
+        if (this.hurt(h, dmg, m.color) && m.grow) u.kills = (u.kills || 0) + 1;
       }
-      if (m.pool) s.pools.push({ x: tp.x, y: tp.y, r: m.pool, t: m.poolT, tick: 0.5, dps: m.poolDps * dmg / m.dmg });
+      if (m.pool) s.pools.push({ x: tp.x, y: tp.y, r: m.pool, t: m.poolT, tick: 0.5, dps: m.poolDps * power, slow: m.poolSlow || 0 });
     });
     if (s.fighting && !s.queue.length && !s.heroes.length) {
       s.fighting = false; s.breakT = 6; s.mana += 12 + s.wave * 3;

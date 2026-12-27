@@ -7,7 +7,7 @@ import { loadArt, drawFigure } from './art.js';
 const $ = id => document.getElementById(id), KEY = 'blob-bones';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const saved = read();
-const meta = { gold: 0, found: [], up: {}, depth: 1, bests: {}, raid: { team: [], since: Date.now(), hours: 0, gold: 0 }, ...saved.meta };
+const meta = { gold: 0, found: [], own: D.BASE.filter(k => !D.MONSTERS[k].price), team: D.BASE.slice(0, D.TEAM), up: {}, depth: 1, bests: {}, raid: { team: [], since: Date.now(), hours: 0, gold: 0 }, ...saved.meta };
 if (meta.best) { meta.bests[1] = Math.max(meta.bests[1] || 0, meta.best); delete meta.best; } // Spielstand vom Prototyp
 const view = new View($('game')), ui = { drag: null, sel: -1, trap: false };
 let page = null, pick = meta.depth, paused = true, speed = saved.speed || 1, toastT, popup = null;
@@ -37,8 +37,8 @@ function overlay(name, html, wire = {}) {
   for (const c of $('card').querySelectorAll('canvas[data-m]')) { c.width = c.height = 192; const g = c.getContext('2d'); g.scale(2, 2); drawFigure(g, c.dataset.m, 48, 48, 76); if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#46366b'; g.fillRect(0, 0, 96, 96); } }
 }
 const btn = (a, t, cls = '') => `<button data-a="${a}" class="${cls}">${t}</button>`;
-const book = () => `<div class="book">${[...D.BASE, ...D.HYBRIDS].map(k => { const ok = !D.MONSTERS[k].hybrid || meta.found.includes(k); return `<div><canvas data-m="${k}" data-dark="${ok ? 0 : 1}"></canvas>${ok ? D.MONSTERS[k].name : '???'}</div>`; }).join('')}</div>`;
-function fresh() { game.s = newState(pick, meta.up); running = true; paused = false; page = null; ui.sel = -1; ui.drag = null; ui.trap = false; view.fx = []; }
+const book = () => `<div class="book">${[...D.BASE, ...D.HYBRIDS].map(k => { const ok = meta.own.includes(k) || meta.found.includes(k); return `<div><canvas data-m="${k}" data-dark="${ok ? 0 : 1}"></canvas>${ok ? D.MONSTERS[k].name : '???'}</div>`; }).join('')}</div>`;
+function fresh() { game.s = newState(pick, meta.up, meta.team); running = true; paused = false; page = null; ui.sel = -1; ui.drag = null; ui.trap = false; view.fx = []; }
 const toMenu = () => { game.s = newState(pick); page = null; };
 const open = p => () => { page = p; }, back = { back: open(null) };
 const goldLine = () => `<p class="gold">🪙 <b>${short(Math.floor(meta.gold))}</b> Gold</p>`;
@@ -46,6 +46,19 @@ const raidGold = () => { settleRaid(meta); return Math.floor(meta.raid.gold + 1e
 const raidLabel = () => { const g = raidGold(); return `Raubzüge${g ? ` · ${short(g)} Gold bereit` : meta.raid.team.length ? ' · unterwegs' : ''}`; };
 
 const pages = {
+  team() {
+    const wire = { ...back };
+    const cells = D.BASE.map(k => {
+      const m = D.MONSTERS[k], own = meta.own.includes(k), on = meta.team.includes(k);
+      wire[k] = () => {
+        if (!own) { if (meta.gold < m.price) return; meta.gold -= m.price; meta.own.push(k); }
+        if (!on) meta.team = [...meta.team.slice(1), k];
+      };
+      return `<button class="mon${on ? ' on' : ''}${!own && meta.gold < m.price ? ' off' : ''}" aria-pressed="${on}" data-a="${k}"><canvas data-m="${k}"></canvas><b>${m.name}</b><small>${own ? m.desc : '🪙 ' + m.price}</small></button>`;
+    }).join('');
+    const pairs = meta.team.flatMap((a, i) => meta.team.slice(i + 1).map(b => [a, b, D.hybridOf(a, b)]));
+    overlay('team', `<h2>Dein Team</h2>${goldLine()}<p>${D.TEAM} Monster kommen mit. Tippst du ein neues an, ersetzt es das am längsten gewählte.</p><div class="book">${cells}</div><p>Mögliche Hybride:</p><div class="book">${pairs.map(([a, b, h]) => { const ok = meta.found.includes(h); return `<div><canvas data-m="${h}" data-dark="${ok ? 0 : 1}"></canvas><b>${ok ? D.MONSTERS[h].name : '???'}</b><small>${D.MONSTERS[a].name} + ${D.MONSTERS[b].name}</small></div>`; }).join('')}</div>${btn('back', 'Fertig', 'main')}`, wire);
+  },
   up() {
     const wire = { ...back }; let html = '';
     for (const [id, u] of Object.entries(D.UPGRADES)) {
@@ -57,7 +70,7 @@ const pages = {
   },
   raid() {
     const wire = { ...back, collect: () => { collectRaid(meta); } }, r = meta.raid; settleRaid(meta);
-    const known = [...D.BASE, ...D.HYBRIDS.filter(k => meta.found.includes(k))];
+    const known = [...meta.own, ...D.HYBRIDS.filter(k => meta.found.includes(k))];
     const cells = known.map(k => {
       const on = r.team.includes(k);
       wire[k] = () => { settleRaid(meta); if (on) r.team = r.team.filter(x => x !== k); else if (r.team.length < D.RAID_SLOTS) r.team.push(k); };
@@ -80,8 +93,8 @@ function sync() {
   if (!running) return overlay('start', `<h1>${D.TITLE}</h1>${goldLine()}
     <div class="depth">${btn('less', '‹', pick > 1 ? '' : 'off')}<div><b>Ebene ${pick}</b><small>${meta.bests[pick] ? `Bestwert: Welle ${meta.bests[pick]}` : 'Noch nicht gespielt'}${pick > 1 ? `<br>${short(D.goldMult(pick) * 100)} % Gold` : ''}</small></div>${btn('more', '›', pick < meta.depth ? '' : 'off')}</div>
     ${pick === meta.depth ? `<p>Halte ${D.WIN_WAVE} Wellen durch, um Ebene ${pick + 1} zu öffnen.</p>` : ''}
-    ${btn('new', 'Los geht’s', 'main')}${btn('up', 'Upgrades')}${btn('raid', raidLabel())}${btn('book', 'Monsterbuch')}`,
-    { less: () => { pick = Math.max(1, pick - 1); }, more: () => { pick = Math.min(meta.depth, pick + 1); }, new: fresh, up: open('up'), raid: open('raid'), book: open('book') });
+    ${btn('new', 'Los geht’s', 'main')}${btn('team', `Team: ${meta.team.map(k => D.MONSTERS[k].name).join(', ')}`)}${btn('up', 'Upgrades')}${btn('raid', raidLabel())}${btn('book', 'Monsterbuch')}`,
+    { less: () => { pick = Math.max(1, pick - 1); }, more: () => { pick = Math.min(meta.depth, pick + 1); }, new: fresh, team: open('team'), up: open('up'), raid: open('raid'), book: open('book') });
   if (paused) return overlay('pause', `<h2>Pause</h2><p>Ebene ${s.depth}, Welle ${s.wave}. Alles ist gespeichert, du kannst die App einfach schließen.</p>${btn('go', 'Weiterspielen', 'main')}${btn('raid', raidLabel())}${btn('book', 'Monsterbuch')}${btn('quit', 'Runde aufgeben')}`, { go: () => { paused = false; }, raid: open('raid'), book: open('book'), quit: () => { s.over = true; finish(); } });
   if (popup) { const m = D.MONSTERS[popup]; return overlay('found', `<h2>Neuer Hybrid!</h2><div class="book" style="grid-template-columns:1fr"><div><canvas data-m="${popup}" style="width:130px;height:130px"></canvas></div></div><h2>${m.name}</h2><p>${m.desc}</p>${btn('ok', 'Stark!', 'main')}`, { ok: () => { popup = null; } }); }
   if (s.won && !s.endless) return overlay('won', `<h2>Ebene ${s.depth} geschafft!</h2><p>Ebene ${s.depth + 1} ist offen: stärkere Helden, mehr Gold.<br>Oder du sammelst hier im Endlosmodus weiter.</p>${btn('end', 'Gold sichern und ins Menü', 'main')}${btn('more', 'Endlos weiter')}`, { more: () => { s.endless = true; }, end: () => { finish(); toMenu(); } });
@@ -128,7 +141,7 @@ let hintText = '';
 function hint() {
   const s = game.s, u = s.units[ui.sel]; let h;
   if (ui.trap) h = 'Tippe auf den Weg, um die Falle auszulösen';
-  else if (u) { const m = D.MONSTERS[u.t]; h = `<span><b>${m.name} ${'★'.repeat(u.lv)}</b> · ${m.desc}</span><button id="free">Freilassen +${game.refund(u)}</button>`; }
+  else if (u) { const m = D.MONSTERS[u.t]; h = `<span><b>${m.name} ${'★'.repeat(u.lv)}</b> · ${m.desc}${m.grow ? ` (+${Math.round(m.grow * 100 * Math.min(D.GROW_MAX, u.kills || 0))} %)` : ''}</span><button id="free">Freilassen +${game.refund(u)}</button>`; }
   else {
     const n = s.units.filter(Boolean), has = k => s.units.some((_, i) => s.units.some((_, j) => game.mergeKind(i, j) === k));
     if (n.some(u => u.st > 0)) h = `Umgesetzte Monster sind im Kampf ${D.MOVE_STUN} Sekunden betäubt`;

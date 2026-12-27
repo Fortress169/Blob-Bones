@@ -3,7 +3,7 @@ import { MONSTERS, HEROES } from './data.js';
 const img = {};
 const files = {
   ...Object.fromEntries(Object.keys(MONSTERS).map(k => [k, k])),
-  ...Object.fromEntries(Object.keys(HEROES).map(k => [k, 'hero_' + k])), dungeon: 'dungeon',
+  ...Object.fromEntries(Object.keys(HEROES).map(k => [k, 'hero_' + k])), minion: 'minion', dungeon: 'dungeon',
 };
 // Liste der vorhandenen Bilder steht in assets/list.json, z. B. ["slime","fire"]
 export async function loadArt() {
@@ -59,6 +59,9 @@ const sword = (g, c) => {
   shape(g, c, g => { g.moveTo(-6, 6); g.lineTo(-6, -46); g.lineTo(0, -56); g.lineTo(6, -46); g.lineTo(6, 6); });
   shape(g, '#8a5a2b', g => g.rect(-13, 5, 26, 7)); g.restore();
 };
+const wings = (g, c) => { for (const s of [-1, 1]) shape(g, c, g => { g.moveTo(s * 14, 0); g.lineTo(s * 30, -28); g.lineTo(s * 50, -14); g.lineTo(s * 47, 16); g.lineTo(s * 36, 6); g.lineTo(s * 28, 18); g.lineTo(s * 16, 12); }); };
+const fangs = (g, y) => { g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 2.5; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 9, y); g.lineTo(s * 5, y + 9); g.lineTo(s * 1.5, y); g.closePath(); g.fill(); g.stroke(); } };
+const cap = (g, c, dot) => { shape(g, c, g => { g.moveTo(-44, 2); g.bezierCurveTo(-44, -56, 44, -56, 44, 2); g.quadraticCurveTo(0, 12, -44, 2); }); g.fillStyle = dot; for (const [x, y, r] of [[-20, -16, 7], [6, -28, 8], [26, -10, 6]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } };
 const draw = {
   slime(g) { shape(g, '#6fd04a', blob); g.fillStyle = '#ffffff66'; g.beginPath(); g.ellipse(-17, -22, 9, 5, -0.6, 0, 7); g.arc(24, 14, 5, 0, 7); g.arc(-26, 20, 3.5, 0, 7); g.fill(); eyes(g, 0, -4); grin(g, 0, 10, 13); },
   fire(g) { shape(g, '#ff8a24', g => flame(g)); g.save(); g.translate(0, 12); g.beginPath(); flame(g, 0.62); g.fillStyle = '#ffd84a'; g.fill(); g.restore(); eyes(g, 0, 10, 8); grin(g, 0, 22, 9); },
@@ -66,6 +69,16 @@ const draw = {
   slime_fire(g) { shape(g, '#ff6a1e', blob); for (const [x, y, r] of [[-26, 14, 12], [27, 16, 11], [-14, -26, 9], [18, -24, 10]]) shape(g, '#4a2a35', g => { g.moveTo(x - r, y); g.lineTo(x - r / 3, y - r); g.lineTo(x + r, y - r / 3); g.lineTo(x + r / 2, y + r); }); eyes(g, 0, -4, 9, '#fff3a0'); grin(g, 0, 10, 13); },
   slime_skeleton(g) { shape(g, '#43c9b8', blob); g.save(); g.scale(0.72, 0.72); g.translate(0, 6); skull(g); g.restore(); g.save(); g.translate(20, 25); g.rotate(-0.5); g.lineWidth = 7; g.strokeStyle = '#f3eeda'; g.beginPath(); g.moveTo(-9, 0); g.lineTo(9, 0); g.stroke(); g.restore(); },
   fire_skeleton(g) { g.save(); g.translate(0, -18); g.scale(0.95, 0.8); shape(g, '#c04be8', g => flame(g)); g.restore(); sword(g, '#ff8a24'); shape(g, '#3a3150', g => g.roundRect(-22, 10, 44, 32, 8)); skull(g, '#f3eeda', '#ff5a26'); },
+  bat(g) { wings(g, '#6a4fc0'); shape(g, '#9b7bf0', g => { g.moveTo(-22, -22); g.lineTo(-20, -44); g.lineTo(-6, -30); g.lineTo(6, -30); g.lineTo(20, -44); g.lineTo(22, -22); g.bezierCurveTo(32, 10, 18, 30, 0, 30); g.bezierCurveTo(-18, 30, -32, 10, -22, -22); }); eyes(g, 0, -8); fangs(g, 10); },
+  mushroom(g) { shape(g, '#f3e3c3', g => g.roundRect(-20, -6, 40, 46, 16)); cap(g, '#e2574c', '#fff'); eyes(g, 0, 12, 7); grin(g, 0, 22, 8); },
+  slime_bat(g) { wings(g, '#3f9f6a'); g.save(); g.scale(0.72, 0.8); shape(g, '#7fe0a0', blob); g.restore(); eyes(g, 0, -4); fangs(g, 12); },
+  slime_mushroom(g) { shape(g, '#7a9a3a', blob); g.save(); g.translate(0, -14); g.scale(0.72, 0.62); cap(g, '#8d5fb0', '#d9f07a'); g.restore(); eyes(g, 0, 8, 8); grin(g, 0, 19, 11); },
+  fire_bat(g) { wings(g, '#d8431f'); g.save(); g.scale(0.72, 0.8); shape(g, '#ff9a2e', g => flame(g)); g.restore(); eyes(g, 0, 4, 8, '#fff3a0'); fangs(g, 18); },
+  fire_mushroom(g) { shape(g, '#5a3440', g => g.arc(0, 10, 32, 0, 7)); cap(g, '#ff8a24', '#ffe14d'); eyes(g, 0, 14, 8, '#fff3a0'); grin(g, 0, 26, 9); },
+  skeleton_bat(g) { shape(g, '#7a1838', g => { g.moveTo(-12, -4); g.lineTo(-46, -30); g.lineTo(-38, 42); g.lineTo(38, 42); g.lineTo(46, -30); g.lineTo(12, -4); }); shape(g, '#2b2138', g => g.roundRect(-15, 8, 30, 34, 8)); skull(g, '#f3eeda', '#ff3b5c'); fangs(g, 14); },
+  skeleton_mushroom(g) { shape(g, '#6b7a45', g => { g.moveTo(-16, 6); g.lineTo(-32, 42); g.lineTo(32, 42); g.lineTo(16, 6); }); skull(g, '#dfe0b8', '#b6e05a'); g.save(); g.translate(0, -16); g.scale(0.75, 0.62); cap(g, '#8b6bb0', '#e6d9f5'); g.restore(); },
+  bat_mushroom(g) { for (const s of [-1, 1]) { shape(g, '#c79bff', g => g.ellipse(s * 28, -12, 20, 26, s * 0.5, 0, 7)); shape(g, '#7fc8ff', g => g.ellipse(s * 24, 22, 14, 17, -s * 0.4, 0, 7)); } shape(g, '#5a3f8f', g => g.ellipse(0, 6, 15, 32, 0, 0, 7)); eyes(g, 0, -8, 8); },
+  minion(g) { skull(g); },
   knight(g) { shape(g, '#c79a5b', g => g.ellipse(-28, 12, 15, 20, 0, 0, 7)); shape(g, '#aebccd', g => g.roundRect(-20, 4, 40, 36, 10)); shape(g, '#d5dfea', g => g.arc(0, -14, 25, 0, 7)); g.fillStyle = INK; g.fillRect(-15, -18, 32, 9); g.fillStyle = '#fff'; g.fillRect(-7, -16, 5, 5); g.fillRect(7, -16, 5, 5); shape(g, '#e5484d', g => { g.moveTo(-3, -38); g.quadraticCurveTo(-22, -56, -28, -36); g.quadraticCurveTo(-14, -42, 3, -36); }); },
   thief(g) { shape(g, '#35507f', g => g.roundRect(-18, 6, 36, 34, 12)); shape(g, '#4b74b8', g => { g.moveTo(-26, 10); g.quadraticCurveTo(-32, -44, 6, -46); g.quadraticCurveTo(34, -36, 26, 10); }); shape(g, '#f0c39c', g => g.ellipse(2, -10, 17, 16, 0, 0, 7)); eyes(g, 3, -10, 6); },
   healer(g) { shape(g, '#f4f1e4', g => { g.moveTo(-14, 0); g.lineTo(-28, 40); g.lineTo(28, 40); g.lineTo(14, 0); }); g.fillStyle = '#3fbf6a'; g.fillRect(-4, 14, 8, 20); g.fillRect(-10, 20, 20, 8); shape(g, '#f0c39c', g => g.arc(0, -14, 20, 0, 7)); shape(g, '#f4f1e4', g => { g.moveTo(-22, -20); g.lineTo(0, -56); g.lineTo(22, -20); }); eyes(g, 0, -10, 6); },

@@ -6,4 +6,4 @@ Monster-Merge-Tower-Defense fürs Handy. Läuft ohne Build-Schritt direkt über 
 - Balance testen: `npm run balance` (Bots spielen viele Runden); Werte stehen in `src/data.js`
 - Eigene Bilder: PNG mit pinkem Hintergrund (#FF00FF) in `assets/` legen und den Namen ohne `.png` in `assets/list.json` eintragen, z. B. `["slime","fire"]`
 
-Bildnamen: `slime`, `fire`, `skeleton`, `slime_fire`, `slime_skeleton`, `fire_skeleton`, `hero_knight`, `hero_thief`, `hero_healer`, `hero_boss`, `dungeon`
+Alle Bildnamen und Prompts stehen in [BILDER.md](BILDER.md).

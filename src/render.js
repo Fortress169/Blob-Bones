@@ -18,12 +18,14 @@ export class View {
   }
   event(type, e) {
     const add = f => this.fx.push({ age: 0, ...f });
-    if (type === 'shot') { const p = cellPos(e.cell); this.pop[e.cell] = { a: 0, k: 0.12 }; add({ k: 'shot', x0: p.x, y0: p.y, x: e.x, y: e.y, c: D.MONSTERS[e.t].color, life: 0.16, r: D.MONSTERS[e.t].hybrid ? 8 : 5 }); if (e.splash) add({ k: 'ring', x: e.x, y: e.y, r: e.splash, c: D.MONSTERS[e.t].color, life: 0.3 }); }
+    if (type === 'shot') { const p = cellPos(e.cell); this.pop[e.cell] = { a: 0, k: 0.12 }; add({ k: 'shot', x0: e.x0 ?? p.x, y0: e.y0 ?? p.y, x: e.x, y: e.y, c: D.MONSTERS[e.t].color, life: 0.16, r: D.MONSTERS[e.t].hybrid ? 8 : 5 }); if (e.splash) add({ k: 'ring', x: e.x, y: e.y, r: e.splash, c: D.MONSTERS[e.t].color, life: 0.3 }); }
     if (type === 'hit' && this.fx.length < 120) { const p = posAt(e.d); add({ k: 'text', x: p.x + (Math.random() - 0.5) * 24, y: p.y - 18, s: short(e.dmg), c: e.color || '#fff', life: 0.55, size: 12 }); }
     if (type === 'kill') { const p = posAt(e.d); add({ k: 'burst', x: p.x, y: p.y, c: '#ffd84a', life: 0.45 }); add({ k: 'text', x: p.x, y: p.y, s: '+' + Math.round(e.mana), c: '#7fd6ff', life: 0.9, size: 16 }); }
     if (type === 'summon') { const p = cellPos(e.cell); this.pop[e.cell] = { a: 0, k: 0.35 }; add({ k: 'ring', ...p, r: 34, c: '#b08cff', life: 0.35 }); }
     if (type === 'merge' || type === 'hybrid') { const p = cellPos(e.cell); this.pop[e.cell] = { a: 0, k: 0.4 }; add({ k: 'burst', ...p, c: type === 'hybrid' ? '#e08cff' : '#fff3a0', life: 0.6 }); add({ k: 'ring', ...p, r: 46, c: '#fff3a0', life: 0.4 }); if (e.skip) add({ k: 'text', ...p, s: 'Doppelt!', c: '#a6ff7a', life: 1.2, size: 18 }); }
     if (type === 'trap') { add({ k: 'spikes', x: e.x, y: e.y, life: 0.7 }); this.shake = 0.25; }
+    if (type === 'boom') { add({ k: 'burst', x: e.x, y: e.y, c: '#ffb03a', life: 0.5 }); add({ k: 'ring', x: e.x, y: e.y, r: D.BOOM_R, c: '#ff7a3d', life: 0.4 }); }
+    if (type === 'spawn') this.pop[e.cell] = { a: 0, k: 0.25 };
     if (type === 'heal') { const p = posAt(e.d); add({ k: 'ring', x: p.x, y: p.y, r: e.r, c: '#8dff9a', life: 0.5 }); add({ k: 'text', x: p.x, y: p.y - 14, s: '✚', c: '#8dff9a', life: 0.7, size: 20 }); }
     if (type === 'steal') { add({ k: 'text', x: 336, y: 80, s: '−Schatz', c: '#ff6b6b', life: 1.2, size: 18 }); this.shake = 0.35; }
   }
@@ -43,9 +45,10 @@ export class View {
       g.lineWidth = kind || d?.over === i || ui.sel === i ? 3 : 1.5;
       g.strokeStyle = kind === 'hybrid' ? '#f0b3ff' : kind ? '#ffe680' : d?.over === i || ui.sel === i ? '#fff' : '#55447a'; g.stroke();
     }
-    for (const p of s.pools) { g.globalAlpha = Math.min(1, p.t) * 0.75; g.fillStyle = '#ff5a26'; g.beginPath(); g.ellipse(p.x, p.y + 8, p.r, p.r * 0.6, 0, 0, 7); g.fill(); g.fillStyle = '#ffc83d'; g.beginPath(); g.ellipse(p.x, p.y + 8, p.r * (0.5 + 0.08 * Math.sin(this.t * 8 + p.x)), p.r * 0.3, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+    for (const p of s.pools) { g.globalAlpha = Math.min(1, p.t) * 0.75; g.fillStyle = p.slow ? '#5d7a2a' : '#ff5a26'; g.beginPath(); g.ellipse(p.x, p.y + 8, p.r, p.r * 0.6, 0, 0, 7); g.fill(); g.fillStyle = p.slow ? '#a8d04a' : '#ffc83d'; g.beginPath(); g.ellipse(p.x, p.y + 8, p.r * (0.5 + 0.08 * Math.sin(this.t * 8 + p.x)), p.r * 0.3, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
     this.chest(g, s.lives);
     for (const h of [...s.heroes].sort((a, b) => a.d - b.d)) this.hero(g, h);
+    for (const m of s.minions) { const p = posAt(m.d); drawFigure(g, 'minion', p.x, p.y - Math.abs(Math.sin(m.d * 0.2)) * 4, 24); }
     // Reichweite
     const show = ui.drag ? { cell: ui.drag.cell, at: ui.drag.over >= 0 ? ui.drag.over : ui.drag.cell } : ui.sel >= 0 ? { cell: ui.sel, at: ui.sel } : null;
     if (show && s.units[show.cell]) { const p = cellPos(show.at), m = D.MONSTERS[s.units[show.cell].t]; g.beginPath(); g.arc(p.x, p.y, m.range, 0, 7); g.fillStyle = '#ffffff12'; g.fill(); g.lineWidth = 2; g.strokeStyle = '#ffffff88'; g.setLineDash([6, 6]); g.stroke(); g.setLineDash([]); }
@@ -77,7 +80,9 @@ export class View {
     g.fillStyle = '#0005'; g.beginPath(); g.ellipse(p.x, p.y + k.size * 0.42, k.size * 0.36, 5, 0, 0, 7); g.fill();
     drawFigure(g, h.k, p.x, p.y - hop, k.size);
     if (h.slowT > 0) { g.fillStyle = '#6fd04a99'; g.beginPath(); g.ellipse(p.x, p.y + k.size * 0.4, k.size * 0.42, 6, 0, 0, 7); g.fill(); }
-    if (h.stunT > 0) { g.font = '700 16px system-ui'; g.textAlign = 'center'; g.fillText('💫', p.x, p.y - k.size * 0.55); }
+    if (h.psn?.length) { g.fillStyle = '#b6e05a'; for (let i = 0; i < 3; i++) { const a = (this.t * 1.3 + i / 3) % 1; g.globalAlpha = 1 - a; g.beginPath(); g.arc(p.x - 12 + i * 12, p.y + 8 - a * 26, 4, 0, 7); g.fill(); } g.globalAlpha = 1; }
+    if (h.fearT > 0) { g.font = '700 16px system-ui'; g.textAlign = 'center'; g.fillText('😱', p.x, p.y - k.size * 0.55); }
+    else if (h.stunT > 0) { g.font = '700 16px system-ui'; g.textAlign = 'center'; g.fillText('💫', p.x, p.y - k.size * 0.55); }
     const w = k.size * 0.9, y = p.y - k.size * 0.62 - 4;
     g.fillStyle = '#120b20'; g.fillRect(p.x - w / 2 - 1, y - 1, w + 2, 6); g.fillStyle = h.k === 'boss' ? '#ffb020' : '#ff5d5d'; g.fillRect(p.x - w / 2, y, w * Math.max(0, h.hp / h.max), 4);
   }
