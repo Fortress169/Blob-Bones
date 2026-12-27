@@ -13,7 +13,7 @@ const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; }
 const saved = read();
 const meta = { gold: 0, claimed: {}, kills: 0, shards: 0, powers: {}, lab: { lv: {}, jobs: [], slots: 1, news: [] }, found: [], own: D.BASE.filter(k => !D.MONSTERS[k].price), team: D.BASE.slice(0, D.TEAM), up: {}, depth: 1, bests: {}, raid: { team: [], since: Date.now(), hours: 0, gold: 0 }, ...saved.meta };
 if (meta.best) { meta.bests[1] = Math.max(meta.bests[1] || 0, meta.best); delete meta.best; } // Spielstand vom Prototyp
-const view = new View($('game')), ui = { drag: null, sel: -1, trap: false };
+const view = new View($('game'), $('wall')), ui = { drag: null, sel: -1, trap: false };
 let page = null, pick = meta.depth, paused = true, speed = saved.speed || 1, toastT, popup = null;
 const game = new Game(saved.run?.v === 1 ? { ...newState(), ...saved.run } : newState(), onEvent);
 let running = saved.run?.v === 1 && !saved.run.over;
@@ -249,7 +249,7 @@ let hintText = '';
 function hint() {
   const s = game.s, u = s.units[ui.sel]; let h;
   if (ui.trap) h = ui.trap === 'hole' ? 'Tippe auf den Weg: Dort öffnet sich das Schwarze Loch' : 'Tippe auf den Weg, um die Falle auszulösen';
-  else if (u) { const m = D.MONSTERS[u.t]; h = `<span><b>${m.name} ${'★'.repeat(u.lv)}</b> · ${m.desc}${m.grow ? ` (+${Math.round(m.grow * 100 * Math.min(D.GROW_MAX, u.kills || 0))} %)` : ''}</span><button class="btn red" id="free">Freilassen +${game.refund(u)}</button>`; }
+  else if (u) { const m = D.MONSTERS[u.t]; h = `<span class="tip"><b>${m.name} ${'★'.repeat(u.lv)}</b> · ${m.desc}${m.grow ? ` (+${Math.round(m.grow * 100 * Math.min(D.GROW_MAX, u.kills || 0))} %)` : ''}</span><button class="btn red" id="free">Freilassen +${game.refund(u)}</button>`; }
   else {
     const n = s.units.filter(Boolean), has = k => s.units.some((_, i) => s.units.some((_, j) => game.mergeKind(i, j) === k));
     if (n.some(u => u.st > 0)) h = `Umgesetzte Monster sind im Kampf ${D.MOVE_STUN} Sekunden betäubt`;
@@ -265,7 +265,10 @@ const put = (id, t) => { t = String(t); if ($(id).textContent !== t) $(id).textC
 function hud() {
   const s = game.s;
   put('wave', s.endless ? s.wave : `${s.wave}/${D.WIN_WAVE}`); $('waveBar').style.width = Math.min(100, s.wave / D.WIN_WAVE * 100) + '%'; put('depth', `Ebene ${s.depth}${s.endless ? ' · endlos' : ''}`); put('lives', s.lives); put('gold', short(s.gold)); put('mana', Math.floor(s.mana)); put('cost', game.cost); put('speed', speed + '×'); $('auto').hidden = !meta.lab.lv.auto; $('auto').classList.toggle('on', s.auto); $('auto').setAttribute('aria-pressed', s.auto);
-  $('summon').classList.toggle('off', s.mana < game.cost || !s.units.includes(null));
+  const poor = s.mana < game.cost, full = !s.units.includes(null);
+  $('summon').classList.toggle('off', poor || full); $('summon').classList.toggle('poor', poor); put('why', full ? 'Kein Platz' : ''); $('why').hidden = !full; $('price').hidden = full;
+  $('manaBar').style.transform = `scaleX(${Math.min(1, s.mana / game.cost)})`; $('manaRow').classList.toggle('full', !poor);
+  const foes = s.heroes.length + s.queue.length; put('foes', foes); $('foeBox').classList.toggle('none', !foes);
   $('trap').classList.toggle('armed', ui.trap === 'trap'); $('trap').classList.toggle('off', s.trapCd > 0);
   put('trapT', ui.trap === 'trap' ? 'Weg tippen' : s.trapCd > 0 ? Math.ceil(s.trapCd) + ' s' : 'bereit');
   $('next').classList.toggle('off', s.fighting); put('nextT', s.fighting ? 'läuft' : `in ${Math.max(0, Math.ceil(s.breakT))} s`);
@@ -291,7 +294,7 @@ function frame(now) {
   hud(); requestAnimationFrame(frame);
 }
 loadIcons();
-for (const e of document.querySelectorAll('[data-i]')) e.outerHTML = icon(e.dataset.i, { chest: 26, coin: 26, trap: 28, next: 24, mana: 20 }[e.dataset.i] || 20);
+for (const e of document.querySelectorAll('[data-i]')) e.outerHTML = icon(e.dataset.i, { chest: 26, coin: 26, trap: 34, next: 30, mana: 22, skull: 19 }[e.dataset.i] || 20);
 settleLab(meta);
 // Schrift abwarten (auch für die Zahlen im Spielfeld), aber höchstens kurz
 await Promise.all([loadArt(), Promise.race([document.fonts.load('40px Titan'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
