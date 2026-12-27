@@ -15,11 +15,12 @@ const saved = read();
 const meta = { gold: 0, claimed: {}, kills: 0, shards: 0, powers: {}, lab: { lv: {}, jobs: [], slots: 1, news: [] }, found: [], own: D.BASE.filter(k => !D.MONSTERS[k].price), team: D.BASE.slice(0, D.TEAM), up: {}, depth: 1, bests: {}, raid: { team: [], since: Date.now(), hours: 0, gold: 0 }, ...saved.meta };
 if (meta.best) { meta.bests[1] = Math.max(meta.bests[1] || 0, meta.best); delete meta.best; } // Spielstand vom Prototyp
 const view = new View($('game'), $('wall')), ui = { drag: null, sel: -1, trap: false };
-let page = null, pick = meta.depth, paused = true, speed = saved.speed || 1, toastT, popup = null;
+let page = null, pick = meta.depth, paused = true, speed = saved.speed || 1, toastT, popup = null, popped = false, result = null;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, busy = () => shown || popped;
 const game = new Game(saved.run?.v === 1 ? { ...newState(), ...saved.run } : newState(), onEvent);
 let running = saved.run?.v === 1 && !saved.run.over;
 
-const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ meta, speed, run: running ? game.s : null })); } catch { /* Speicher gesperrt */ } };
+const save = () => { meta.seen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify({ meta, speed, run: running ? game.s : null })); } catch { /* Speicher gesperrt */ } };
 
 function onEvent(type, e) {
   view.event(type, e, game.s);
@@ -30,7 +31,12 @@ function onEvent(type, e) {
   if (type === 'shard' && !meta.shards && !Object.keys(meta.powers).length) toast('Seelensplitter! Für Uralte Mächte');
   if (type === 'over') finish();
 }
-function finish() { const s = game.s; meta.bests[s.depth] = Math.max(meta.bests[s.depth] || 0, s.wave); meta.gold += Math.round(s.gold); meta.shards += s.shards; meta.kills += s.kills; running = false; save(); }
+function finish() {
+  const s = game.s, prev = meta.bests[s.depth] || 0, first = !unlocked(); result = { record: s.wave > prev, before: meta.gold, first: false };
+  meta.bests[s.depth] = Math.max(meta.bests[s.depth] || 0, s.wave); meta.gold += Math.round(s.gold); meta.shards += s.shards; meta.kills += s.kills; running = false; result.first = first && unlocked(); save();
+}
+// Labor und Raubzug kommen nach der ersten Runde dazu. Wer schon Fortschritt hat, behält alles
+const unlocked = () => meta.depth > 1 || meta.kills > 0 || Object.values(meta.bests).some(n => n > 0) || meta.raid.team.length > 0 || meta.lab.jobs.length > 0 || Object.keys(meta.lab.lv).length > 0;
 function toast(t, kind = '') { $('toast').textContent = t; $('toast').className = `on ${kind && 't-' + kind}`; clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 1100); }
 
 // ---------- Fenster ----------
@@ -46,11 +52,37 @@ function overlay(name, html, wire = {}, kind = 'modal') {
     const was = last$; shown = undefined; fn(); sync(); save();
     if (last$ === was) card.querySelector(`[data-a="${id}"]`)?.closest('.card,.mon')?.classList.add('bump');
   });
-  for (const c of card.querySelectorAll('canvas[data-m]')) {
+  paintPics(card);
+}
+function paintPics(box) {
+  for (const c of box.querySelectorAll('canvas[data-m]')) {
     c.width = c.height = 320; const g = c.getContext('2d'); g.scale(320 / 108, 320 / 108); drawFigure(g, c.dataset.m, 54, 54, 90);
     if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#5d6e7c'; g.fillRect(0, 0, 108, 108); }
   }
 }
+// Kleines Fenster, das über allem liegt (Rückfragen, Willkommen, Monsterkarte). Das Spiel steht solange
+function ask(html, wire = {}) {
+  const win = $('pop').firstElementChild; win.innerHTML = html; win.scrollTop = 0; $('pop').hidden = false; $('pop').className = 'modal new'; popped = true; ui.drag = down = null; paintPics(win);
+  for (const [id, fn] of Object.entries(wire)) win.querySelector(`[data-a="${id}"]`)?.addEventListener('click', e => { const at = e.currentTarget.getBoundingClientRect(); popped = false; $('pop').hidden = true; fn(at); });
+}
+const refresh = () => { shown = undefined; sync(); save(); };
+// Zahl hochzählen
+function roll(el, from, to, ms = 700, wait = 0) {
+  if (!el) return; if (calm || from === to) { el.textContent = short(Math.round(to)); return; }
+  el.textContent = short(Math.round(from)); let t0;
+  const tick = now => { if (!el.isConnected) return; t0 ??= now + wait; const t = Math.max(0, Math.min(1, (now - t0) / ms)); el.textContent = short(Math.round(from + (to - from) * (1 - (1 - t) ** 3))); if (t < 1) requestAnimationFrame(tick); };
+  requestAnimationFrame(tick);
+}
+// Münzen fliegen von einem Knopf in die Anzeige oben
+function fly(at, target, kind = 'coin', n = 10) {
+  if (calm || !target) return; const to = target.getBoundingClientRect(), x0 = at.left + at.width / 2, y0 = at.top + at.height / 2, x1 = to.left + 14, y1 = to.top + to.height / 2;
+  for (let i = 0; i < n; i++) {
+    const e = document.createElement('div'); e.className = 'flyer'; e.innerHTML = icon(kind, 26); document.body.append(e);
+    const a = i / n * 6.28, mx = x0 + Math.cos(a) * 62, my = y0 + Math.sin(a) * 40, p = (x, y, k) => `translate(${x - 13}px,${y - 13}px) scale(${k})`;
+    e.animate([{ transform: p(x0, y0, 0.4), easing: 'ease-out' }, { transform: p(mx, my, 1.1), offset: 0.35, easing: 'ease-in' }, { transform: p(x1, y1, 0.7) }], { duration: 620 + i * 45, fill: 'both' }).onfinish = () => { e.remove(); target.animate([{ transform: 'scale(1.12)' }, { transform: 'none' }], 160); };
+  }
+}
+const purse = () => $('card').querySelector('.top .chip');
 // Bausteine
 const btn = (a, t, cls = '') => `<button data-a="${a}" class="btn ${cls}">${t}</button>`;
 const pic = (k, dark) => `<canvas data-m="${k}" data-dark="${dark ? 1 : 0}"></canvas>`;
@@ -59,7 +91,7 @@ const badge = n => n ? `<span class="badge">${n === true ? '!' : n}</span>` : ''
 const prize = (g, sep = ' ') => [g.gold && `${icon('coin', 16)}${short(g.gold)}`, g.shards && `${icon('shard', 16)}${g.shards}`].filter(Boolean).join(sep);
 const TINT = { dmg: '#e2504a', mana: '#3f8df0', lives: '#e29a3a', raid: '#e29a3a', hole: '#8fa3b4', rush: '#6fc93a', time: '#4ab8dc', auto: '#4ab8dc', speed: '#f08a2e', brood: '#6fc93a', luck: '#e8dcb8', cd: '#6fc93a', trap: '#e2504a', blood: '#e89a94', greed: '#e8b83a', wild: '#6fc93a' };
 const tile = (id, lv) => `<div class="tile" style="--t:${TINT[id]}">${icon(id, 36)}${lv === undefined ? '' : `<span class="lv">Stufe ${lv}</span>`}</div>`;
-const row = (id, name, n, desc, now, next, right) => `<div class="card row">${tile(id, n)}<div><b>${name}</b>${desc ? `<p>${desc}</p>` : ''}<p class="now">${nb(now)}${next ? ` <em>→ ${nb(next)}</em>` : ''}</p></div>${right}</div>`;
+const row = (id, name, n, desc, now, next, right) => `<div class="card row">${tile(id, n)}<div><b>${name}</b>${desc ? `<p>${desc}</p>` : ''}<p class="now">${change(now, next)}</p></div>${right}</div>`;
 const nb = t => t.replace(/ %/g, '\u00a0%'); // Zahl und Prozent bleiben zusammen
 const DONE = '<span class="max">Max</span>';
 const buy = (id, kind, cost, ok, extra = '') => btn(id, `${icon(kind, 20)}${short(cost)}${extra}`, ok ? 'go' : 'off');
@@ -83,8 +115,9 @@ function screen(name, title, body, wire, cls = '') {
   if (!title.startsWith('<')) title = `<h2>${title}</h2>`;
   const tab = name === 'goals' ? 'home' : name;
   const all = { ...wire, back: open(null), 'tab-home': () => { page = null; if (game.s.over) toMenu(); } };
-  for (const t of ['team', 'up', 'lab', 'raid']) all['tab-' + t] = open(t);
-  const nav = running ? '' : `<nav>${TABS.map(([id, ic, t]) => `<button data-a="tab-${id}" class="${id === tab ? 'on' : ''}"${id === tab ? ' aria-current="page"' : ''}>${icon(ic, 30)}<span>${t}</span>${id !== tab && canBuy[id]?.() ? badge(true) : ''}</button>`).join('')}</nav>`;
+  const shut = id => (id === 'lab' || id === 'raid') && !unlocked();
+  for (const t of ['team', 'up', 'lab', 'raid']) all['tab-' + t] = shut(t) ? () => toast('Erst eine Runde spielen!') : open(t);
+  const nav = running ? '' : `<nav>${TABS.map(([id, ic, t]) => `<button data-a="tab-${id}" class="${id === tab ? 'on' : shut(id) ? 'shut' : ''}"${id === tab ? ' aria-current="page"' : ''}>${icon(shut(id) ? 'lock' : ic, 30)}<span>${t}</span>${id !== tab && !shut(id) && canBuy[id]?.() ? badge(true) : ''}</button>`).join('')}</nav>`;
   overlay(name, `<div class="top">${money('coin', meta.gold)}${money('shard', meta.shards)}${running ? btn('back', 'Zurück', 'go') : title}</div><div class="body ${cls}">${body}</div>${nav}`, all, 'page');
 }
 
@@ -184,14 +217,35 @@ function raidTick() {
   $('raidBar').style.width = Math.min(100, r.hours / max * 100) + '%';
   const b = $('card').querySelector('[data-a="collect"]'); b.innerHTML = `${icon('coin', 24)}${short(g)} einsammeln`; b.classList.toggle('off', !g);
 }
+// Der sinnvollste nächste Kauf: ein neues Monster oder ein Upgrade, bezahlbar vor unbezahlbar
+function nextBuy() {
+  const list = [...D.BASE.filter(k => !meta.own.includes(k)).map(k => ({ k, cost: D.MONSTERS[k].price, name: D.MONSTERS[k].name })),
+    ...Object.keys(D.UPGRADES).filter(k => (meta.up[k] || 0) < D.UPGRADES[k].max && (k !== 'raid' || meta.raid.team.length)).map(k => ({ id: k, cost: D.upCost(k, meta.up[k] || 0), name: D.UPGRADES[k].name }))].sort((a, b) => a.cost - b.cost);
+  const can = list.filter(x => x.cost <= meta.gold); return can.find(x => x.k) || can.find(x => x.id === 'dmg') || can[0] || list[0];
+}
+function over(s) {
+  if (shown === 'over') return; const r = result || {}, win = s.won && !s.endless, x = nextBuy(), left = x ? x.cost - meta.gold : 0, again = last$ === 'over', gold = Math.round(s.gold);
+  const step = !x ? '' : `<div class="goalrow">${x.k ? `<div class="pic" style="--t:${D.MONSTERS[x.k].color}">${pic(x.k)}</div>` : tile(x.id)}<div><b>${x.name}</b>${left > 0 ? `<div class="bar"><i style="width:${meta.gold / x.cost * 100}%"></i></div><p>Noch ${short(Math.ceil(left))} Gold</p>` : `<p>${x.k ? 'Neues Monster!' : x.id ? change(D.UPGRADES[x.id].text(meta.up[x.id] || 0), D.UPGRADES[x.id].text((meta.up[x.id] || 0) + 1)) : ''}</p>`}</div>${left > 0 ? '' : x.k ? btn('buy', 'Ansehen', 'go') : btn('buy', `${icon('coin', 20)}${short(x.cost)}`, 'go')}</div>`;
+  overlay('over', `<h2>${win ? 'Beute gesichert!' : s.quit ? 'Runde beendet' : 'Schatz geplündert!'}</h2>${r.record ? `<div class="record${again ? ' still' : ''}">Neuer Rekord!</div>` : ''}<p>Ebene ${s.depth} · Bestwert Welle ${meta.bests[s.depth]}</p><div class="loot"><div>Welle<b data-n="${s.wave}"></b></div><div>Beute<b>${icon('coin', 22)}<span data-n="${gold}"></span></b></div><div>Splitter<b>${icon('shard', 22)}<span data-n="${s.shards}"></span></b></div></div>${r.first || r.note ? `<p class="fresh">${r.note || 'Neu: Labor und Raubzug sind jetzt offen!'}</p>` : ''}${step}${win ? btn('next', `Weiter zu Ebene ${s.depth + 1}`, 'go xl') : btn('new', 'Nochmal', 'go xl')}<div class="two">${btn('up', `${icon('up')}Ausbau${canBuy.up() ? badge(true) : ''}`)}${btn('goals', `${icon('trophy')}Ziele${badge(readyGoals(meta).length)}`)}</div>${btn('menu', 'Zum Menü')}`, {
+    buy: () => { if (x.k) { page = 'team'; return; } if (meta.gold < x.cost) return; settleRaid(meta); meta.gold -= x.cost; meta.up[x.id] = (meta.up[x.id] || 0) + 1; r.note = `${x.name} ist jetzt Stufe ${meta.up[x.id]}`; r.first = false; },
+    up: open('up'), goals: open('goals'), new: () => { pick = s.depth; fresh(); }, next: () => { pick = Math.min(meta.depth, s.depth + 1); fresh(); }, menu: toMenu });
+  $('card').querySelectorAll('[data-n]').forEach((e, i) => again ? e.textContent = short(+e.dataset.n) : roll(e, 0, +e.dataset.n, 650, 150 + i * 180));
+}
+// Gemeinsame Wörter nur einmal zeigen: „+0 → +10 % Schaden“
+function change(now, next) {
+  if (!next) return nb(now); let a = now.split(' '), b = next.split(' '), pre = [];
+  while (a.length > 1 && b.length > 1 && a.at(-1) === b.at(-1)) { a.pop(); pre.unshift(b.pop()); }
+  const head = []; while (a.length > 1 && b.length > 1 && a[0] === b[0]) { head.push(a.shift()); b.shift(); }
+  return `${head.join(' ')} <span${a.join(' ').length + b.join(' ').length < 24 ? ' class="keep"' : ''}>${nb(a.join(' '))} <em>→ ${nb(b.join(' '))}</em></span> ${nb(pre.join(' '))}`.trim();
+}
 function sync() {
   const s = game.s;
   if (page) return shown === page ? undefined : pages[page]();
-  if (s.over) return overlay('over', `<h2>Schatz geplündert!</h2><p>Ebene ${s.depth} · Bestwert Welle ${meta.bests[s.depth]}</p><div class="loot"><div>Welle<b>${s.wave}</b></div><div>Beute<b>${icon('coin', 22)}${short(Math.round(s.gold))}</b></div><div>Splitter<b>${icon('shard', 22)}${s.shards}</b></div></div>${btn('new', 'Nochmal', 'go xl')}<div class="two">${btn('up', `${icon('up')}Ausbau${canBuy.up() ? badge(true) : ''}`)}${btn('goals', `${icon('trophy')}Ziele${badge(readyGoals(meta).length)}`)}</div>${btn('menu', 'Zum Menü')}`, { up: open('up'), goals: open('goals'), new: () => { pick = s.depth; fresh(); }, menu: toMenu });
+  if (s.over) return over(s);
   if (!running) return home();
-  if (paused) return overlay('pause', `<h2>Pause</h2><p>Ebene ${s.depth}, Welle ${s.wave}. Alles ist gespeichert, du kannst die App einfach schließen.</p>${btn('go', 'Weiterspielen', 'go xl')}<div class="two">${btn('lab', `${icon('flask')}Labor${canBuy.lab() ? badge(true) : ''}`)}${btn('raid', `${icon('sack')}Raubzug${canBuy.raid() ? badge(true) : ''}`)}</div>${btn('book', `${icon('blob')}Hybride`)}${btn('quit', 'Runde aufgeben', 'red')}`, { go: () => { paused = false; }, lab: open('lab'), raid: open('raid'), book: open('book'), quit: () => { s.over = true; finish(); } });
+  if (paused) return overlay('pause', `<h2>Pause</h2><p>Ebene ${s.depth}, Welle ${s.wave}. Alles ist gespeichert, du kannst die App einfach schließen.</p>${btn('go', 'Weiterspielen', 'go xl')}${unlocked() ? `<div class="two">${btn('lab', `${icon('flask')}Labor${canBuy.lab() ? badge(true) : ''}`)}${btn('raid', `${icon('sack')}Raubzug${canBuy.raid() ? badge(true) : ''}`)}</div>` : ''}${btn('book', `${icon('blob')}Hybride`)}${btn('quit', 'Runde aufgeben', 'red')}`, { go: () => { paused = false; }, lab: open('lab'), raid: open('raid'), book: open('book'), quit: () => ask(`<h2>Runde aufgeben?</h2><p>Deine Beute${s.gold >= 1 ? ` (${short(Math.round(s.gold))} Gold)` : ''} behältst du, die Monster auf dem Brett sind weg.</p>${btn('no', 'Weiterspielen', 'go xl')}${btn('yes', 'Aufgeben', 'red')}`, { no: () => { paused = false; }, yes: () => { s.over = s.quit = true; finish(); } }) });
   if (popup) { const m = D.MONSTERS[popup]; return overlay('found', `<h2>Neuer Hybrid!</h2><div class="rays">${pic(popup)}</div><h2>${m.name}</h2><p>${m.desc}</p>${btn('ok', 'Stark!', 'go xl')}`, { ok: () => { popup = null; } }); }
-  if (s.won && !s.endless) return overlay('won', `<h2>Ebene ${s.depth} geschafft!</h2><div class="rays">${icon('trophy', 120)}</div><p>Ebene ${s.depth + 1} ist offen: stärkere Helden, mehr Gold. Oder du sammelst hier im Endlosmodus weiter.</p>${btn('end', 'Beute sichern', 'go xl')}${btn('more', 'Endlos weiter')}`, { more: () => { s.endless = true; }, end: () => { finish(); toMenu(); } });
+  if (s.won && !s.endless) return overlay('won', `<h2>Ebene ${s.depth} geschafft!</h2><div class="rays">${icon('trophy', 120)}</div><p>Ebene ${s.depth + 1} ist offen: stärkere Helden, mehr Gold. Oder du sammelst hier im Endlosmodus weiter.</p>${btn('end', 'Beute sichern', 'go xl')}${btn('more', 'Endlos weiter')}`, { more: () => { s.endless = true; }, end: () => { s.over = true; finish(); } });
   if (s.choosePact) {
     const wire = { none: () => game.pickPact(null) }; for (const id in D.PACTS) wire[id] = () => game.pickPact(id);
     return overlay('pact', `<h2>Dunkler Pakt</h2><p>Gilt bis zum Ende der Runde.</p>${Object.entries(D.PACTS).filter(([id]) => id !== 'blood' || s.lives > 3).map(([id, p]) => `<button class="pact" data-a="${id}">${tile(id)}<span><b>${p.name}${s.pacts[id] ? ` (${s.pacts[id]}×)` : ''}</b><span class="good">${nb(p.good)}</span><span class="bad">${nb(p.bad)}</span></span></button>`).join('')}${btn('none', 'Kein Pakt')}`, wire);
@@ -200,14 +254,14 @@ function sync() {
 }
 
 // ---------- Eingabe ----------
-const cv = $('game'); let down = null;
+const cv = $('game'); let down = null, sureT;
 cv.addEventListener('pointerdown', e => {
-  if (shown || down) return; const p = view.toWorld(e), cell = view.cellAt(p.x, p.y);
+  if (busy() || down) return; const p = view.toWorld(e), cell = view.cellAt(p.x, p.y);
   if (ui.trap) { if (ui.trap === 'hole' ? game.power('hole', p.x, p.y) : game.trap(p.x, p.y)) { ui.trap = false; save(); } return; }
   down = { id: e.pointerId, ...p, cell }; cv.setPointerCapture(e.pointerId);
 });
 cv.addEventListener('pointermove', e => {
-  if (down?.id !== e.pointerId || shown) return; const p = view.toWorld(e);
+  if (down?.id !== e.pointerId || busy()) return; const p = view.toWorld(e);
   if (!ui.drag && down.cell >= 0 && game.s.units[down.cell] && Math.hypot(p.x - down.x, p.y - down.y) > 8) { ui.drag = { cell: down.cell }; ui.sel = -1; }
   if (ui.drag) Object.assign(ui.drag, p, { over: view.cellAt(p.x, p.y) });
 });
@@ -218,14 +272,14 @@ cv.addEventListener('pointerup', e => {
   ui.drag = down = null;
 });
 cv.addEventListener('pointercancel', () => { ui.drag = down = null; });
-$('summon').onclick = () => { if (!shown) { game.summon(); save(); } };
-$('trap').onclick = () => { if (!shown && game.s.trapCd <= 0) ui.trap = ui.trap === 'trap' ? false : 'trap'; };
+$('summon').onclick = () => { if (!busy()) { game.summon(); save(); } };
+$('trap').onclick = () => { if (!busy() && game.s.trapCd <= 0) ui.trap = ui.trap === 'trap' ? false : 'trap'; };
 // Knöpfe der Mächte liegen im freien Streifen über dem Raster
 function buildPowers() {
   $('powers').innerHTML = Object.keys(D.POWERS).filter(id => game.s.powers[id]).map(id => `<button class="btn" data-p="${id}" aria-label="${D.POWERS[id].name}">${icon(id, 28)}<i></i><b></b></button>`).join('');
 }
 $('powers').addEventListener('click', e => {
-  const id = e.target.closest('button')?.dataset.p; if (!id || shown || game.s.pcd[id] > 0) return;
+  const id = e.target.closest('button')?.dataset.p; if (!id || busy() || game.s.pcd[id] > 0) return;
   if (id === 'hole') ui.trap = ui.trap === 'hole' ? false : 'hole';
   else if (game.power(id)) { toast(D.POWERS[id].name + '!'); save(); }
 });
@@ -234,14 +288,22 @@ function place() {
   view.resize(); const c = $('game'), k = c.offsetWidth / VW, b = $('powers').style;
   b.left = c.offsetLeft + 97 * k + 'px'; b.top = c.offsetTop + 2 * k + 'px'; b.width = 196 * k + 'px'; b.height = 33 * k + 'px';
 }
-$('next').onclick = () => { if (!shown) game.startWave(); };
+$('next').onclick = () => { if (!busy()) game.startWave(); };
 $('pause').onclick = () => { if (running) { paused = true; sync(); save(); } };
 $('speed').onclick = () => { speed = speed >= maxSpeed(meta) ? 1 : speed + 1; save(); };
-$('auto').onclick = () => { if (shown) return; meta.auto = game.s.auto = !game.s.auto; toast(game.s.auto ? 'Auto an: Hybride machst du selbst' : 'Auto aus'); save(); };
-$('hint').addEventListener('click', e => { if (e.target.id === 'free' && !shown) { const u = game.s.units[ui.sel]; if (u) view.leave(ui.sel, u); game.release(ui.sel); ui.sel = -1; hintText = ''; } });
+$('auto').onclick = () => { if (busy()) return; meta.auto = game.s.auto = !game.s.auto; toast(game.s.auto ? 'Auto an: Hybride machst du selbst' : 'Auto aus'); save(); };
+$('hint').addEventListener('click', e => { if (e.target.id === 'free' && !busy()) { const u = game.s.units[ui.sel]; if (u && (u.lv >= D.HYBRID_FROM || D.MONSTERS[u.t].hybrid) && ui.sure !== u) { ui.sure = u; clearTimeout(sureT); sureT = setTimeout(() => { ui.sure = null; }, 2500); return hint(); } ui.sure = null; if (u) view.leave(ui.sel, u); game.release(ui.sel); ui.sel = -1; hintText = ''; } });
+// Zurück nach einer Pause: zeigen, was die Räuber inzwischen erbeutet haben
+let hiddenAt = Date.now();
+function welcome(seen) {
+  const away = Date.now() - seen; if (popped || away < 10 * 60e3 || !meta.raid.team.length) return;
+  const g = raidGold(), full = meta.raid.hours >= raidHours(meta); if (g < 1) return;
+  ask(`<h2>Willkommen zurück!</h2><div class="crew">${meta.raid.team.map(k => pic(k)).join('')}</div><p>Du warst ${span(Math.floor(away / 60e3) * 60e3)} weg. ${full ? 'Die Säcke deiner Monster sind voll!' : 'Deine Monster haben fleißig geplündert.'}</p><div class="haul">${icon('coin', 44)}<span id="haul"></span></div>${btn('take', 'Einsammeln', 'go xl')}`, { take: at => { const had = meta.gold, n = collectRaid(meta); refresh(); toast(`+${short(n)} Gold`, 'goal'); if (purse()) { roll(purse().lastElementChild, had, meta.gold, 800, 450); fly(at, purse()); } } });
+  roll($('haul'), 0, g, 900, 250);
+}
 // App verlassen = pausieren und speichern
 const leave = () => { if (running) paused = true; ui.drag = down = null; sync(); save(); };
-document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = Date.now(); leave(); } else welcome(hiddenAt); });
 addEventListener('pagehide', leave);
 new ResizeObserver(place).observe($('game').parentElement);
 addEventListener('resize', () => { if (shown === 'home') paintScene(); });
@@ -251,7 +313,7 @@ let hintText = '';
 function hint() {
   const s = game.s, u = s.units[ui.sel]; let h;
   if (ui.trap) h = ui.trap === 'hole' ? 'Tippe auf den Weg: Dort öffnet sich das Schwarze Loch' : 'Tippe auf den Weg, um die Falle auszulösen';
-  else if (u) { const m = D.MONSTERS[u.t]; h = `<span class="tip"><b>${m.name} ${'★'.repeat(u.lv)}</b> · ${m.desc}${m.grow ? ` (+${Math.round(m.grow * 100 * Math.min(D.GROW_MAX, u.kills || 0))} %)` : ''}</span><button class="btn red" id="free">Freilassen +${game.refund(u)}</button>`; }
+  else if (u) { const m = D.MONSTERS[u.t]; h = `<span class="tip"><b>${m.name} ${'★'.repeat(u.lv)}</b> · ${m.desc}${m.grow ? ` (+${Math.round(m.grow * 100 * Math.min(D.GROW_MAX, u.kills || 0))} %)` : ''}</span><button class="btn red${ui.sure === u ? ' sure' : ''}" id="free">${ui.sure === u ? 'Sicher?' : `Freilassen +${game.refund(u)}`}</button>`; }
   else {
     const n = s.units.filter(Boolean), has = k => s.units.some((_, i) => s.units.some((_, j) => game.mergeKind(i, j) === k));
     if (n.some(u => u.st > 0)) h = `Umgesetzte Monster sind im Kampf ${D.MOVE_STUN} Sekunden betäubt`;
@@ -286,20 +348,21 @@ setInterval(() => { labTick(); raidTick(); }, 1000);
 function frame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; sync();
   game.hold = !!ui.drag;
-  if (!shown) {
+  if (!busy()) {
     acc += dt * speed;
     while (acc >= 1 / 30) { game.step(1 / 30); acc -= 1 / 30; if (game.blocked) { acc = 0; break; } }
     if ((saveT += dt) > 2) { saveT = 0; save(); }
   }
   if (ui.sel >= 0 && !game.s.units[ui.sel]) ui.sel = -1;
-  if (!shown || $('overlay').className.startsWith('modal')) view.draw(game, ui, shown ? 0 : dt); // ganze Seiten verdecken das Spielfeld
+  if (!shown || $('overlay').className.startsWith('modal')) view.draw(game, ui, busy() ? 0 : dt); // ganze Seiten verdecken das Spielfeld
   hud(); requestAnimationFrame(frame);
 }
 loadIcons();
 for (const e of document.querySelectorAll('[data-i]')) e.outerHTML = icon(e.dataset.i, { chest: 30, coin: 27, trap: 42, fight: 46, mana: 24, skull: 20 }[e.dataset.i] || 20);
+const lastSeen = saved.meta ? saved.meta.seen ?? saved.meta.raid?.since ?? Date.now() : Date.now();
 settleLab(meta);
 // Schrift abwarten (auch für die Zahlen im Spielfeld), aber höchstens kurz
 await Promise.all([loadSprites(), Promise.race([document.fonts.load('40px Titan'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
 Object.keys(D.MONSTERS).forEach((k, i) => setTimeout(() => warm(k), 300 + i * 60));
-buildPowers(); place(); requestAnimationFrame(frame);
+buildPowers(); place(); sync(); welcome(lastSeen); requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
