@@ -2,6 +2,12 @@
 
 Alle Figuren liegen in **`assets/sprites/`**. Der Dateiname ist der Asset-Key. Fehlt ein Bild, zeigt das Spiel die gezeichnete Figur.
 
+## Aktueller Stil: einzelne Figuren
+
+Spielfeld (`background.webp`), Grundmonster, Helden und Truhe sind Einzelbilder. Mehrere Figuren dürfen nebeneinander in einem Bild stehen, Grund pink (#FF00FF) oder bei lila Figuren grün (#00FF00):
+
+`python3 tools/cut.py bild.png slime fire skeleton mushroom` schneidet sie von links nach rechts aus und schreibt `assets/sprites/<key>.webp`. Danach den Key in `sprites.json` bei `active` eintragen. Bewegt werden sie im Spiel per Code. Die Wege unten gehen weiterhin.
+
 ## Weg 1: Animationsbogen (am schönsten)
 
 Ein Bild mit allen Posen, aufgebaut wie beim Schleim: 5 Reihen, links die Beschriftung.

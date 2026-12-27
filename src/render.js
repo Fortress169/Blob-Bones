@@ -2,17 +2,16 @@ import * as D from './data.js';
 import { posAt as flatAt, cellPos, reaches, waveQueue, nearestOnPath, pathDist, PATH_LEN } from './sim.js';
 import { drawFigure, background, footing } from './art.js';
 import { poses } from './sprites.js';
-import { VW, VH, EDGE, LIFT, project, unproject } from './proj.js';
+import { VW, VH, project, unproject } from './proj.js';
 import { paintWorld, levelBadge, flicker } from './world.js';
-import { iconCanvas } from './icons.js';
 import { Pool, glow, shadow, label, spring, short } from './fx.js';
 import { attack } from './hits.js';
 export { short };
 
 const CELLS = D.COLS * D.ROWS, FLASH = 0.11, FLASH_GAP = 0.2;
 // Alles in der Anzeige rechnet in Sichtkoordinaten: x, y auf dem Bild und s = Größe nach Entfernung
-const CELL = Array.from({ length: CELLS }, (_, i) => cellPos(i)), STAND = 15; // Füße stehen etwas unter der Feldmitte
-const POS = CELL.map(p => project(p.x, p.y, LIFT)), FEET = CELL.map(p => project(p.x, p.y + STAND, LIFT));
+const CELL = Array.from({ length: CELLS }, (_, i) => cellPos(i)), STAND = 25; // Füße stehen etwas unter der Feldmitte
+const POS = CELL.map(p => project(p.x, p.y)), FEET = CELL.map(p => project(p.x, p.y + STAND));
 const posAt = d => { const p = flatAt(d); return project(p.x, p.y); };
 const LANE = 8; // Helden laufen in der Wegmitte, ihr Bild ist auf die Füße bezogen
 const byDepth = (a, b) => a.y - b.y;
@@ -42,7 +41,7 @@ export class View {
     this.c.width = this.bg.width = Math.round(VW * k * dpr); this.c.height = this.bg.height = Math.round(VH * k * dpr);
     this.scale = k * dpr; this.bgDepth = 0;
   }
-  toWorld(e) { const r = this.c.getBoundingClientRect(); const sx = (e.clientX - r.left) / r.width * VW, sy = (e.clientY - r.top) / r.height * VH; return { ...unproject(sx, sy, LIFT), sx, sy }; }
+  toWorld(e) { const r = this.c.getBoundingClientRect(); const sx = (e.clientX - r.left) / r.width * VW, sy = (e.clientY - r.top) / r.height * VH; return { ...unproject(sx, sy), sx, sy }; }
   cellAt(x, y) {
     const c = Math.floor((x - D.GX) / D.CELL), r = Math.floor((y - D.GY) / D.CELL);
     return c >= 0 && c < D.COLS && r >= 0 && r < D.ROWS ? r * D.COLS + c : -1;
@@ -55,8 +54,8 @@ export class View {
   // Kleine Zahlen laufen neben dem Weg nach oben, nie über Helden oder Balken. Alle steigen gleich schnell
   // und suchen sich einen freien Platz, damit keine auf der anderen liegt.
   number(s, x, y, c, size, must = false) {
-    const w = s.length * size * 0.34 + 2, side = y < EDGE - 62 && (x < 90 || x > 300);
-    if (side) { x += x < 90 ? 17 + w : -17 - w; y = Math.max(y, 60); } else { x = Math.max(16 + w, Math.min(VW - 16 - w, x)); y -= 38; }
+    const w = s.length * size * 0.34 + 2, side = y < VH - 100 && (x < 70 || x > 320);
+    if (side) { x += x < 70 ? 17 + w : -17 - w; y = Math.max(y, 60); } else { x = Math.max(16 + w, Math.min(VW - 16 - w, x)); y -= 38; }
     for (let n = 0; n < 7; n++) {
       const py = y + (n & 1 ? 1 : -1) * ((n + 1) >> 1) * 15; let free = py > 48;
       for (let i = 0; i < this.texts.n && free; i++) { const o = this.texts.items[i]; free = Math.abs(o.cx - x) > w + o.s.length * o.size * 0.34 || Math.abs(o.cy - py) > (size + o.size) * 0.5; }
@@ -109,7 +108,7 @@ export class View {
       case 'power': this.shake = 0.3; break;
       case 'heal': { const p = posAt(e.d); this.shape('ring', p.x, p.y, e.r * p.s, '#8dff9a', 0.5); this.text('✚', p.x, p.y - 14, '#8dff9a', 20, 0.7, 26, 0, true); break; }
       case 'trap': e = project(e.x, e.y); this.shape('spikes', e.x, e.y, 0, '', 0.7); this.shake = 0.25; break;
-      case 'steal': this.text('−Schatz', 304, 126, '#ff6b6b', 18, 1.2, 26, 0, true); this.shake = 0.35; this.hurtT = 0.6; this.burst(312, 60, '#ffd23f', 8, 90, 0.6); break;
+      case 'steal': this.text('−Schatz', 300, 150, '#ff6b6b', 18, 1.2, 26, 0, true); this.shake = 0.35; this.hurtT = 0.6; this.burst(352, 100, '#ffd23f', 8, 90, 0.6); break;
     }
   }
 
@@ -146,15 +145,15 @@ export class View {
 
     // Ebene 2: alle Figuren, nach Fußpunkt sortiert (weiter unten = weiter vorne)
     this.actors.clear(); this.order.length = 0;
-    const box = project(350, 44); this.actor('chest', box.y + 8, null, 0, box.x, box.y);
+    const box = project(339, 24); this.actor('chest', box.y + 8, null, 0, box.x, box.y);
     for (let i = 0; i < CELLS; i++) if (s.units[i] && ui.drag?.cell !== i) this.actor('unit', FEET[i].y, s.units[i], i, FEET[i].x, FEET[i].y);
     for (const h of s.heroes) { const p = posAt(h.d); this.actor('hero', p.y + LANE * p.s + (h.k === 'boss' ? 34 : 0), h, p.s, p.x, p.y + LANE * p.s); }
     for (const m of s.minions) { const p = posAt(m.d); this.actor('minion', p.y + LANE * p.s, m, p.s, p.x, p.y + LANE * p.s); }
     this.order.sort(byDepth);
     for (const a of this.order) { // erst alle Schatten, damit keiner auf einer Figur liegt
-      if (a.kind === 'chest') shadow(g, a.x, a.y + 2, 76, 0.6);
+      if (a.kind === 'chest') shadow(g, a.x, a.y + 6, 92, 0.6);
       else if (a.kind === 'unit') { const w = (68 + a.o.lv * 2) * footing(a.o.t) * FEET[a.i].s; shadow(g, a.x + 3, a.y, w * 1.12, 0.55); shadow(g, a.x, a.y - 1, w * 0.76, 0.6); } // weiter Schein und dunkler Kontakt
-      else if (a.kind === 'hero' && a.o.k === 'boss') { g.globalAlpha = 0.5 + 0.15 * Math.sin(this.t * 5); g.drawImage(glow('#ff4a2e'), a.x - 46, a.y - 30, 92, 56); g.globalAlpha = 1; shadow(g, a.x, a.y, 84 * a.i, 0.75); }
+      else if (a.kind === 'hero' && a.o.k === 'boss') { g.globalAlpha = 0.5 + 0.15 * Math.sin(this.t * 5); g.drawImage(glow('#ff4a2e'), a.x - 46, a.py - 30, 92, 56); g.globalAlpha = 1; shadow(g, a.x, a.py, 84 * a.i, 0.75); }
       else if (a.kind === 'hero') shadow(g, a.x, a.y, D.HEROES[a.o.k].size * 1.3 * a.i, 0.7);
       else shadow(g, a.x, a.y, 24, 0.6);
     }
@@ -202,7 +201,7 @@ export class View {
   }
   // Schatz-Leben direkt an der Truhe: rot und pulsierend, sobald es knapp wird
   treasure(g, lives, p, dt) {
-    this.hurtT = Math.max(0, this.hurtT - dt); const low = lives <= 3, k = (low && !this.calm ? 1 + 0.09 * Math.sin(this.t * 7) : 1) * (1 + this.hurtT * 0.5), w = (lives > 9 ? 31 : 25) * k, h = 18 * k, x = p.x, y = p.y + 17;
+    this.hurtT = Math.max(0, this.hurtT - dt); const low = lives <= 3, k = (low && !this.calm ? 1 + 0.09 * Math.sin(this.t * 7) : 1) * (1 + this.hurtT * 0.5), w = (lives > 9 ? 31 : 25) * k, h = 18 * k, x = p.x, y = p.y + 30;
     g.fillStyle = '#141b22'; g.beginPath(); g.roundRect(x - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4, h); g.fill(); g.fillStyle = low || this.hurtT > 0 ? '#e0453c' : '#8a5a1c'; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, h / 2); g.fill(); g.fillStyle = '#fffff040'; g.beginPath(); g.roundRect(x - w / 2 + 3, y - h / 2 + 1.5, w - 6, h * 0.34, 3); g.fill();
     label(g, String(lives), x, y + 5.4 * k, 15.5 * k, '#fffdf0');
   }
@@ -219,7 +218,7 @@ export class View {
     g.lineWidth = 3; g.strokeStyle = '#ffffff'; g.beginPath(); for (const [a, b] of [[-9, 0], [9, 0], [0, -6], [0, 6]]) { g.moveTo(q.x + a * 0.4, q.y + b * 0.4); g.lineTo(q.x + a, q.y + b); } g.stroke();
   }
   puddle(g, o) {
-    const q = project(o.x, o.y), p = { ...o, x: q.x, y: q.y - 8, r: o.r * q.s };
+    const q = project(o.x, o.y), p = { ...o, x: Math.max(o.r, Math.min(VW - o.r, q.x)), y: q.y - 4, r: o.r };
     g.globalAlpha = Math.min(1, p.t) * 0.7; g.fillStyle = p.slow ? '#5d7a2a' : '#e04f22'; g.beginPath(); g.ellipse(p.x, p.y + 8, p.r, p.r * 0.55, 0, 0, 7); g.fill();
     g.fillStyle = p.slow ? '#a8d04a' : '#ffb83d'; g.beginPath(); g.ellipse(p.x, p.y + 8, p.r * (0.5 + 0.08 * Math.sin(this.t * 8 + p.x)), p.r * 0.28, 0, 0, 7); g.fill(); g.globalAlpha = 1;
   }
@@ -233,13 +232,12 @@ export class View {
     const c = CELL[at], r = D.MONSTERS[s.units[cell].t].range; g.beginPath(); for (let i = 0; i < 60; i++) { const a = i / 30 * Math.PI, p = project(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r, 0); g.lineTo(p.x, p.y); } g.closePath(); g.fillStyle = '#ffffff12'; g.fill(); g.lineWidth = 1.8; g.strokeStyle = '#ffffff8c'; g.setLineDash([6, 6]); g.stroke(); g.setLineDash([]);
   }
   tile(g, i, m) { // Umriss eines Feldes, gekippt
-    const h = D.CELL / 2 - m, c = CELL[i], q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => project(c.x + a * h, c.y + b * h, LIFT)), mid = (a, b) => [(a.x + b.x) / 2, (a.y + b.y) / 2];
+    const h = D.CELL / 2 - m, c = CELL[i], q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => project(c.x + a * h, c.y + b * h)), mid = (a, b) => [(a.x + b.x) / 2, (a.y + b.y) / 2];
     g.beginPath(); g.moveTo(...mid(q[3], q[0])); for (let n = 0; n < 4; n++) g.arcTo(q[n].x, q[n].y, ...mid(q[n], q[(n + 1) % 4]), 9); g.closePath();
   }
   chest(g, lives, x, y) {
-    y -= 16; if (this.hurtT > 0 && !this.calm) x += Math.sin(this.t * 60) * this.hurtT * 6; g.strokeStyle = '#8a5a14'; g.lineWidth = 1.3;
-    for (let i = 0; i < Math.min(lives, 15); i++) { const cx = x - 25 + (i * 11) % 52, cy = y + 25 - (i % 3) * 5; g.fillStyle = i % 2 ? '#ffd23f' : '#ffb628'; g.beginPath(); g.ellipse(cx, cy, 6.5, 5, 0, 0, 7); g.fill(); g.stroke(); }
-    g.drawImage(this.box ||= iconCanvas('chest', 192), x - 29, y - 31, 58, 58);
+    y += 14; if (this.hurtT > 0 && !this.calm) x += Math.sin(this.t * 60) * this.hurtT * 6; drawFigure(g, 'chest', x, y - 74 * 0.42, 74); g.strokeStyle = '#8a5a14'; g.lineWidth = 1.3;
+    for (let i = 0; i < Math.min(lives, 15); i++) { const cx = x - 30 + (i * 13) % 62, cy = y + 1 - (i % 3) * 4; g.fillStyle = i % 2 ? '#ffd23f' : '#ffb628'; g.beginPath(); g.ellipse(cx, cy, 6.5, 5, 0, 0, 7); g.fill(); g.stroke(); }
   }
   hero(g, h, x, y, dt, s) {
     const size = D.HEROES[h.k].size * s * 1.12; y -= size * 0.42; const hop = h.stunT > 0 ? 0 : Math.abs(Math.sin(h.d * 0.16)) * 5;
@@ -249,7 +247,7 @@ export class View {
     if (h.hp < m.hp - 0.01 && !m.wait) { m.f = FLASH; m.wait = FLASH_GAP; } // Abstand verhindert Dauerflackern
     m.hp = h.hp;
     const f = m.f / FLASH;
-    drawFigure(g, h.k, x, y - hop, size, f * 0.08, f * 0.9);
+    const walk = h.stunT > 0 || this.calm ? 0 : Math.sin(h.d * 0.16) * 0.09, come = Math.min(1, Math.max(0, (h.d - 4) / 26)); g.save(); g.globalAlpha = come; g.translate(x, y + size * 0.42 - hop); g.rotate(walk); drawFigure(g, h.k, 0, -size * 0.42, size, f * 0.08, f * 0.9); g.restore();
     if (h.slowT > 0) { g.globalAlpha = 0.55; g.fillStyle = '#6fd04a'; g.beginPath(); g.ellipse(x, y + size * 0.4, size * 0.42, 6, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
     if (h.psn?.length) { g.fillStyle = '#b6e05a'; for (let i = 0; i < 3; i++) { const a = (this.t * 1.3 + i / 3) % 1; g.globalAlpha = 1 - a; g.beginPath(); g.arc(x - 12 + i * 12, y + 8 - a * 26, 4, 0, 7); g.fill(); } g.globalAlpha = 1; }
   }
@@ -280,7 +278,21 @@ export class View {
     }
     if (m.hybrid) { g.globalAlpha = 0.34; g.drawImage(glow(m.color), x - 38 * zoom, y - 60 * zoom, 76 * zoom, 76 * zoom); }
     g.globalAlpha = cell >= 0 && !reaches(u.t, cell) ? 0.55 : 1;
-    const size = (62 + u.lv * 2) * zoom * grow, [row, i] = this.pose(u, cell); drawFigure(g, u.t, x, y - size * 0.42, size, sq, white, row, i); g.globalAlpha = 1;
+    const size = (62 + u.lv * 2) * zoom * grow, [row, i] = this.pose(u, cell);
+    if (poses(u.t, 'attack')) drawFigure(g, u.t, x, y - size * 0.42, size, sq, white, row, i);
+    else this.act(g, u, x, y, cell, size, sq, white);
+    g.globalAlpha = 1;
+  }
+  // Einzelbilder bewegen: atmen, beim Angriff kurz ausholen und vorschnellen, betäubt wackeln, nach dem Verschmelzen hüpfen
+  act(g, u, x, y, cell, size, sq, white) {
+    let r = 0, up = 0; const t = this.t + Math.max(0, cell) * 1.73, k = this.calm ? 0.35 : 1, a = cell < 0 ? 9 : this.shotA[cell], j = cell < 0 ? 9 : this.joyA[cell], side = cell % D.COLS === 0 ? -1 : cell % D.COLS === 2 ? 1 : (cell & 1 ? 1 : -1);
+    if (u.st > 0) r = Math.sin(this.t * 9) * 0.07 * k;
+    else if (a < 0.3) { const q = a / 0.3; r = side * (q < 0.25 ? -q * 0.5 : Math.sin((q - 0.25) / 0.75 * Math.PI) * 0.22) * k; up = Math.sin(q * Math.PI) * 5 * k; }
+    else if (j < 0.6) up = Math.abs(Math.sin(j / 0.3 * Math.PI)) * 12 * (1 - j / 0.6) * k;
+    else r = Math.sin(t * 1.6) * 0.025 * k;
+    if (u.t === 'bat') { up += (7 + Math.sin(t * 4) * 3) * k; sq += Math.sin(t * 13) * 0.045 * k; }
+    if (u.t === 'fire') sq += Math.sin(t * 7) * 0.025 * k;
+    g.save(); g.translate(x, y - up); g.rotate(r); drawFigure(g, u.t, 0, -size * 0.42, size, sq, white); g.restore();
   }
   unitInfo(g, u, x, y, cell, zoom = 1) {
     if (cell >= 0) zoom *= FEET[cell].s;
@@ -289,7 +301,7 @@ export class View {
       if (!poses(u.t, 'hit')) this.dizzy(g, x, y - 62 * zoom);
     }
     if (cell >= 0 && !reaches(u.t, cell)) { label(g, 'zZz', x - 22 * zoom, y + 4, 14, '#e4ecf0'); }
-    levelBadge(g, u.lv, D.MONSTERS[u.t].hybrid, x + 25 * zoom, y + 2 * zoom, zoom * 0.98 * (cell >= 0 && this.can[cell] && !this.calm ? 1.05 + 0.09 * Math.sin(this.t * 4.5) : 1));
+    levelBadge(g, u.lv, D.MONSTERS[u.t].hybrid, x + 24 * zoom, y - 4 * zoom, zoom * 0.98 * (cell >= 0 && this.can[cell] && !this.calm ? 1.05 + 0.09 * Math.sin(this.t * 4.5) : 1));
   }
   dizzy(g, x, y) { for (let i = 0; i < 3; i++) { const a = this.t * 5 + i * 2.1; label(g, '★', x + Math.cos(a) * 13, y + Math.sin(a) * 4, 12, '#ffe14d'); } }
   // Einschlag am Ziel, je nach Angriffsart

@@ -318,7 +318,7 @@ $('powers').addEventListener('click', e => {
 function place() {
   const tip = $('hint').getBoundingClientRect(); $('toast').style.bottom = innerHeight - tip.top + 2 + 'px'; // Meldung schwebt über dem unteren Weg, nie über Monstern
   view.resize(); const c = $('game'), k = c.offsetWidth / VW, b = $('powers').style;
-  b.left = c.offsetLeft + 97 * k + 'px'; b.top = c.offsetTop + 2 * k + 'px'; b.width = 196 * k + 'px'; b.height = 33 * k + 'px';
+  b.left = c.offsetLeft + 94 * k + 'px'; b.top = c.offsetTop + 34 * k + 'px'; b.width = 202 * k + 'px'; b.height = 33 * k + 'px';
 }
 $('next').onclick = () => { if (!busy()) game.startWave(); };
 $('pause').onclick = () => { if (running) { paused = true; sync(); save(); } };
