@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Macht aus einem Animationsbogen (Raster aus Posen) einen sauberen Sprite-Atlas fürs Spiel.
    python3 tools/sheet.py bogen.png slime
-Reihen: idle, attack, hit, merge, death. Grund: pink (#FF00FF, jede Figurfarbe) oder grau (nur grüne Figuren). Braucht: pip install pillow numpy scipy"""
+Reihen: idle, attack, hit, merge, death. Grund: pink (#FF00FF), grün (#00FF00, für lila und pinke Figuren) oder grau (nur grüne Figuren). Braucht: pip install pillow numpy scipy"""
 import json, sys
 import numpy as np
 from PIL import Image
@@ -18,7 +18,9 @@ def cut(a, pink):
     # Abstand vom grauen Grund: Grün und Gelbgrün zählen, Schatten und dunkler Lichthof nicht
     s = np.maximum(g - np.maximum(r, b), (np.minimum(r, g) - b) * 0.7 * np.clip((g - 115) / 50, 0, 1))
     al = np.clip((s - 13) / 24, 0, 1)
-    if pink:  # Bogen auf pinkem Grund: alles behalten, was nicht pink ist, das geht mit jeder Farbe
+    if pink == 'green':  # grüner Grund (#00FF00) für lila und pinke Figuren
+        m = g - np.maximum(r, b); al = 1 - np.clip((m - 40) / 90, 0, 1); a = a - np.dstack([0 * m, np.maximum(m, 0) * (m > 40), 0 * m]) * 0.8
+    elif pink:  # Bogen auf pinkem Grund: alles behalten, was nicht pink ist, das geht mit jeder anderen Farbe
         m = np.minimum(r, b) - g; al = 1 - np.clip((m - 40) / 90, 0, 1); a = a - np.dstack([np.maximum(m, 0) * (m > 40), 0 * m, np.maximum(m, 0) * (m > 40)]) * 0.8
     solid = nd.binary_closing(al > 0.5, iterations=3)
     full = nd.binary_fill_holes(solid)
@@ -40,6 +42,7 @@ def cut(a, pink):
 def main(src, key):
     im = Image.open(src).convert('RGB'); k = im.width / 2000; A = np.array(im).astype(float)
     p = A[4, 4]; pink = p[0] > 180 and p[2] > 180 and p[1] < 110
+    if p[1] > 180 and p[0] < 110 and p[2] < 110: pink = 'green'
     frames, pics = {}, []
     for ri, row in enumerate(ROWS):
         frames[row] = []
