@@ -1,11 +1,11 @@
 // Gemeinsamer Zeichner für Figuren und Symbole: Licht von oben links, eine harte Schattenkante
 // (Cel-Shading), Glanzrand und eine Kontur, die unten rechts dicker wird.
-export const INK = '#1a1026';
+export const INK = '#2a2644';
 const FAR = 400;
 export const path = p => { if (typeof p === 'string') return new Path2D(p); const q = new Path2D(); p(q); q.closePath(); return q; };
 // Alles außerhalb der verschobenen Form, zusammen mit clip() bleibt davon ein Rand übrig
 function rim(p, x, y) { const q = new Path2D(); q.rect(-FAR, -FAR, FAR * 2, FAR * 2); q.addPath(p, new DOMMatrix([1, 0, 0, 1, x, y])); return q; }
-export function toon(g, fill, shape, { w = 5, k = 1, top = -48, bottom = 44 } = {}) {
+export function toon(g, fill, shape, { w = 4.2, k = 1, top = -48, bottom = 44 } = {}) {
   const p = path(shape);
   g.save(); g.lineJoin = 'round'; g.strokeStyle = INK;
   g.lineWidth = w; g.translate(0.8 * k, 1.6 * k); g.stroke(p); g.translate(-0.8 * k, -1.6 * k);

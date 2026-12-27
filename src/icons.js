@@ -57,10 +57,11 @@ const DRAW = {
 };
 // Symbol je Spielwert
 const ALIAS = { dmg: 'sword', lives: 'chest', raid: 'sack', brood: 'egg', luck: 'clover', cd: 'scroll', greed: 'coin', hybrids: 'flask', kills: 'skull' };
+// Für das Spielfeld als Bild statt als CSS
+export function iconCanvas(id, px) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.scale(px / 34, px / 34); g.translate(1, 1); DRAW[id](g); return c; }
 export function loadIcons() {
-  const css = Object.entries(DRAW).map(([id, draw]) => {
-    const c = document.createElement('canvas'), px = c.width = c.height = id === 'trophy' ? 360 : 144, g = c.getContext('2d');
-    g.scale(px / 34, px / 34); g.translate(1, 1); draw(g); return `.i-${id}{background-image:url(${c.toDataURL()})}`;
+  const css = Object.keys(DRAW).map(id => {
+    return `.i-${id}{background-image:url(${iconCanvas(id, id === 'trophy' ? 360 : 144).toDataURL()})}`;
   });
   document.head.append(Object.assign(document.createElement('style'), { textContent: css.join('') }));
 }

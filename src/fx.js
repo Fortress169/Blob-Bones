@@ -29,7 +29,7 @@ export function glow(color, core = 0) {
 }
 export function shadow(g, x, y, w, alpha = 0.55) {
   const a = g.globalAlpha; g.globalAlpha = a * alpha;
-  g.drawImage(glow('#05030a', 0.25), x - w / 2, y - w * 0.19, w, w * 0.38); g.globalAlpha = a;
+  g.drawImage(glow('#1f3d66', 0.25), x - w / 2, y - w * 0.19, w, w * 0.38); g.globalAlpha = a;
 }
 
 // Ziffern je Farbe einmal rendern, danach nur noch kopieren (strokeText ist pro Bild zu teuer)
@@ -37,7 +37,7 @@ const CHARS = '0123456789,KMB+−★●!', PX = 44, PAD = 6, fonts = {};
 function font(color) {
   if (fonts[color]) return fonts[color];
   const c = sheet(CHARS.length * 60, 64), g = c.getContext('2d'), w = {};
-  g.font = `${PX}px Titan, system-ui, sans-serif`; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = '#120b20'; g.fillStyle = color;
+  g.font = `${PX}px Titan, system-ui, sans-serif`; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = '#22304f'; g.fillStyle = color;
   [...CHARS].forEach((ch, i) => { w[ch] = [i * 60, Math.min(48, g.measureText(ch).width)]; g.strokeText(ch, i * 60 + PAD, 48); g.fillText(ch, i * 60 + PAD, 48); });
   return fonts[color] = { c, w };
 }

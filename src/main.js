@@ -47,7 +47,7 @@ function overlay(name, html, wire = {}, kind = 'modal') {
   });
   for (const c of card.querySelectorAll('canvas[data-m]')) {
     c.width = c.height = 320; const g = c.getContext('2d'); g.scale(320 / 108, 320 / 108); drawFigure(g, c.dataset.m, 54, 54, 90);
-    if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#6a5792'; g.fillRect(0, 0, 108, 108); }
+    if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#7fa6cf'; g.fillRect(0, 0, 108, 108); }
   }
 }
 // Bausteine
@@ -229,9 +229,9 @@ $('powers').addEventListener('click', e => {
   else if (game.power(id)) { toast(D.POWERS[id].name + '!'); save(); }
 });
 function place() {
-  const tip = $('hint').getBoundingClientRect(); $('toast').style.bottom = innerHeight - tip.bottom + 'px'; $('toast').style.minHeight = tip.height + 'px'; // Banner genau über der Tippzeile
+  const tip = $('hint').getBoundingClientRect(); $('toast').style.bottom = innerHeight - tip.top + 2 + 'px'; // Meldung schwebt über dem unteren Weg, nie über Monstern
   view.resize(); const c = $('game'), k = c.offsetWidth / D.W, b = $('powers').style;
-  b.left = c.offsetLeft + 74 * k + 'px'; b.top = c.offsetTop + 3 * k + 'px'; b.width = 242 * k + 'px'; b.height = 42 * k + 'px';
+  b.left = c.offsetLeft + 74 * k + 'px'; b.top = c.offsetTop + 2 * k + 'px'; b.width = 242 * k + 'px'; b.height = 39 * k + 'px';
 }
 $('next').onclick = () => { if (!shown) game.startWave(); };
 $('pause').onclick = () => { if (running) { paused = true; sync(); save(); } };
@@ -295,7 +295,7 @@ function frame(now) {
   hud(); requestAnimationFrame(frame);
 }
 loadIcons();
-for (const e of document.querySelectorAll('[data-i]')) e.outerHTML = icon(e.dataset.i, { chest: 26, coin: 26, trap: 34, next: 30, mana: 22, skull: 19 }[e.dataset.i] || 20);
+for (const e of document.querySelectorAll('[data-i]')) e.outerHTML = icon(e.dataset.i, { chest: 30, coin: 27, trap: 42, fight: 46, mana: 24, skull: 20 }[e.dataset.i] || 20);
 settleLab(meta);
 // Schrift abwarten (auch für die Zahlen im Spielfeld), aber höchstens kurz
 await Promise.all([loadArt(), Promise.race([document.fonts.load('40px Titan'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);

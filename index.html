@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>Blob &amp; Bones</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#1d1229">
+<meta name="theme-color" content="#2f86dc">
 <meta name="description" content="Verschmilz Monster und verteidige deinen Schatz gegen gierige Helden.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon-192.png">
@@ -13,6 +13,7 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
+<canvas id="wall"></canvas>
 <header>
   <div class="chips">
     <div class="chip" aria-label="Schatz-Leben"><i data-i="chest"></i><span id="lives">10</span></div>
@@ -25,14 +26,16 @@
     <button class="btn" id="pause" aria-label="Pause"><i data-i="pause"></i></button>
   </div>
 </header>
-<main><canvas id="wall"></canvas><canvas id="game"></canvas><div id="powers"></div></main>
+<main><canvas id="game"></canvas><div id="powers"></div></main>
 <div id="dock">
   <div id="hint"></div>
-  <div id="manaRow" aria-label="Mana"><i data-i="mana"></i><div class="bar"><i id="manaBar"></i></div><span id="mana">0</span></div>
   <footer>
     <button class="btn red" id="trap"><i data-i="trap"></i><span>Falle</span><small id="trapT">bereit</small></button>
-    <button class="btn go" id="summon"><span>Beschwören</span><span class="price" id="price"><i data-i="mana"></i><span id="cost">10</span></span><small id="why" hidden></small></button>
-    <button class="btn soul" id="next"><i data-i="next"></i><span>Welle</span><small id="nextT">starten</small></button>
+    <div id="desk">
+      <div id="manaRow" aria-label="Mana"><i data-i="mana"></i><div class="bar"><i id="manaBar"></i></div><span id="mana">0</span></div>
+      <button class="btn pay" id="summon"><span>Beschwören</span><span class="price" id="price"><i data-i="mana"></i><span id="cost">10</span></span><small id="why" hidden></small></button>
+    </div>
+    <button class="btn go" id="next"><i data-i="fight"></i><span>Welle</span><small id="nextT">starten</small></button>
   </footer>
 </div>
 <div id="overlay" hidden><section id="card" role="dialog" aria-modal="true"></section></div>
