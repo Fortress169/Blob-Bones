@@ -10,8 +10,8 @@ export { short };
 
 const CELLS = D.COLS * D.ROWS, FLASH = 0.11, FLASH_GAP = 0.2;
 // Alles in der Anzeige rechnet in Sichtkoordinaten: x, y auf dem Bild und s = Größe nach Entfernung
-const CELL = Array.from({ length: CELLS }, (_, i) => cellPos(i)), STAND = 21; // Füße stehen etwas unter der Feldmitte
-const BODY = 0.78, HERO = 0.9; // Größe der Monster und Helden auf dem Feld
+const CELL = Array.from({ length: CELLS }, (_, i) => cellPos(i)), STAND = 18; // Füße stehen etwas unter der Feldmitte
+const BODY = 0.68, HERO = 0.79; // Größe der Monster und Helden auf dem Feld
 const tall = u => (62 + u.lv * 2) * BODY;
 const POS = CELL.map(p => project(p.x, p.y)), FEET = CELL.map(p => project(p.x, p.y + STAND));
 const posAt = d => { const p = flatAt(d); return project(p.x, p.y); };
@@ -155,8 +155,8 @@ export class View {
     for (const a of this.order) { // erst alle Schatten, damit keiner auf einer Figur liegt
       if (a.kind === 'chest') shadow(g, a.x, a.y + 2, 76, 0.6);
       else if (a.kind === 'unit') { const w = (68 + a.o.lv * 2) * BODY * footing(a.o.t) * FEET[a.i].s; shadow(g, a.x + 3, a.y, w * 1.12, 0.55); shadow(g, a.x, a.y - 1, w * 0.76, 0.6); } // weiter Schein und dunkler Kontakt
-      else if (a.kind === 'hero' && a.o.k === 'boss') { g.globalAlpha = 0.5 + 0.15 * Math.sin(this.t * 5); g.drawImage(glow('#ff4a2e'), a.x - 38, a.py - 25, 76, 46); g.globalAlpha = 1; shadow(g, a.x, a.py, 68 * a.i, 0.75); }
-      else if (a.kind === 'hero') shadow(g, a.x, a.y, D.HEROES[a.o.k].size * 1.05 * a.i, 0.7);
+      else if (a.kind === 'hero' && a.o.k === 'boss') { g.globalAlpha = 0.5 + 0.15 * Math.sin(this.t * 5); g.drawImage(glow('#ff4a2e'), a.x - 38, a.py - 25, 76, 46); g.globalAlpha = 1; shadow(g, a.x, a.py, 60 * a.i, 0.75); }
+      else if (a.kind === 'hero') shadow(g, a.x, a.y, D.HEROES[a.o.k].size * 0.92 * a.i, 0.7);
       else shadow(g, a.x, a.y, 24, 0.6);
     }
     for (const a of this.order) {
@@ -171,7 +171,7 @@ export class View {
     this.treasure(g, s.lives, box, dt); if (ui.trap && ui.aim) this.aim(g, s, ui);
     for (const [id, o] of this.sums) if ((o.t += dt) >= SUM) { this.sums.delete(id); if (this.texts.n < 48) { const p = posAt(o.d); this.number(short(Math.max(1, o.n)), p.x, p.y, o.c, 15); } }
     this.effects(g, dt);
-    if (ui.drag && s.units[ui.drag.cell]) { const u = s.units[ui.drag.cell], x = ui.drag.sx, y = ui.drag.sy; shadow(g, x, y + 20, 50 * footing(u.t), 0.5); this.unit(g, u, x, y + 4, -1, dt, 1.12); this.unitInfo(g, u, x, y + 4, -1, 1.12); }
+    if (ui.drag && s.units[ui.drag.cell]) { const u = s.units[ui.drag.cell], x = ui.drag.sx, y = ui.drag.sy; shadow(g, x, y + 20, 44 * footing(u.t), 0.5); this.unit(g, u, x, y + 4, -1, dt, 1.12); this.unitInfo(g, u, x, y + 4, -1, 1.12); }
     this.watch(dt);
   }
   // Bleibt das Bild länger unter etwa 45 FPS, sinkt einmal die Auflösung statt der Bildrate
@@ -238,7 +238,7 @@ export class View {
     g.beginPath(); g.moveTo(...mid(q[3], q[0])); for (let n = 0; n < 4; n++) g.arcTo(q[n].x, q[n].y, ...mid(q[n], q[(n + 1) % 4]), 9); g.closePath();
   }
   chest(g, lives, x, y) {
-    y += 14; if (this.hurtT > 0 && !this.calm) x += Math.sin(this.t * 60) * this.hurtT * 6; drawFigure(g, 'chest', x, y - 4 - 60 * 0.42, 60); g.strokeStyle = '#8a5a14'; g.lineWidth = 1.3;
+    y += 14; if (this.hurtT > 0 && !this.calm) x += Math.sin(this.t * 60) * this.hurtT * 6; drawFigure(g, 'chest', x, y - 4 - 55 * 0.42, 55); g.strokeStyle = '#8a5a14'; g.lineWidth = 1.3;
     for (let i = 0; i < Math.min(lives, 15); i++) { const cx = x - 25 + (i * 13) % 52, cy = y + 1 - (i % 3) * 4; g.fillStyle = i % 2 ? '#ffd23f' : '#ffb628'; g.beginPath(); g.ellipse(cx, cy, 6.5, 5, 0, 0, 7); g.fill(); g.stroke(); }
   }
   hero(g, h, x, y, dt, s) {
@@ -254,7 +254,7 @@ export class View {
     if (h.psn?.length) { g.fillStyle = '#b6e05a'; for (let i = 0; i < 3; i++) { const a = (this.t * 1.3 + i / 3) % 1; g.globalAlpha = 1 - a; g.beginPath(); g.arc(x - 12 + i * 12, y + 8 - a * 26, 4, 0, 7); g.fill(); } g.globalAlpha = 1; }
   }
   heroBar(g, h, x, y, s) {
-    const boss = h.k === 'boss', size = D.HEROES[h.k].size * s * HERO, y0 = y; y -= size * 0.42; const w = boss ? 50 : 30, top = y - size * 0.62 - 6, q = Math.max(0, h.hp / h.max);
+    const boss = h.k === 'boss', size = D.HEROES[h.k].size * s * HERO, y0 = y; y -= size * 0.42; const w = boss ? 46 : 27, top = y - size * 0.62 - 6, q = Math.max(0, h.hp / h.max);
     if ((q < 1 || boss) && top > 0) { // unverletzte Helden brauchen keinen Balken, das hält den Eingang übersichtlich
       const t = boss ? 8 : 6; g.fillStyle = '#0b0a0c'; g.beginPath(); g.roundRect(x - w / 2 - 2, top - 2, w + 4, t + 4, t); g.fill(); g.fillStyle = '#4a4449'; g.beginPath(); g.roundRect(x - w / 2, top, w, t, t / 2); g.fill();
       if (q > 0) { const l = Math.max(t, w * q); g.fillStyle = boss ? '#ffb020' : q > 0.5 ? '#7ee04a' : q > 0.25 ? '#ffc42e' : '#ff5650'; g.beginPath(); g.roundRect(x - w / 2, top, l, t, t / 2); g.fill(); g.fillStyle = '#ffffff73'; g.fillRect(x - w / 2 + 2, top + 1, l - 4, 1.6); }
@@ -309,18 +309,18 @@ export class View {
   unitInfo(g, u, x, y, cell, zoom = 1) {
     if (cell >= 0) zoom *= FEET[cell].s;
     if (u.st > 0) { // Uhr am Boden zeigt, wie lange die Betäubung noch dauert
-      const a = -Math.PI / 2; g.lineCap = 'round'; for (const [w, c, e] of [[6, '#0b0a0cb3', 7], [3, '#ffe27a', a + Math.PI * 2 * u.st / D.MOVE_STUN]]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.ellipse(x, y - 2, 27 * zoom, 11 * zoom, 0, e === 7 ? 0 : a, e); g.stroke(); }
-      if (stills(u.t) || !poses(u.t, 'hit')) this.dizzy(g, x, y - 52 * zoom);
+      const a = -Math.PI / 2; g.lineCap = 'round'; for (const [w, c, e] of [[6, '#0b0a0cb3', 7], [3, '#ffe27a', a + Math.PI * 2 * u.st / D.MOVE_STUN]]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.ellipse(x, y - 2, 24 * zoom, 10 * zoom, 0, e === 7 ? 0 : a, e); g.stroke(); }
+      if (stills(u.t) || !poses(u.t, 'hit')) this.dizzy(g, x, y - 45 * zoom);
     }
     if (cell >= 0 && !reaches(u.t, cell)) { label(g, 'zZz', x - 22 * zoom, y + 4, 14, '#e4ecf0'); }
-    levelBadge(g, u.lv, D.MONSTERS[u.t].hybrid, x + 24 * zoom, y - 2 * zoom, zoom * 0.82 * (cell >= 0 && this.can[cell] && !this.calm ? 1.05 + 0.09 * Math.sin(this.t * 4.5) : 1));
+    levelBadge(g, u.lv, D.MONSTERS[u.t].hybrid, x + 22 * zoom, y - 1 * zoom, zoom * 0.76 * (cell >= 0 && this.can[cell] && !this.calm ? 1.05 + 0.09 * Math.sin(this.t * 4.5) : 1));
   }
   dizzy(g, x, y) { for (let i = 0; i < 3; i++) { const a = this.t * 5 + i * 2.1; label(g, '★', x + Math.cos(a) * 13, y + Math.sin(a) * 4, 12, '#ffe14d'); } }
   // Einschlag am Ziel, je nach Angriffsart
   impact(g, f, im, t) {
     const out = 1 - (1 - t) * (1 - t);
     if (f.k === 'slash!') { const s = f.r * 2.7, left = f.x0 > f.x; g.save(); g.translate(f.x, f.y); g.scale(left ? -1 : 1, 1); g.rotate(this.calm ? 0 : -0.9 + out * 1.5); g.globalAlpha = t < 0.5 ? 1 : (1 - t) * 2; g.drawImage(im, -s / 2, -s / 2, s, s); g.restore(); return; }
-    const s = f.r * 2.4 * (f.k === 'spore!' ? 0.6 + out * 0.7 : 0.45 + out * 0.65), y = f.k === 'spore!' ? f.y - out * 9 : f.y, flat = f.k === 'goo!' ? 0.62 : 1;
+    const s = f.r * 1.8 * (f.k === 'spore!' ? 0.6 + out * 0.7 : 0.45 + out * 0.65), y = f.k === 'spore!' ? f.y - out * 9 : f.y, flat = f.k === 'goo!' ? 0.62 : 1;
     g.globalAlpha = (f.k === 'spore!' ? 0.8 : 1) * (t < 0.45 ? 1 : (1 - t) / 0.55); g.drawImage(im, f.x - s / 2, y - s * flat / 2, s, s * flat);
   }
   effects(g, dt) {
