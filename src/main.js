@@ -18,7 +18,7 @@ let running = saved.run?.v === 1 && !saved.run.over;
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify({ meta, speed, run: running ? game.s : null })); } catch { /* Speicher gesperrt */ } };
 
 function onEvent(type, e) {
-  view.event(type, e);
+  view.event(type, e, game.s);
   if (type === 'msg') toast(e);
   if (type === 'wave') toast(e.healer ? 'Achtung, Heiler!' : e.boss ? `Welle ${e.wave}: Boss!` : `Welle ${e.wave}`);
   if (type === 'hybrid' && !meta.found.includes(e.t)) { meta.found.push(e.t); popup = e.t; }
@@ -40,7 +40,7 @@ function overlay(name, html, wire = {}) {
 }
 const btn = (a, t, cls = '') => `<button data-a="${a}" class="${cls}">${t}</button>`;
 const book = () => `<div class="book">${[...D.BASE, ...D.HYBRIDS].map(k => { const ok = meta.own.includes(k) || meta.found.includes(k); return `<div><canvas data-m="${k}" data-dark="${ok ? 0 : 1}"></canvas>${ok ? D.MONSTERS[k].name : '???'}</div>`; }).join('')}</div>`;
-function fresh() { game.s = newState(pick, meta.up, meta.team, meta.powers, meta.lab.lv); game.s.auto = !!(meta.auto && meta.lab.lv.auto); buildPowers(); running = true; paused = false; page = null; ui.sel = -1; ui.drag = null; ui.trap = false; view.fx = []; }
+function fresh() { game.s = newState(pick, meta.up, meta.team, meta.powers, meta.lab.lv); game.s.auto = !!(meta.auto && meta.lab.lv.auto); buildPowers(); running = true; paused = false; page = null; ui.sel = -1; ui.drag = null; ui.trap = false; view.clear(); }
 const toMenu = () => { game.s = newState(pick); page = null; };
 const open = p => () => { page = p; }, back = { back: open(null) };
 const goldLine = () => `<p class="gold">🪙 <b>${short(Math.floor(meta.gold))}</b> Gold</p>`;

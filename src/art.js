@@ -84,9 +84,20 @@ const draw = {
   healer(g) { shape(g, '#f4f1e4', g => { g.moveTo(-14, 0); g.lineTo(-28, 40); g.lineTo(28, 40); g.lineTo(14, 0); }); g.fillStyle = '#3fbf6a'; g.fillRect(-4, 14, 8, 20); g.fillRect(-10, 20, 20, 8); shape(g, '#f0c39c', g => g.arc(0, -14, 20, 0, 7)); shape(g, '#f4f1e4', g => { g.moveTo(-22, -20); g.lineTo(0, -56); g.lineTo(22, -20); }); eyes(g, 0, -10, 6); },
   boss(g) { shape(g, '#a32c4a', g => { g.moveTo(-20, 0); g.lineTo(-44, 42); g.lineTo(44, 42); g.lineTo(20, 0); }); shape(g, '#d9a92e', g => g.roundRect(-24, 2, 48, 38, 10)); shape(g, '#eef3f8', g => g.arc(0, -12, 25, 0, 7)); g.fillStyle = INK; g.fillRect(-17, -16, 34, 10); g.fillStyle = '#ff4d4d'; g.fillRect(-10, -14, 7, 5); g.fillRect(5, -14, 7, 5); shape(g, '#ffd23f', g => { g.moveTo(-24, -28); g.lineTo(-26, -54); g.lineTo(-12, -40); g.lineTo(0, -58); g.lineTo(12, -40); g.lineTo(26, -54); g.lineTo(24, -28); }); },
 };
-export function drawFigure(g, key, x, y, size, squash = 0) {
-  g.save(); g.translate(x, y + size * 0.42); g.scale(1 + squash, 1 - squash); g.translate(0, -size * 0.42);
-  if (img[key]) g.drawImage(img[key], -size / 2, -size / 2, size, size);
-  else { g.scale(size / 104, size / 104); draw[key](g); }
-  g.restore();
+// Jede Figur wird einmal groß gerendert (normal und ganz in Weiß) und danach nur noch kopiert
+const BOX = 136, RES = 2, cache = {};
+function sprite(key) {
+  if (cache[key]) return cache[key];
+  const [c, w] = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = c.height = BOX * RES; return c; });
+  const g = c.getContext('2d'); g.scale(RES, RES); g.translate(BOX / 2, BOX / 2);
+  if (img[key]) g.drawImage(img[key], -52, -52, 104, 104); else draw[key](g);
+  const h = w.getContext('2d'); h.drawImage(c, 0, 0); h.globalCompositeOperation = 'source-in'; h.fillStyle = '#fff'; h.fillRect(0, 0, w.width, w.height);
+  return cache[key] = { c, w };
+}
+// white: 0 = normal, 1 = ganz weiß (Treffer, Level-Up)
+export function drawFigure(g, key, x, y, size, squash = 0, white = 0) {
+  const p = sprite(key), k = size / 104, w = BOX * k * (1 + squash), h = BOX * k * (1 - squash), foot = y + size * 0.42;
+  const top = foot - (BOX / 2 + 43.68) * k * (1 - squash);
+  g.drawImage(p.c, x - w / 2, top, w, h);
+  if (white > 0.02) { const a = g.globalAlpha; g.globalAlpha = a * Math.min(1, white); g.drawImage(p.w, x - w / 2, top, w, h); g.globalAlpha = a; }
 }
