@@ -1,6 +1,6 @@
 // Neueste Version aus dem Netz, ohne Verbindung aus dem Cache.
-const CACHE = 'blob-bones-v2';
-const CORE = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'assets/sprites/sprites.json', ...['background', 'chest', 'slime', 'fire', 'skeleton', 'bat', 'mushroom', 'hero_knight', 'hero_thief', 'hero_healer', 'hero_boss'].map(f => `assets/sprites/${f}.webp`), 'fonts/titan-one.woff2', 'fonts/nunito.woff2', ...['main', 'data', 'sim', 'render', 'art', 'raid', 'lab', 'fx', 'sprites', 'proj', 'hits', 'goals', 'icons', 'world', 'toon', 'scene'].map(f => `src/${f}.js`)];
+const CACHE = 'blob-bones-v3';
+const CORE = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'assets/sprites/sprites.json', 'assets/sprites/fire_sheet.webp', 'assets/sprites/fire_sheet.json', ...['background', 'chest', 'slime', 'skeleton', 'bat', 'mushroom', 'hero_knight', 'hero_thief', 'hero_healer', 'hero_boss'].map(f => `assets/sprites/${f}.webp`), 'fonts/titan-one.woff2', 'fonts/nunito.woff2', ...['main', 'data', 'sim', 'render', 'art', 'raid', 'lab', 'fx', 'sprites', 'proj', 'hits', 'goals', 'icons', 'world', 'toon', 'scene'].map(f => `src/${f}.js`)];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {

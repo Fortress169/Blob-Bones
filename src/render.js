@@ -1,7 +1,7 @@
 import * as D from './data.js';
 import { posAt as flatAt, cellPos, reaches, waveQueue, nearestOnPath, pathDist, PATH_LEN } from './sim.js';
 import { drawFigure, background, footing } from './art.js';
-import { poses } from './sprites.js';
+import { poses, stills } from './sprites.js';
 import { VW, VH, project, unproject } from './proj.js';
 import { paintWorld, levelBadge, flicker } from './world.js';
 import { Pool, glow, shadow, label, spring, short } from './fx.js';
@@ -10,7 +10,9 @@ export { short };
 
 const CELLS = D.COLS * D.ROWS, FLASH = 0.11, FLASH_GAP = 0.2;
 // Alles in der Anzeige rechnet in Sichtkoordinaten: x, y auf dem Bild und s = Größe nach Entfernung
-const CELL = Array.from({ length: CELLS }, (_, i) => cellPos(i)), STAND = 25; // Füße stehen etwas unter der Feldmitte
+const CELL = Array.from({ length: CELLS }, (_, i) => cellPos(i)), STAND = 21; // Füße stehen etwas unter der Feldmitte
+const BODY = 0.78, HERO = 0.9; // Größe der Monster und Helden auf dem Feld
+const tall = u => (62 + u.lv * 2) * BODY;
 const POS = CELL.map(p => project(p.x, p.y)), FEET = CELL.map(p => project(p.x, p.y + STAND));
 const posAt = d => { const p = flatAt(d); return project(p.x, p.y); };
 const LANE = 8; // Helden laufen in der Wegmitte, ihr Bild ist auf die Füße bezogen
@@ -86,7 +88,7 @@ export class View {
         const p = posAt(e.d), gold = s.gold - this.gold; this.gold = s.gold;
         this.burst(p.x, p.y, '#ffd84a', e.k === 'boss' ? 18 : 6, e.k === 'boss' ? 130 : 75, 0.5);
         if (e.k === 'boss') { // großer Abgang: Blitz, Ringe, Münzen und Splitter
-          this.shape('fall', p.x, p.y + LANE, D.HEROES.boss.size * p.s * 1.12, 'boss', 1.1); this.shape('beam', p.x, p.y + 22, 60, '#fff0a8', 0.8); this.shape('ring', p.x, p.y, 90, '#ffe07a', 0.6); this.shape('ring', p.x, p.y, 130, '#8fe9ff', 0.9);
+          this.shape('fall', p.x, p.y + LANE, D.HEROES.boss.size * p.s * HERO, 'boss', 1.1); this.shape('beam', p.x, p.y + 22, 60, '#fff0a8', 0.8); this.shape('ring', p.x, p.y, 90, '#ffe07a', 0.6); this.shape('ring', p.x, p.y, 130, '#8fe9ff', 0.9);
           this.burst(p.x, p.y - 20, '#ffb628', 22, 190, 1.1, 260, 5); this.burst(p.x, p.y - 30, '#7fe2ff', 24, 230, 1.3, 260, 5.5); this.shake = this.calm ? 0 : 0.5;
         }
         if (gold > 0) this.number('+' + short(Math.max(1, gold)) + '●', p.x, p.y, '#ffd23f', e.k === 'boss' ? 26 : 17, true);
@@ -151,10 +153,10 @@ export class View {
     for (const m of s.minions) { const p = posAt(m.d); this.actor('minion', p.y + LANE * p.s, m, p.s, p.x, p.y + LANE * p.s); }
     this.order.sort(byDepth);
     for (const a of this.order) { // erst alle Schatten, damit keiner auf einer Figur liegt
-      if (a.kind === 'chest') shadow(g, a.x, a.y + 6, 92, 0.6);
-      else if (a.kind === 'unit') { const w = (68 + a.o.lv * 2) * footing(a.o.t) * FEET[a.i].s; shadow(g, a.x + 3, a.y, w * 1.12, 0.55); shadow(g, a.x, a.y - 1, w * 0.76, 0.6); } // weiter Schein und dunkler Kontakt
-      else if (a.kind === 'hero' && a.o.k === 'boss') { g.globalAlpha = 0.5 + 0.15 * Math.sin(this.t * 5); g.drawImage(glow('#ff4a2e'), a.x - 46, a.py - 30, 92, 56); g.globalAlpha = 1; shadow(g, a.x, a.py, 84 * a.i, 0.75); }
-      else if (a.kind === 'hero') shadow(g, a.x, a.y, D.HEROES[a.o.k].size * 1.3 * a.i, 0.7);
+      if (a.kind === 'chest') shadow(g, a.x, a.y + 2, 76, 0.6);
+      else if (a.kind === 'unit') { const w = (68 + a.o.lv * 2) * BODY * footing(a.o.t) * FEET[a.i].s; shadow(g, a.x + 3, a.y, w * 1.12, 0.55); shadow(g, a.x, a.y - 1, w * 0.76, 0.6); } // weiter Schein und dunkler Kontakt
+      else if (a.kind === 'hero' && a.o.k === 'boss') { g.globalAlpha = 0.5 + 0.15 * Math.sin(this.t * 5); g.drawImage(glow('#ff4a2e'), a.x - 38, a.py - 25, 76, 46); g.globalAlpha = 1; shadow(g, a.x, a.py, 68 * a.i, 0.75); }
+      else if (a.kind === 'hero') shadow(g, a.x, a.y, D.HEROES[a.o.k].size * 1.05 * a.i, 0.7);
       else shadow(g, a.x, a.y, 24, 0.6);
     }
     for (const a of this.order) {
@@ -169,7 +171,7 @@ export class View {
     this.treasure(g, s.lives, box, dt); if (ui.trap && ui.aim) this.aim(g, s, ui);
     for (const [id, o] of this.sums) if ((o.t += dt) >= SUM) { this.sums.delete(id); if (this.texts.n < 48) { const p = posAt(o.d); this.number(short(Math.max(1, o.n)), p.x, p.y, o.c, 15); } }
     this.effects(g, dt);
-    if (ui.drag && s.units[ui.drag.cell]) { const u = s.units[ui.drag.cell], x = ui.drag.sx, y = ui.drag.sy; shadow(g, x, y + 20, 62 * footing(u.t), 0.5); this.unit(g, u, x, y + 4, -1, dt, 1.12); this.unitInfo(g, u, x, y + 4, -1, 1.12); }
+    if (ui.drag && s.units[ui.drag.cell]) { const u = s.units[ui.drag.cell], x = ui.drag.sx, y = ui.drag.sy; shadow(g, x, y + 20, 50 * footing(u.t), 0.5); this.unit(g, u, x, y + 4, -1, dt, 1.12); this.unitInfo(g, u, x, y + 4, -1, 1.12); }
     this.watch(dt);
   }
   // Bleibt das Bild länger unter etwa 45 FPS, sinkt einmal die Auflösung statt der Bildrate
@@ -236,11 +238,11 @@ export class View {
     g.beginPath(); g.moveTo(...mid(q[3], q[0])); for (let n = 0; n < 4; n++) g.arcTo(q[n].x, q[n].y, ...mid(q[n], q[(n + 1) % 4]), 9); g.closePath();
   }
   chest(g, lives, x, y) {
-    y += 14; if (this.hurtT > 0 && !this.calm) x += Math.sin(this.t * 60) * this.hurtT * 6; drawFigure(g, 'chest', x, y - 74 * 0.42, 74); g.strokeStyle = '#8a5a14'; g.lineWidth = 1.3;
-    for (let i = 0; i < Math.min(lives, 15); i++) { const cx = x - 30 + (i * 13) % 62, cy = y + 1 - (i % 3) * 4; g.fillStyle = i % 2 ? '#ffd23f' : '#ffb628'; g.beginPath(); g.ellipse(cx, cy, 6.5, 5, 0, 0, 7); g.fill(); g.stroke(); }
+    y += 14; if (this.hurtT > 0 && !this.calm) x += Math.sin(this.t * 60) * this.hurtT * 6; drawFigure(g, 'chest', x, y - 4 - 60 * 0.42, 60); g.strokeStyle = '#8a5a14'; g.lineWidth = 1.3;
+    for (let i = 0; i < Math.min(lives, 15); i++) { const cx = x - 25 + (i * 13) % 52, cy = y + 1 - (i % 3) * 4; g.fillStyle = i % 2 ? '#ffd23f' : '#ffb628'; g.beginPath(); g.ellipse(cx, cy, 6.5, 5, 0, 0, 7); g.fill(); g.stroke(); }
   }
   hero(g, h, x, y, dt, s) {
-    const size = D.HEROES[h.k].size * s * 1.12; y -= size * 0.42; const hop = h.stunT > 0 ? 0 : Math.abs(Math.sin(h.d * 0.16)) * 5;
+    const size = D.HEROES[h.k].size * s * HERO; y -= size * 0.42; const hop = h.stunT > 0 ? 0 : Math.abs(Math.sin(h.d * 0.16)) * 5;
     let m = this.marks.get(h.id);
     if (!m) { m = this.spare.pop() || {}; m.hp = h.hp; m.f = 0; m.wait = 0; this.marks.set(h.id, m); }
     m.seen = this.frame; m.f = Math.max(0, m.f - dt); m.wait = Math.max(0, m.wait - dt);
@@ -252,7 +254,7 @@ export class View {
     if (h.psn?.length) { g.fillStyle = '#b6e05a'; for (let i = 0; i < 3; i++) { const a = (this.t * 1.3 + i / 3) % 1; g.globalAlpha = 1 - a; g.beginPath(); g.arc(x - 12 + i * 12, y + 8 - a * 26, 4, 0, 7); g.fill(); } g.globalAlpha = 1; }
   }
   heroBar(g, h, x, y, s) {
-    const boss = h.k === 'boss', size = D.HEROES[h.k].size * s * 1.12, y0 = y; y -= size * 0.42; const w = boss ? 58 : 34, top = y - size * 0.62 - 6, q = Math.max(0, h.hp / h.max);
+    const boss = h.k === 'boss', size = D.HEROES[h.k].size * s * HERO, y0 = y; y -= size * 0.42; const w = boss ? 50 : 30, top = y - size * 0.62 - 6, q = Math.max(0, h.hp / h.max);
     if ((q < 1 || boss) && top > 0) { // unverletzte Helden brauchen keinen Balken, das hält den Eingang übersichtlich
       const t = boss ? 8 : 6; g.fillStyle = '#0b0a0c'; g.beginPath(); g.roundRect(x - w / 2 - 2, top - 2, w + 4, t + 4, t); g.fill(); g.fillStyle = '#4a4449'; g.beginPath(); g.roundRect(x - w / 2, top, w, t, t / 2); g.fill();
       if (q > 0) { const l = Math.max(t, w * q); g.fillStyle = boss ? '#ffb020' : q > 0.5 ? '#7ee04a' : q > 0.25 ? '#ffc42e' : '#ff5650'; g.beginPath(); g.roundRect(x - w / 2, top, l, t, t / 2); g.fill(); g.fillStyle = '#ffffff73'; g.fillRect(x - w / 2 + 2, top + 1, l - 4, 1.6); }
@@ -261,6 +263,10 @@ export class View {
   }
   // Welche Pose des Animationsbogens gerade dran ist: betäubt, freut sich, greift an oder steht
   pose(u, cell) {
+    if (stills(u.t)) {
+      if (cell < 0) return ['idle', 0]; if (u.st > 0) return ['hit', 0]; if (this.shotA[cell] < 0.36) return ['attack', 0]; if (this.joyA[cell] < 0.95) return ['merge', 0];
+      const n = poses(u.t, 'idle'); return ['idle', this.calm ? 0 : Math.floor((this.t * 4.5 + cell * 1.7) % n)];
+    }
     if (cell < 0) return ['idle', 3];
     if (u.st > 0) { const t = D.MOVE_STUN - u.st; return ['hit', t < 0.14 ? 0 : t < 0.34 ? 1 : u.st < 0.3 ? 3 : 2]; }
     const j = this.joyA[cell], a = this.shotA[cell]; if (j < 0.24) return ['merge', 0]; if (j < 0.95) return ['merge', 1];
@@ -268,40 +274,46 @@ export class View {
     if (this.calm) return ['idle', 0]; const t = (this.t + cell * 1.73) % 5.2; return ['idle', t < 0.16 ? 1 : t < 0.4 ? 2 : t < 0.85 ? 3 : t < 1.05 ? 2 : t < 1.2 ? 1 : 0];
   }
   // Ein Monster verlässt das Brett (freigelassen)
-  leave(cell, u) { const p = FEET[cell]; if (poses(u.t, 'death')) this.shape('leave', p.x, p.y, (62 + u.lv * 2) * p.s, u.t, 0.7); else this.burst(p.x, p.y - 20, D.MONSTERS[u.t].color, 12, 80, 0.6); }
+  leave(cell, u) { const p = FEET[cell]; if (poses(u.t, 'death')) this.shape('leave', p.x, p.y, tall(u) * p.s, u.t, 0.7); else this.burst(p.x, p.y - 20, D.MONSTERS[u.t].color, 12, 80, 0.6); }
   unit(g, u, x, y, cell, dt, zoom = 1) {
     if (cell >= 0) { zoom *= FEET[cell].s; this.shotA[cell] += dt; this.joyA[cell] += dt; }
     let sq = Math.sin(this.t * 3 + cell) * 0.025, white = 0, grow = 1; const m = D.MONSTERS[u.t];
     if (cell >= 0) {
-      const a = this.popA[cell] += dt, k = this.popK[cell]; if (a < k && !poses(u.t, 'attack')) sq -= Math.sin(a / k * Math.PI) * 0.14;
+      const a = this.popA[cell] += dt, k = this.popK[cell]; if (a < k && (stills(u.t) || !poses(u.t, 'attack'))) sq -= Math.sin(a / k * Math.PI) * 0.14;
       const l = this.lift[cell]; if (l > 0) { this.lift[cell] = Math.max(0, l - dt * 2.2); white = Math.max(0, l - 0.55) * 1.6; grow = this.calm ? 1 : 0.75 + 0.25 * spring((1 - l) / 1.6); }
     }
     if (m.hybrid) { g.globalAlpha = 0.34; g.drawImage(glow(m.color), x - 38 * zoom, y - 60 * zoom, 76 * zoom, 76 * zoom); }
     g.globalAlpha = cell >= 0 && !reaches(u.t, cell) ? 0.55 : 1;
-    const size = (62 + u.lv * 2) * zoom * grow, [row, i] = this.pose(u, cell);
-    if (poses(u.t, 'attack')) drawFigure(g, u.t, x, y - size * 0.42, size, sq, white, row, i);
-    else this.act(g, u, x, y, cell, size, sq, white);
+    const size = tall(u) * zoom * grow, [row, i] = this.pose(u, cell);
+    if (poses(u.t, 'attack') && !stills(u.t)) drawFigure(g, u.t, x, y - size * 0.42, size, sq, white, row, i);
+    else this.act(g, u, x, y, cell, size, sq, white, row, i);
     g.globalAlpha = 1;
   }
   // Einzelbilder bewegen: atmen, beim Angriff kurz ausholen und vorschnellen, betäubt wackeln, nach dem Verschmelzen hüpfen
-  act(g, u, x, y, cell, size, sq, white) {
+  act(g, u, x, y, cell, size, sq, white, row, i) {
     let r = 0, up = 0; const t = this.t + Math.max(0, cell) * 1.73, k = this.calm ? 0.35 : 1, a = cell < 0 ? 9 : this.shotA[cell], j = cell < 0 ? 9 : this.joyA[cell], side = cell % D.COLS === 0 ? -1 : cell % D.COLS === 2 ? 1 : (cell & 1 ? 1 : -1);
     if (u.st > 0) r = Math.sin(this.t * 9) * 0.07 * k;
-    else if (a < 0.3) { const q = a / 0.3; r = side * (q < 0.25 ? -q * 0.5 : Math.sin((q - 0.25) / 0.75 * Math.PI) * 0.22) * k; up = Math.sin(q * Math.PI) * 5 * k; }
+    else if (a < 0.3) { const q = a / 0.3; r = side * (q < 0.25 ? -q * 0.5 : Math.sin((q - 0.25) / 0.75 * Math.PI) * (row === 'attack' ? 0.12 : 0.22)) * k; up = Math.sin(q * Math.PI) * 5 * k; if (row === 'attack') x += side * Math.sin(q * Math.PI) * 5 * k; }
     else if (j < 0.6) up = Math.abs(Math.sin(j / 0.3 * Math.PI)) * 12 * (1 - j / 0.6) * k;
     else r = Math.sin(t * 1.6) * 0.025 * k;
     if (u.t === 'bat') { up += (7 + Math.sin(t * 4) * 3) * k; sq += Math.sin(t * 13) * 0.045 * k; }
-    if (u.t === 'fire') sq += Math.sin(t * 7) * 0.025 * k;
-    g.save(); g.translate(x, y - up); g.rotate(r); drawFigure(g, u.t, 0, -size * 0.42, size, sq, white); g.restore();
+    g.save(); g.translate(x, y - up); g.rotate(r); if (row === 'attack' && side < 0 && stills(u.t)) g.scale(-1, 1); drawFigure(g, u.t, 0, -size * 0.42, size, sq, white, row, i); g.restore();
+    if (u.t === 'fire' && cell >= 0 && !this.calm) this.smoke(g, x, y - up, size, t, row === 'attack' ? 2 : 1);
+  }
+  // Rauch aus dem Schornstein, beim Feuern kräftiger
+  smoke(g, x, y, size, t, k) {
+    const img = glow('#8d8794', 0.3), a = g.globalAlpha;
+    for (let i = 0; i < 2; i++) { const q = (t * 0.55 + i / 2) % 1, r = size * (0.09 + q * 0.13) * (k > 1 ? 1.3 : 1); g.globalAlpha = a * Math.sin(Math.sqrt(q) * Math.PI) * 0.5; g.drawImage(img, x + size * (0.13 + q * 0.14) - r, y - size * (0.98 + q * 0.3) - r, r * 2, r * 2); }
+    g.globalAlpha = a;
   }
   unitInfo(g, u, x, y, cell, zoom = 1) {
     if (cell >= 0) zoom *= FEET[cell].s;
     if (u.st > 0) { // Uhr am Boden zeigt, wie lange die Betäubung noch dauert
-      const a = -Math.PI / 2; g.lineCap = 'round'; for (const [w, c, e] of [[6, '#0b0a0cb3', 7], [3, '#ffe27a', a + Math.PI * 2 * u.st / D.MOVE_STUN]]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.ellipse(x, y - 2, 33 * zoom, 13 * zoom, 0, e === 7 ? 0 : a, e); g.stroke(); }
-      if (!poses(u.t, 'hit')) this.dizzy(g, x, y - 62 * zoom);
+      const a = -Math.PI / 2; g.lineCap = 'round'; for (const [w, c, e] of [[6, '#0b0a0cb3', 7], [3, '#ffe27a', a + Math.PI * 2 * u.st / D.MOVE_STUN]]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.ellipse(x, y - 2, 27 * zoom, 11 * zoom, 0, e === 7 ? 0 : a, e); g.stroke(); }
+      if (stills(u.t) || !poses(u.t, 'hit')) this.dizzy(g, x, y - 52 * zoom);
     }
     if (cell >= 0 && !reaches(u.t, cell)) { label(g, 'zZz', x - 22 * zoom, y + 4, 14, '#e4ecf0'); }
-    levelBadge(g, u.lv, D.MONSTERS[u.t].hybrid, x + 24 * zoom, y - 4 * zoom, zoom * 0.98 * (cell >= 0 && this.can[cell] && !this.calm ? 1.05 + 0.09 * Math.sin(this.t * 4.5) : 1));
+    levelBadge(g, u.lv, D.MONSTERS[u.t].hybrid, x + 24 * zoom, y - 2 * zoom, zoom * 0.82 * (cell >= 0 && this.can[cell] && !this.calm ? 1.05 + 0.09 * Math.sin(this.t * 4.5) : 1));
   }
   dizzy(g, x, y) { for (let i = 0; i < 3; i++) { const a = this.t * 5 + i * 2.1; label(g, '★', x + Math.cos(a) * 13, y + Math.sin(a) * 4, 12, '#ffe14d'); } }
   // Einschlag am Ziel, je nach Angriffsart

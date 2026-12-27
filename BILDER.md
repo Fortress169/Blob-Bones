@@ -8,6 +8,10 @@ Spielfeld (`background.webp`), Grundmonster, Helden und Truhe sind Einzelbilder.
 
 `python3 tools/cut.py bild.png slime fire skeleton mushroom` schneidet sie von links nach rechts aus und schreibt `assets/sprites/<key>.webp`. Danach den Key in `sprites.json` bei `active` eintragen. Bewegt werden sie im Spiel per Code. Die Wege unten gehen weiterhin.
 
+### Posenbogen für Monster
+
+Ein quadratisches Bild mit 2x2 Posen (oben normal und Angriff, unten benommen und Jubel): `python3 tools/poses.py bogen.png fire`, danach den Key bei `sheets` eintragen. Der Ofenfresser (`fire`) ist so gebaut.
+
 ## Weg 1: Animationsbogen (am schönsten)
 
 Ein Bild mit allen Posen, aufgebaut wie beim Schleim: 5 Reihen, links die Beschriftung.

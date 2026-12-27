@@ -10,7 +10,7 @@ export const TRAP_CD = 18, TRAP_R = 62;
 
 export const MONSTERS = {
   slime:    { name: 'Schleim', desc: 'Verlangsamt Helden', color: '#6fd04a', dmg: 5, rate: 1.0, range: 175, slow: 0.35, slowT: 1.6 },
-  fire:     { name: 'Feuergeist', desc: 'Trifft mehrere Helden auf einmal', color: '#ff9a2e', dmg: 6, rate: 0.8, range: 130, splash: 48 },
+  fire:     { name: 'Ofenfresser', desc: 'Trifft mehrere Helden auf einmal', color: '#ff9a2e', dmg: 6, rate: 0.8, range: 130, splash: 48 },
   skeleton: { name: 'Skelett', desc: 'Hoher Schaden, kurze Reichweite', color: '#e9e4d0', dmg: 15, rate: 0.85, range: 108 },
   bat:      { name: 'Fledermaus', desc: 'Greift sehr schnell an', color: '#9b7bf0', dmg: 4.2, rate: 2.6, range: 140, price: 300 },
   mushroom: { name: 'Pilzling', desc: 'Vergiftet, Gift stapelt sich', color: '#e2574c', dmg: 3, rate: 0.8, range: 135, poison: 3.2, poisonT: 3, price: 800 },

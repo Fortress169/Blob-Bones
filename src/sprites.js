@@ -53,10 +53,12 @@ async function sheet(a, tune) {
   const [i, m] = await Promise.all([image(`${DIR}${a}_sheet.webp`), fetch(`${DIR}${a}_sheet.json`).then(r => r.json())]);
   if (!m.unit || !m.frames?.idle?.length) throw new Error('leer');
   const size = num(tune.size, 0.5, 1.25, 1);
-  return { img: i, rows: m.frames, k: size / m.unit, y: num(tune.y, -0.3, 0.3, 0), shadow: num(tune.shadow, 0, 2, size) };
+  return { img: i, rows: m.frames, stills: !!m.stills, k: size / m.unit, y: num(tune.y, -0.3, 0.3, 0), shadow: num(tune.shadow, 0, 2, size) };
 }
 // Wie viele Posen eine Reihe hat, 0 = keine Animation vorhanden
 export const poses = (id, row) => sprites[id]?.rows?.[row]?.length || 0;
+// Posenbogen: je Lage ein Bild, die Bewegung kommt aus dem Code
+export const stills = id => !!sprites[id]?.stills;
 export function paintFrame(g, s, row, i, foot, unit) {
   const r = s.rows[row]?.length ? s.rows[row] : s.rows.idle, f = r[Math.min(i, r.length - 1)], k = s.k * unit;
   g.imageSmoothingQuality = 'high'; g.drawImage(s.img, f[0], f[1], f[2], f[3], f[4] * k, foot + f[5] * k + s.y * unit, f[2] * k, f[3] * k);

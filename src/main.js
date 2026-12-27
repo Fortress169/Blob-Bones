@@ -402,6 +402,7 @@ const lastSeen = saved.meta ? saved.meta.seen ?? saved.meta.raid?.since ?? Date.
 settleLab(meta);
 // Schrift abwarten (auch für die Zahlen im Spielfeld), aber höchstens kurz
 await Promise.all([loadSprites(), Promise.race([document.fonts.load('40px Titan'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
+document.body.classList.remove('load');
 Object.keys(D.MONSTERS).forEach((k, i) => setTimeout(() => warm(k), 300 + i * 60));
 buildPowers(); place(); sync(); welcome(lastSeen); requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
