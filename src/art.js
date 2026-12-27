@@ -1,0 +1,78 @@
+// Lädt Bilder aus assets/. Fehlt eins, wird die gezeichnete Platzhalterfigur benutzt.
+import { MONSTERS, HEROES } from './data.js';
+const img = {};
+const files = {
+  ...Object.fromEntries(Object.keys(MONSTERS).map(k => [k, k])),
+  ...Object.fromEntries(Object.keys(HEROES).map(k => [k, 'hero_' + k])), dungeon: 'dungeon',
+};
+// Liste der vorhandenen Bilder steht in assets/list.json, z. B. ["slime","fire"]
+export async function loadArt() {
+  let list = [];
+  try { list = await (await fetch('assets/list.json')).json(); } catch { /* nur Platzhalter */ }
+  await Promise.all(Object.entries(files).filter(([, f]) => list.includes(f)).map(([k, f]) => new Promise(done => {
+    const i = new Image();
+    i.onload = () => { img[k] = k === 'dungeon' ? i : cutout(i); done(); };
+    i.onerror = done;
+    i.src = `assets/${f}.png`;
+  })));
+}
+// Entfernt den pinken Hintergrund und schneidet auf die Figur zu
+function cutout(i) {
+  const S = 256, c = document.createElement('canvas'); c.width = c.height = S;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(i, 0, 0, S, S);
+  const px = g.getImageData(0, 0, S, S), d = px.data;
+  let x0 = S, y0 = S, x1 = 0, y1 = 0;
+  for (let n = 0; n < d.length; n += 4) {
+    const m = Math.min(d[n], d[n + 2]) - d[n + 1];
+    if (m > 40) { d[n + 3] *= Math.max(0, 1 - (m - 40) / 90); d[n] -= m * 0.8; d[n + 2] -= m * 0.8; }
+    if (d[n + 3] > 30) { const x = n / 4 % S, y = n / 4 / S | 0; x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+  }
+  g.putImageData(px, 0, 0);
+  if (x1 <= x0) return c;
+  const s = Math.max(x1 - x0, y1 - y0) + 2, o = document.createElement('canvas'); o.width = o.height = s;
+  o.getContext('2d').drawImage(c, x0, y0, x1 - x0 + 1, y1 - y0 + 1, (s - (x1 - x0)) / 2, s - (y1 - y0) - 1, x1 - x0 + 1, y1 - y0 + 1);
+  return o;
+}
+export const background = () => img.dungeon;
+
+const INK = '#1a1026';
+function shape(g, fill, fn) {
+  g.beginPath(); fn(g); g.closePath();
+  g.fillStyle = fill; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.lineJoin = 'round'; g.stroke();
+}
+const eyes = (g, x, y, r = 9, glow) => {
+  for (const s of [-1, 1]) {
+    g.beginPath(); g.arc(x + s * r * 1.25, y, r, 0, 7); g.fillStyle = glow || '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke();
+    g.beginPath(); g.arc(x + s * r * 1.05, y + 1, r * 0.45, 0, 7); g.fillStyle = INK; g.fill();
+  }
+};
+const grin = (g, x, y, w) => { g.beginPath(); g.arc(x, y, w, 0.15, Math.PI - 0.15); g.lineWidth = 4; g.strokeStyle = INK; g.lineCap = 'round'; g.stroke(); };
+const blob = g => { g.moveTo(-42, 36); g.bezierCurveTo(-50, -10, -28, -40, 0, -40); g.bezierCurveTo(28, -40, 50, -10, 42, 36); g.quadraticCurveTo(0, 48, -42, 36); };
+const flame = (g, s = 1) => { g.moveTo(0, 44 * s); g.bezierCurveTo(-52 * s, 40 * s, -40 * s, -8 * s, -24 * s, -20 * s); g.quadraticCurveTo(-18 * s, -4 * s, -12 * s, -10 * s); g.quadraticCurveTo(-14 * s, -34 * s, 6 * s, -50 * s); g.quadraticCurveTo(8 * s, -26 * s, 20 * s, -14 * s); g.quadraticCurveTo(26 * s, -20 * s, 26 * s, -28 * s); g.bezierCurveTo(48 * s, 4 * s, 46 * s, 42 * s, 0, 44 * s); };
+const skull = (g, c = '#f3eeda', glow) => {
+  shape(g, c, g => { g.arc(0, -14, 27, Math.PI * 0.8, Math.PI * 0.2); g.lineTo(13, 14); g.lineTo(-13, 14); });
+  for (const s of [-1, 1]) { g.beginPath(); g.arc(s * 11, -12, 8, 0, 7); g.fillStyle = INK; g.fill(); if (glow) { g.beginPath(); g.arc(s * 11, -12, 4, 0, 7); g.fillStyle = glow; g.fill(); } }
+  g.lineWidth = 3; g.beginPath(); for (const x of [-5, 5]) { g.moveTo(x, 5); g.lineTo(x, 13); } g.stroke();
+};
+const sword = (g, c) => {
+  g.save(); g.translate(34, 14); g.rotate(0.25);
+  shape(g, c, g => { g.moveTo(-6, 6); g.lineTo(-6, -46); g.lineTo(0, -56); g.lineTo(6, -46); g.lineTo(6, 6); });
+  shape(g, '#8a5a2b', g => g.rect(-13, 5, 26, 7)); g.restore();
+};
+const draw = {
+  slime(g) { shape(g, '#6fd04a', blob); g.fillStyle = '#ffffff66'; g.beginPath(); g.ellipse(-17, -22, 9, 5, -0.6, 0, 7); g.arc(24, 14, 5, 0, 7); g.arc(-26, 20, 3.5, 0, 7); g.fill(); eyes(g, 0, -4); grin(g, 0, 10, 13); },
+  fire(g) { shape(g, '#ff8a24', g => flame(g)); g.save(); g.translate(0, 12); g.beginPath(); flame(g, 0.62); g.fillStyle = '#ffd84a'; g.fill(); g.restore(); eyes(g, 0, 10, 8); grin(g, 0, 22, 9); },
+  skeleton(g) { sword(g, '#b98a5e'); shape(g, '#e2dcc4', g => g.roundRect(-14, 14, 28, 26, 6)); g.lineWidth = 3; g.beginPath(); for (const y of [22, 30]) { g.moveTo(-9, y); g.lineTo(9, y); } g.stroke(); skull(g); },
+  slime_fire(g) { shape(g, '#ff6a1e', blob); for (const [x, y, r] of [[-26, 14, 12], [27, 16, 11], [-14, -26, 9], [18, -24, 10]]) shape(g, '#4a2a35', g => { g.moveTo(x - r, y); g.lineTo(x - r / 3, y - r); g.lineTo(x + r, y - r / 3); g.lineTo(x + r / 2, y + r); }); eyes(g, 0, -4, 9, '#fff3a0'); grin(g, 0, 10, 13); },
+  slime_skeleton(g) { shape(g, '#43c9b8', blob); g.save(); g.scale(0.72, 0.72); g.translate(0, 6); skull(g); g.restore(); g.save(); g.translate(20, 25); g.rotate(-0.5); g.lineWidth = 7; g.strokeStyle = '#f3eeda'; g.beginPath(); g.moveTo(-9, 0); g.lineTo(9, 0); g.stroke(); g.restore(); },
+  fire_skeleton(g) { g.save(); g.translate(0, -18); g.scale(0.95, 0.8); shape(g, '#c04be8', g => flame(g)); g.restore(); sword(g, '#ff8a24'); shape(g, '#3a3150', g => g.roundRect(-22, 10, 44, 32, 8)); skull(g, '#f3eeda', '#ff5a26'); },
+  knight(g) { shape(g, '#c79a5b', g => g.ellipse(-28, 12, 15, 20, 0, 0, 7)); shape(g, '#aebccd', g => g.roundRect(-20, 4, 40, 36, 10)); shape(g, '#d5dfea', g => g.arc(0, -14, 25, 0, 7)); g.fillStyle = INK; g.fillRect(-15, -18, 32, 9); g.fillStyle = '#fff'; g.fillRect(-7, -16, 5, 5); g.fillRect(7, -16, 5, 5); shape(g, '#e5484d', g => { g.moveTo(-3, -38); g.quadraticCurveTo(-22, -56, -28, -36); g.quadraticCurveTo(-14, -42, 3, -36); }); },
+  thief(g) { shape(g, '#35507f', g => g.roundRect(-18, 6, 36, 34, 12)); shape(g, '#4b74b8', g => { g.moveTo(-26, 10); g.quadraticCurveTo(-32, -44, 6, -46); g.quadraticCurveTo(34, -36, 26, 10); }); shape(g, '#f0c39c', g => g.ellipse(2, -10, 17, 16, 0, 0, 7)); eyes(g, 3, -10, 6); },
+  boss(g) { shape(g, '#a32c4a', g => { g.moveTo(-20, 0); g.lineTo(-44, 42); g.lineTo(44, 42); g.lineTo(20, 0); }); shape(g, '#d9a92e', g => g.roundRect(-24, 2, 48, 38, 10)); shape(g, '#eef3f8', g => g.arc(0, -12, 25, 0, 7)); g.fillStyle = INK; g.fillRect(-17, -16, 34, 10); g.fillStyle = '#ff4d4d'; g.fillRect(-10, -14, 7, 5); g.fillRect(5, -14, 7, 5); shape(g, '#ffd23f', g => { g.moveTo(-24, -28); g.lineTo(-26, -54); g.lineTo(-12, -40); g.lineTo(0, -58); g.lineTo(12, -40); g.lineTo(26, -54); g.lineTo(24, -28); }); },
+};
+export function drawFigure(g, key, x, y, size, squash = 0) {
+  g.save(); g.translate(x, y + size * 0.42); g.scale(1 + squash, 1 - squash); g.translate(0, -size * 0.42);
+  if (img[key]) g.drawImage(img[key], -size / 2, -size / 2, size, size);
+  else { g.scale(size / 104, size / 104); draw[key](g); }
+  g.restore();
+}

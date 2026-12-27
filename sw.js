@@ -1,0 +1,13 @@
+// Neueste Version aus dem Netz, ohne Verbindung aus dem Cache.
+const CACHE = 'blob-bones-v1';
+const CORE = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'assets/list.json', ...['main', 'data', 'sim', 'render', 'art'].map(f => `src/${f}.js`)];
+self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE))); });
+self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('fetch', e => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  e.respondWith((async () => {
+    const c = await caches.open(CACHE);
+    try { const r = await fetch(e.request.url, { cache: 'no-cache' }); if (r.ok) c.put(e.request, r.clone()); return r; }
+    catch { return (await c.match(e.request, { ignoreSearch: true })) || Response.error(); }
+  })());
+});

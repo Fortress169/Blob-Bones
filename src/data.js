@@ -1,0 +1,34 @@
+// Alle Spielwerte an einer Stelle: hier wird die Balance eingestellt.
+export const TITLE = 'Blob & Bones';
+export const COLS = 3, ROWS = 5, CELL = 76;
+export const W = 390, H = 520, GX = 81, GY = 48;
+export const PATH = [[40, -20], [40, 474], [350, 474], [350, 46]];
+export const MAX_LEVEL = 5, HYBRID_FROM = 3, WIN_WAVE = 10, LIVES = 10, PACT_EVERY = 3;
+export const LEVEL_MULT = 2.2;
+export const START_MANA = 60, SUMMON_COST = 10, SUMMON_STEP = 1;
+export const TRAP_CD = 18, TRAP_R = 62;
+
+export const MONSTERS = {
+  slime:    { name: 'Schleim', desc: 'Verlangsamt Helden', color: '#6fd04a', dmg: 5, rate: 1.0, range: 175, slow: 0.35, slowT: 1.6 },
+  fire:     { name: 'Feuergeist', desc: 'Trifft mehrere Helden auf einmal', color: '#ff9a2e', dmg: 6, rate: 0.8, range: 130, splash: 48 },
+  skeleton: { name: 'Skelett', desc: 'Hoher Schaden, kurze Reichweite', color: '#e9e4d0', dmg: 15, rate: 0.85, range: 108 },
+  slime_fire:     { name: 'Lavaschleim', desc: 'Hinterlässt brennende Pfützen', color: '#ff5a26', hybrid: true, dmg: 55, rate: 0.6, range: 165, pool: 40, poolT: 3, poolDps: 45 },
+  slime_skeleton: { name: 'Knochengelee', desc: 'Hält Helden kurz fest', color: '#43c9b8', hybrid: true, dmg: 125, rate: 0.9, range: 135, stun: 0.8 },
+  fire_skeleton:  { name: 'Höllenritter', desc: 'Riesiger Feuerhieb', color: '#b04be0', hybrid: true, dmg: 230, rate: 0.75, range: 118, splash: 34 },
+};
+export const BASE = ['slime', 'fire', 'skeleton'];
+export const HYBRIDS = Object.keys(MONSTERS).filter(k => MONSTERS[k].hybrid);
+export const hybridOf = (a, b) => HYBRIDS.find(h => h === `${a}_${b}` || h === `${b}_${a}`);
+
+export const HEROES = {
+  knight: { name: 'Ritter', hp: 1, speed: 40, mana: 3, gold: 2, steal: 1, size: 40 },
+  thief:  { name: 'Dieb', hp: 0.55, speed: 66, mana: 3, gold: 2, steal: 1, size: 36 },
+  boss:   { name: 'Ritterkönig', hp: 9, speed: 27, mana: 20, gold: 25, steal: 4, size: 66 },
+};
+export const heroHp = w => 26 * Math.pow(1.42, w - 1);
+
+export const PACTS = {
+  blood:  { name: 'Blutpakt', icon: '🩸', good: '+60 % Schaden', bad: '−3 Schatz-Leben' },
+  greed:  { name: 'Gierige Helden', icon: '💰', good: 'Doppeltes Gold, +50 % Mana', bad: 'Helden haben +25 % Leben' },
+  wild:   { name: 'Wilde Zucht', icon: '🧬', good: '25 % Chance: Verschmelzen überspringt eine Stufe', bad: 'Beschwören kostet +30 %' },
+};
