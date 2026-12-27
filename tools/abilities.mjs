@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import { settleLab, startJob, raidHours } from '../src/lab.js';
 import { settleRaid, collectRaid } from '../src/raid.js';
+import { claim, readyGoals, waveGoals } from '../src/goals.js';
 import { Game, newState } from '../src/sim.js';
 function run(t, hp, heroes = 5, sec = 25) {
   const ev = {}, g = new Game(newState(), (k, e) => { ev[k] = (ev[k] || 0) + 1; }, () => 0.5), s = g.s, r = { ev, s, back: 0, hp: [], slow: 0, poison: 0, minions: 0 };
@@ -53,4 +54,10 @@ const ga = new Game(newState(1, {}, undefined, {}, { auto: 1 }), undefined, () =
 sa.units[0] = { t: 'slime', lv: 2, cd: 0 }; sa.units[1] = { t: 'slime', lv: 2, cd: 0 }; sa.units[5] = { t: 'slime', lv: 3, cd: 0 }; sa.units[8] = { t: 'fire', lv: 3, cd: 0 };
 for (let i = 0; i < 90; i++) ga.step(1 / 30);
 assert.deepEqual(sa.units.filter(Boolean).map(u => u.t + u.lv).sort(), ['fire3', 'slime3', 'slime3']);
+// Meilensteine: rückwirkend, einmalig, Gold wächst je Ebene
+const mg = { gold: 0, shards: 0, depth: 2, bests: { 1: 16 }, found: ['a'], kills: 499, claimed: {} };
+assert.deepEqual(readyGoals(mg).map(g => g.id), ['w1-5', 'w1-10', 'w1-15', 'hybrids-1']);
+assert.equal(claim(mg, 'w1-20').n, 0, 'nicht erreicht'); assert.equal(claim(mg, 'w1-5').gold, 50); assert.equal(claim(mg, 'w1-5').n, 0, 'nur einmal');
+claim(mg); assert.deepEqual([mg.gold, mg.shards, readyGoals(mg).length], [300, 2, 0]); mg.kills = 500; assert.equal(claim(mg).gold, 200);
+assert.equal(waveGoals(mg, 2)[0].gold, 80);
 console.log('Alle Fähigkeiten funktionieren');

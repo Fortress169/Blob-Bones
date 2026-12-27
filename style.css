@@ -43,3 +43,9 @@ header #auto{font-size:13px}#auto.on{background:#2f8f5b}
 .row em{text-align:right}.row em small{display:block;font-size:12px}.row.busy{background:#4a3580}.row u{display:block;height:5px;margin-top:6px;border-radius:3px;background:#8fe9ff}
 @media(max-width:350px){header{gap:5px;padding:8px}.stat b{font-size:16px}header button{width:42px}}
 #card p.good{color:#a6f58a}
+.hot{background:#8a6a14}
+.track{background:#1a1229;border-radius:14px;padding:10px;margin-top:10px;text-align:left}.track small{float:right;color:#b7a6dc}.track>div{display:flex;gap:6px;margin-top:8px}
+.track button{flex:1;min-width:0;min-height:66px;padding:4px 2px;font-size:12px;border-radius:10px;border:2px solid transparent}.track button b,.track button span{display:block;white-space:nowrap}.track button b{font-size:14px}
+.track .open{background:#2b2142;color:#b7a6dc}.track .done{background:#1f3a2b;color:#a6f58a}.track .ready{background:#8a6a14;border-color:#ffe14d;color:#fff}
+.track button span{font-size:11px;letter-spacing:-.2px}
+@media(max-width:350px){.track{padding:8px 6px}.track>div{gap:4px}.track button b{font-size:12px}.track button span{font-size:9.5px}}

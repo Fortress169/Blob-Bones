@@ -2,6 +2,7 @@
 //  Teil 1: Siegchance je Spielweise auf Ebene 1 · Teil 2: Fortschritt über viele Runden mit Upgrades
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
+import { claim } from '../src/goals.js';
 import { Game, newState, reaches, cellPos, posAt } from '../src/sim.js';
 import * as D from '../src/data.js';
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -33,7 +34,7 @@ function play(b, seed, depth = 1, up = {}, team = undefined, powers = {}, lab = 
     if (lead && lead.d > 950) g.power('time');
     if (b.trap && s.trapCd <= 0 && s.heroes.length > 3) g.trap(350, 300);
   }
-  return { won: s.won, wave: s.wave, lives: s.lives, gold: s.gold, shards: s.shards, min: t / 60 };
+  return { won: s.won, wave: s.wave, lives: s.lives, gold: s.gold, shards: s.shards, kills: s.kills, min: t / 60 };
 }
 const avg = (r, k) => (r.reduce((a, x) => a + x[k], 0) / r.length).toFixed(1);
 const teams = D.BASE.flatMap((a, i) => D.BASE.slice(i + 1).flatMap((b, j) => D.BASE.slice(i + j + 2).map(c => [a, b, c])));
@@ -46,13 +47,14 @@ function job(name) {
     const r = [...Array(24).keys()].map(i => play(bots[name], i + 1, 1, {}, undefined, {}, bots[name].lab));
     return `${name.padEnd(24)} Sieg ${Math.round(r.filter(x => x.won).length / r.length * 100)}% | Ø Welle ${avg(r, 'wave')} | ${avg(r, 'min')} min | Leben ${avg(r, 'lives')} | Gold ${avg(r, 'gold')}`;
   }
-  let depth = 1, gold = 0, shards = 0; const powers = {}; const up = { dmg: 0, mana: 0, lives: 0, raid: 0 }, log = [];
+  let depth = 1, gold = 0, shards = 0; const powers = {}, goals = { gold: 0, shards: 0, depth: 1, bests: {}, found: ['x', 'y', 'z'], kills: 0, claimed: {} }; const up = { dmg: 0, mana: 0, lives: 0, raid: 0 }, log = [];
   for (let run = 1; run <= 22; run++) {
     const r = play(bots['Hybride+Position+Falle'], run * 77, depth, up, undefined, powers); gold += r.gold; shards += r.shards;
+    goals.depth = depth; goals.kills += r.kills; goals.bests[depth] = Math.max(goals.bests[depth] || 0, r.wave); const got = claim(goals); gold += got.gold; shards += got.shards;
     log.push(`${run}: Ebene ${depth} Welle ${r.wave}${r.won ? ' SIEG' : ''} (${r.min.toFixed(0)} min, Schaden ${up.dmg}, Mächte ${['hole', 'rush', 'time'].map(i => powers[i] || 0).join('/')})`);
     for (;;) { const id = Object.keys(D.POWERS).filter(i => (powers[i] || 0) < D.POWER_MAX).sort((a, b) => D.powerCost(a, powers[a] || 0) - D.powerCost(b, powers[b] || 0))[0]; if (!id || D.powerCost(id, powers[id] || 0) > shards) break; shards -= D.powerCost(id, powers[id] || 0); powers[id] = (powers[id] || 0) + 1; }
     if (r.won) depth++;
-    for (;;) { const id = ['dmg', 'mana', 'lives'].filter(i => up[i] < D.UPGRADES[i].max).sort((a, b) => D.upCost(a, up[a]) - D.upCost(b, up[b]))[0]; if (D.upCost(id, up[id]) > gold) break; gold -= D.upCost(id, up[id]); up[id]++; }
+    for (;;) { const id = ['dmg', 'mana', 'lives'].filter(i => up[i] < D.UPGRADES[i].max).sort((a, b) => D.upCost(a, up[a]) - D.upCost(b, up[b]))[0]; if (!id || D.upCost(id, up[id]) > gold) break; gold -= D.upCost(id, up[id]); up[id]++; }
   }
   return 'Fortschritt ohne Raubzüge:\n  ' + log.join('\n  ');
 }

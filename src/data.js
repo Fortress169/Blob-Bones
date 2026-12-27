@@ -37,13 +37,13 @@ export const HEROES = {
   boss:   { name: 'Ritterkönig', hp: 9, speed: 27, mana: 20, gold: 25, steal: 4, size: 66 },
 };
 // Leben eines Ritters: steigt pro Welle und pro Dungeon-Ebene
-export const HP_WAVE = 1.26, HP_DEPTH = 1.6, GOLD_DEPTH = 1.6;
+export const HP_WAVE = 1.26, HP_DEPTH = 1.8, GOLD_DEPTH = 1.6;
 export const heroHp = (w, depth = 1) => 26 * Math.pow(HP_WAVE, w - 1) * Math.pow(HP_DEPTH, depth - 1);
 export const goldMult = depth => Math.pow(GOLD_DEPTH, depth - 1);
 
 // Dauerhafte Upgrades für Gold
 export const UPGRADES = {
-  dmg:   { name: 'Scharfe Krallen', icon: '⚔️', cost: 50, grow: 1.17, max: 60, text: n => `+${Math.round((Math.pow(1.1, n) - 1) * 100)} % Schaden` },
+  dmg:   { name: 'Scharfe Krallen', icon: '⚔️', cost: 50, grow: 1.17, max: 200, text: n => `+${Math.round((Math.pow(1.1, n) - 1) * 100)} % Schaden` },
   mana:  { name: 'Manaquelle', icon: '🔮', cost: 40, grow: 1.45, max: 12, text: n => `${START_MANA + n * 10} Startmana` },
   lives: { name: 'Dicke Schatztruhe', icon: '🧰', cost: 70, grow: 1.55, max: 10, text: n => `${LIVES + n} Schatz-Leben` },
   raid:  { name: 'Größere Beutesäcke', icon: '🎒', cost: 60, grow: 1.35, max: 20, text: n => `+${n * 20} % Raubzug-Gold` },
@@ -72,6 +72,15 @@ export const LAB = {
   trap:  { name: 'Geölte Falle', icon: '⚙️', cost: 100, grow: 1.9, min: 15, slow: 1.8, max: 5, desc: 'Falle lädt schneller', text: n => `−${n * 8} % Ladezeit` },
 };
 export const AUTO_EVERY = 0.8;
+
+// Meilensteine: Wellen gelten je Ebene (Gold wächst mit der Ebene), der Rest einmal insgesamt
+export const WAVE_GOALS = [
+  { wave: 5, gold: 50 }, { wave: 10, gold: 100 }, { wave: 15, gold: 150, shards: 1 }, { wave: 20, gold: 250, shards: 2 }, { wave: 25, gold: 400, shards: 3 },
+];
+export const GOALS = {
+  hybrids: { name: 'Hybride entdeckt', icon: '🧪', steps: [{ n: 1, shards: 1 }, { n: 3, shards: 2 }, { n: 6, shards: 4 }, { n: 10, shards: 8 }] },
+  kills:   { name: 'Helden besiegt', icon: '💀', steps: [{ n: 500, gold: 200 }, { n: 2500, gold: 800, shards: 1 }, { n: 10000, gold: 3000, shards: 3 }, { n: 50000, gold: 15000, shards: 8 }] },
+};
 
 // Raubzüge: Gold pro Stunde und Monster, höchstens RAID_HOURS lang
 export const RAID_SLOTS = 3, RAID_HOURS = 8, RAID_BASE = 10, RAID_HYBRID = 22;
