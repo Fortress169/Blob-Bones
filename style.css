@@ -75,11 +75,11 @@ footer .btn small{font:900 13px/1.1 Nunito,sans-serif;-webkit-text-stroke:2.4px 
 #toast.on{opacity:1;transform:none}#toast.t-boss{color:#ff6a55}#toast.t-goal{color:#ffc27a}
 
 /* Gefahr: roter Rand bei Diebstahl, bei wenigen Leben bleibt er leicht stehen */
-#danger{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 46px 14px #ff2a1c;opacity:0;transition:opacity .4s;-webkit-mask:linear-gradient(#000 60%,#0000);mask:linear-gradient(#000 60%,#0000)}#danger.low{opacity:.38;animation:danger 1.3s ease-in-out infinite}@keyframes danger{50%{opacity:.16}}
+#danger{position:absolute;inset:0;pointer-events:none;box-shadow:inset 0 0 46px 14px #ff2a1c;opacity:0;visibility:hidden;-webkit-mask:linear-gradient(#000 60%,#0000);mask:linear-gradient(#000 60%,#0000)}#danger.low{visibility:visible;opacity:.38;animation:danger 1.3s ease-in-out infinite}@keyframes danger{50%{opacity:.16}}
 #lifeChip.low{background:linear-gradient(#8e1f1f,#d8403c)}
 /* Boss: Balken oben statt Wellenfortschritt, dazu ein kurzer Auftritt */
 #bossBar{display:none;position:relative;height:27px;margin:3px 0 0;border-radius:9px;border:2.5px solid var(--ink);background:#3a1418;overflow:hidden;box-shadow:0 0 0 1.5px #ffb52b}
-#bossBar i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(#fffff066,#fff0 46%),linear-gradient(#ff8a5a,#e0342c 60%,#a01c20);transition:transform .15s}#bossBar span{position:relative;font:400 15px/21px var(--big);color:#fffdf0;-webkit-text-stroke:3px #3a0a0e;paint-order:stroke fill}
+#bossBar i{position:absolute;inset:0;transform-origin:left;background:linear-gradient(#fffff066,#fff0 46%),linear-gradient(#ff8a5a,#e0342c 60%,#a01c20)}#bossBar span{position:relative;font:400 15px/21px var(--big);color:#fffdf0;-webkit-text-stroke:3px #3a0a0e;paint-order:stroke fill}
 .boss .big,.boss>.bar{display:none}.boss #bossBar{display:block;animation:pop .35s cubic-bezier(.2,1.6,.5,1)}.boss .line{height:auto;min-height:19px}
 #warn{position:absolute;left:0;right:0;top:34%;padding:13px 0 15px;text-align:center;pointer-events:none;opacity:0;visibility:hidden;background:repeating-linear-gradient(-55deg,#ffb52b 0 16px,#2a1a10 16px 32px) top/100% 8px no-repeat,repeating-linear-gradient(-55deg,#ffb52b 0 16px,#2a1a10 16px 32px) bottom/100% 8px no-repeat,linear-gradient(90deg,#7d1418e6,#d8322cf2 50%,#7d1418e6);box-shadow:0 0 0 2px var(--ink),0 8px 20px #0008}
 #warn b{display:block;font:400 38px/1.05 var(--big);color:#ffe07a;-webkit-text-stroke:6px #3a0a0e;paint-order:stroke fill}#warn span{font-weight:900;font-size:16px;color:#fff;text-shadow:0 1px 2px #000}

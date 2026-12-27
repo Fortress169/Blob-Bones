@@ -28,7 +28,7 @@ function onEvent(type, e) {
   if (type === 'wave') { const goal = waveGoals(meta, game.s.depth).find(g => g.need === e.wave && g.state === 'open'); toast(goal ? `Ziel erreicht: Welle ${e.wave}!` : e.healer ? 'Achtung, Heiler!' : e.boss ? `Welle ${e.wave}: Boss!` : `Welle ${e.wave}`, goal ? 'goal' : e.boss ? 'boss' : ''); }
   if (type === 'hybrid' && !meta.found.includes(e.t)) { meta.found.push(e.t); popup = e.t; }
   if (type === 'won' && game.s.depth === meta.depth) { settleRaid(meta); meta.depth++; pick = meta.depth; save(); }
-  if (type === 'steal') { put('lives', game.s.lives); if (!calm) $('danger').animate([{ opacity: 1 }, { opacity: 0 }], 650); }
+  if (type === 'steal') { put('lives', game.s.lives); if (!calm) $('danger').animate([{ opacity: 1, visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], 650); }
   if (type === 'shard' && !meta.shards && !Object.keys(meta.powers).length) toast('Seelensplitter! Für Uralte Mächte');
   if (type === 'over') finish();
 }
@@ -376,12 +376,12 @@ function hud() {
   const low = !s.over && s.lives <= 3; $('danger').classList.toggle('low', low); $('lifeChip').classList.toggle('low', low);
   const boss = s.heroes.find(h => h.k === 'boss'); $('waveBox').classList.toggle('boss', !!boss);
   if (boss) {
-    $('bossBar').firstChild.style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; put('depth', `Ebene ${s.depth} · Welle ${s.wave}`);
+    const q = Math.ceil(boss.hp / boss.max * 100) / 100; if (q !== bossQ) $('bossBar').firstChild.style.transform = `scaleX(${bossQ = q})`; put('depth', `Ebene ${s.depth} · Welle ${s.wave}`);
     if (boss.d < 12 && bossId !== boss.id && !busy()) { bossId = boss.id; view.shake = 0.5; $('warn').animate(calm ? [{ visibility: 'visible', opacity: 1 }, { visibility: 'visible', opacity: 1 }] : [{ visibility: 'visible', opacity: 0, transform: 'scaleY(0)' }, { visibility: 'visible', opacity: 1, transform: 'none', offset: 0.12 }, { visibility: 'visible', opacity: 1, transform: 'none', offset: 0.82 }, { visibility: 'visible', opacity: 0, transform: 'scaleY(0)' }], 1500); }
   } else bossId = 0;
   hint();
 }
-let bossId = 0;
+let bossId = 0, bossQ = -1;
 let last = 0, acc = 0, saveT = 0;
 setInterval(() => { labTick(); raidTick(); }, 1000);
 function frame(now) {

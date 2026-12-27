@@ -6,6 +6,7 @@ import { VW, VH, EDGE, LIFT, project, unproject } from './proj.js';
 import { paintWorld, levelBadge, flicker } from './world.js';
 import { iconCanvas } from './icons.js';
 import { Pool, glow, shadow, label, spring, short } from './fx.js';
+import { attack } from './hits.js';
 export { short };
 
 const CELLS = D.COLS * D.ROWS, FLASH = 0.11, FLASH_GAP = 0.2;
@@ -15,6 +16,10 @@ const POS = CELL.map(p => project(p.x, p.y, LIFT)), FEET = CELL.map(p => project
 const posAt = d => { const p = flatAt(d); return project(p.x, p.y); };
 const LANE = 8; // Helden laufen in der Wegmitte, ihr Bild ist auf die Füße bezogen
 const byDepth = (a, b) => a.y - b.y;
+
+// Angriffsart je Monster: Schleimklecks, Feuerball, Hieb, Schallwelle oder Sporenwolke
+const STYLE = { slime: 'goo', slime_skeleton: 'goo', slime_bat: 'goo', slime_mushroom: 'goo', fire: 'flame', slime_fire: 'flame', fire_bat: 'flame', skeleton: 'slash', fire_skeleton: 'slash', skeleton_bat: 'slash', bat: 'wave', bat_mushroom: 'wave', mushroom: 'spore', fire_mushroom: 'spore' };
+const SUM = 0.3; // so lange werden Treffer auf denselben Helden zu einer Zahl zusammengezählt
 
 export class View {
   constructor(canvas, wall) {
@@ -27,9 +32,9 @@ export class View {
     this.bits = new Pool(220, () => ({ x: 0, y: 0, vx: 0, vy: 0, g: 0, r: 0, c: '', age: 0, life: 1 }));
     this.shapes = new Pool(90, () => ({ k: '', x: 0, y: 0, x0: 0, y0: 0, r: 0, c: '', age: 0, life: 1 }));
     this.actors = new Pool(120, () => ({ y: 0, kind: '', o: null, i: 0, x: 0, py: 0 })); this.order = [];
-    this.marks = new Map(); this.spare = []; this.frame = 0; // Treffer-Merker je Held, Einträge werden wiederverwendet
+    this.sums = new Map(); this.marks = new Map(); this.spare = []; this.frame = 0; // Treffer-Merker je Held, Einträge werden wiederverwendet
   }
-  clear() { this.texts.clear(); this.bits.clear(); this.shapes.clear(); this.marks.clear(); this.popA.fill(9); this.shotA.fill(9); this.joyA.fill(9); this.lift.fill(0); this.gold = 0; this.shake = 0; this.hurtT = 0; this.show = 0; }
+  clear() { this.texts.clear(); this.bits.clear(); this.shapes.clear(); this.marks.clear(); this.sums.clear(); this.popA.fill(9); this.shotA.fill(9); this.joyA.fill(9); this.lift.fill(0); this.gold = 0; this.shake = 0; this.hurtT = 0; this.show = 0; }
   resize() {
     const box = this.c.parentElement, k = Math.min(box.clientWidth / VW, box.clientHeight / VH);
     const dpr = Math.min(this.quality, window.devicePixelRatio || 1);
@@ -59,8 +64,8 @@ export class View {
     }
     if (must) this.text(s, x + (x < VW / 2 ? 40 : -40), y, c, size, 0.75, 28);
   }
-  shape(k, x, y, r, c, life, x0 = 0, y0 = 0) {
-    const o = this.shapes.spawn(); o.k = k; o.x = x; o.y = y; o.r = r; o.c = c; o.life = life; o.x0 = x0; o.y0 = y0; o.age = 0;
+  shape(k, x, y, r, c, life, x0 = 0, y0 = 0, wait = 0) {
+    const o = this.shapes.spawn(); o.k = k; o.x = x; o.y = y; o.r = r; o.c = c; o.life = life; o.x0 = x0; o.y0 = y0; o.age = -wait;
   }
   burst(x, y, c, n, speed, life, grav = 160, r = 3.5) {
     if (this.calm) n = Math.ceil(n / 3);
@@ -72,8 +77,12 @@ export class View {
   pop(cell, k) { this.popA[cell] = 0; this.popK[cell] = k; }
   event(type, e, s) {
     switch (type) {
-      case 'shot': { const p = FEET[e.cell], q = project(e.x, e.y), m = D.MONSTERS[e.t], from = e.x0 === undefined ? null : project(e.x0, e.y0); if (!from) { this.pop(e.cell, 0.12); this.shotA[e.cell] = 0; } this.shape('shot', q.x, q.y - 12, m.hybrid ? 8 : 5, m.color, 0.16, from ? from.x : p.x, from ? from.y - 12 : p.y - 26); if (e.splash) this.shape('ring', q.x, q.y, e.splash * q.s, m.color, 0.3); break; }
-      case 'hit': { if (this.texts.n > 48) break; const p = posAt(e.d); this.number(short(e.dmg), p.x, p.y, e.color || '#ffffff', 14); break; }
+      case 'shot': { const p = FEET[e.cell], q = project(e.x, e.y), m = D.MONSTERS[e.t], from = e.x0 === undefined ? null : project(e.x0, e.y0); if (!from) { this.pop(e.cell, 0.12); this.shotA[e.cell] = 0; } 
+        const st = STYLE[e.t] || 'goo', big = m.hybrid ? 1.35 : 1, x0 = from ? from.x : p.x, y0 = from ? from.y - 12 : p.y - 26, fly = st === 'slash' ? 0 : st === 'wave' ? 0.13 : 0.18;
+        if (fly) this.shape(st, q.x, q.y - 12, 11 * big, m.color, fly, x0, y0);
+        this.shape(st + '!', q.x, q.y - (st === 'goo' || st === 'flame' ? 2 : 12), (e.splash ? Math.max(20, e.splash * 0.75) : st === 'spore' ? 21 : 19) * q.s * big, m.color, st === 'spore' ? 0.5 : st === 'slash' ? 0.24 : 0.32, x0, y0, fly * 0.9);
+        if (e.splash) this.shape('ring', q.x, q.y, e.splash * q.s, m.color, 0.3, 0, 0, fly * 0.9); break; }
+      case 'hit': { let o = this.sums.get(e.id); if (!o) { this.sums.set(e.id, o = { t: 0, n: 0, top: 0, c: '', d: 0 }); } o.n += e.dmg; o.d = e.d; if (e.dmg >= o.top) { o.top = e.dmg; o.c = e.color || '#ffffff'; } break; }
       case 'kill': {
         const p = posAt(e.d), gold = s.gold - this.gold; this.gold = s.gold;
         this.burst(p.x, p.y, '#ffd84a', e.k === 'boss' ? 18 : 6, e.k === 'boss' ? 130 : 75, 0.5);
@@ -159,6 +168,7 @@ export class View {
     for (const a of this.order) if (a.kind === 'hero') this.heroBar(g, a.o, a.x, a.py, a.i); else if (a.kind === 'unit') this.unitInfo(g, a.o, a.x, a.py, a.i);
     for (const [id, m] of this.marks) if (m.seen !== this.frame) { this.marks.delete(id); this.spare.push(m); }
     this.treasure(g, s.lives, box, dt); if (ui.trap && ui.aim) this.aim(g, s, ui);
+    for (const [id, o] of this.sums) if ((o.t += dt) >= SUM) { this.sums.delete(id); if (this.texts.n < 48) { const p = posAt(o.d); this.number(short(Math.max(1, o.n)), p.x, p.y, o.c, 15); } }
     this.effects(g, dt);
     if (ui.drag && s.units[ui.drag.cell]) { const u = s.units[ui.drag.cell], x = ui.drag.sx, y = ui.drag.sy; shadow(g, x, y + 20, 62 * footing(u.t), 0.5); this.unit(g, u, x, y + 4, -1, dt, 1.12); this.unitInfo(g, u, x, y + 4, -1, 1.12); }
     this.watch(dt);
@@ -282,11 +292,22 @@ export class View {
     levelBadge(g, u.lv, D.MONSTERS[u.t].hybrid, x + 25 * zoom, y + 2 * zoom, zoom * 0.98 * (cell >= 0 && this.can[cell] && !this.calm ? 1.05 + 0.09 * Math.sin(this.t * 4.5) : 1));
   }
   dizzy(g, x, y) { for (let i = 0; i < 3; i++) { const a = this.t * 5 + i * 2.1; label(g, '★', x + Math.cos(a) * 13, y + Math.sin(a) * 4, 12, '#ffe14d'); } }
+  // Einschlag am Ziel, je nach Angriffsart
+  impact(g, f, im, t) {
+    const out = 1 - (1 - t) * (1 - t);
+    if (f.k === 'slash!') { const s = f.r * 2.7, left = f.x0 > f.x; g.save(); g.translate(f.x, f.y); g.scale(left ? -1 : 1, 1); g.rotate(this.calm ? 0 : -0.9 + out * 1.5); g.globalAlpha = t < 0.5 ? 1 : (1 - t) * 2; g.drawImage(im, -s / 2, -s / 2, s, s); g.restore(); return; }
+    const s = f.r * 2.4 * (f.k === 'spore!' ? 0.6 + out * 0.7 : 0.45 + out * 0.65), y = f.k === 'spore!' ? f.y - out * 9 : f.y, flat = f.k === 'goo!' ? 0.62 : 1;
+    g.globalAlpha = (f.k === 'spore!' ? 0.8 : 1) * (t < 0.45 ? 1 : (1 - t) / 0.55); g.drawImage(im, f.x - s / 2, y - s * flat / 2, s, s * flat);
+  }
   effects(g, dt) {
     this.shapes.each(f => {
-      f.age += dt; const t = f.age / f.life; if (t >= 1) return false;
+      f.age += dt; const t = f.age / f.life; if (t >= 1) return false; if (t < 0) return;
       g.globalAlpha = 1 - t * t;
-      if (f.k === 'shot') { g.globalAlpha = 1; g.fillStyle = f.c; g.strokeStyle = '#0b0a0c'; g.lineWidth = 2; g.beginPath(); g.arc(f.x0 + (f.x - f.x0) * t, f.y0 + (f.y - f.y0) * t - Math.sin(t * Math.PI) * 10, f.r, 0, 7); g.fill(); g.stroke(); }
+      const im = attack(f.k, f.c);
+      if (im && !f.k.endsWith('!')) { // fliegt im Bogen und schaut in Flugrichtung
+        const arc = f.k === 'wave' ? 0 : 14, dx = f.x - f.x0, dy = f.y - f.y0 - Math.cos(t * Math.PI) * Math.PI * arc, s = f.r * 3.4 * (f.k === 'wave' ? 0.6 + t * 0.5 : 1); g.globalAlpha = 1;
+        g.save(); g.translate(f.x0 + dx * t, f.y0 + (f.y - f.y0) * t - Math.sin(t * Math.PI) * arc); g.rotate(Math.atan2(dy, dx)); g.drawImage(im, -s * 0.62, -s / 2, s, s); g.restore();
+      } else if (im) this.impact(g, f, im, t);
       else if (f.k === 'ring') { const r = f.r * (0.3 + 0.7 * (1 - (1 - t) * (1 - t))); g.strokeStyle = f.c; g.lineWidth = 4 * (1 - t) + 0.5; g.beginPath(); g.ellipse(f.x, f.y, r, r * 0.62, 0, 0, 7); g.stroke(); }
       else if (f.k === 'leave') { const n = poses(f.c, 'death'); g.globalAlpha = t > 0.75 ? (1 - t) * 4 : 1; drawFigure(g, f.c, f.x, f.y - f.r * 0.42, f.r, 0, 0, 'death', Math.min(n - 1, t * n | 0)); }
       else if (f.k === 'fall') { g.save(); g.globalAlpha = t > 0.6 ? (1 - t) / 0.4 : 1; g.translate(f.x + t * 26, f.y - Math.sin(Math.min(1, t * 1.5) * Math.PI) * 34); g.rotate(Math.min(1, t * 1.5) * 1.5); drawFigure(g, f.c, 0, -f.r * 0.42, f.r, 0, Math.max(0, 1 - t * 3)); g.restore(); }
