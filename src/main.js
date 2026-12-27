@@ -122,10 +122,34 @@ function screen(name, title, body, wire, cls = '') {
   overlay(name, `<div class="top">${money('coin', meta.gold)}${money('shard', meta.shards)}${running ? btn('back', 'Zurück', 'go') : title}</div><div class="body ${cls}">${body}</div>${nav}`, all, 'page');
 }
 
-const monster = (k, on, tag, sub) => { const m = D.MONSTERS[k]; return `<${tag ? `button data-a="${tag}" aria-pressed="${on}"` : 'div'} class="mon${on ? ' on' : ''}" style="--t:${m.color}"><div class="pic">${pic(k)}</div><b>${m.name}</b>${sub || ''}${on ? `<span class="tick">${icon('check', 18)}</span>` : ''}</${tag ? 'button' : 'div'}>`; };
+const monster = (k, on, tag, sub, info = true) => { const m = D.MONSTERS[k]; return `<${tag ? `button data-a="${tag}" aria-pressed="${on}"` : 'div'} data-k="${k}" class="mon${on ? ' on' : ''}" style="--t:${m.color}"><div class="pic">${pic(k)}</div>${info ? `<span class="info" aria-label="Werte">${icon('info', 24)}</span>` : ''}<b>${m.name}</b>${sub || ''}${on ? `<span class="tick">${icon('check', 18)}</span>` : ''}</${tag ? 'button' : 'div'}>`; };
 const unknown = (k, sub = '') => `<div class="mon un"><div class="pic">${pic(k, true)}</div><b>???</b>${sub}</div>`;
 const recipe = k => { const [a, b] = k.split('_'); const half = x => `<span style="--t:${D.MONSTERS[x].color}">${pic(x)}</span>`; return `<div class="recipe">${half(a)}+${half(b)}</div>`; };
 const bookHtml = () => `<h3>Hybride <small>${meta.found.length} von ${D.HYBRIDS.length} entdeckt</small></h3><p>Zieh zwei verschiedene Monster ab ★★★ aufeinander.</p><div class="grid">${D.HYBRIDS.map(k => meta.found.includes(k) ? monster(k, false, '', `<small>${D.MONSTERS[k].desc}</small>${recipe(k)}`) : unknown(k, recipe(k))).join('')}</div>`;
+
+// Monsterkarte: Werte auf einen Blick. u = Monster auf dem Brett, sonst gelten die Werte aus dem Menü
+const num = (n, d = 1) => n < 100 ? n.toFixed(d).replace(/\.?0+$/, '').replace('.', ',') : short(Math.round(n));
+function monsterCard(k, u) {
+  const m = D.MONSTERS[k], lv = u?.lv || 1, base = u ? game.damage(u) / Math.pow(D.LEVEL_MULT, lv - 1) : m.dmg * Math.pow(1.1, meta.up.dmg || 0), at = n => base * Math.pow(D.LEVEL_MULT, n - 1), power = at(lv) / m.dmg, fields = r => num(r / D.CELL);
+  const extra = [
+    m.slow && `Bremst um ${m.slow * 100} % für ${num(m.slowT)} Sek.`, m.splash && `Trifft alle im Umkreis von ${fields(m.splash)} Feldern`, m.multi && `Trifft bis zu ${m.multi} Helden zugleich`, m.chain && `Springt auf ${m.chain} weitere Helden über`, m.stun && `Hält ${num(m.stun)} Sek. fest, Bosse kürzer`, m.fear && `Lässt ${num(m.fear)} Sek. rückwärts laufen`,
+    m.poison && `Gift: ${num(m.poison * power)} Schaden pro Sek., ${m.poisonT} Sek. lang, stapelt sich`, m.boom && `Vergiftete explodieren beim Tod: ${num(m.boom * power)} Schaden`, m.pool && `Pfütze: ${num(m.poolDps * power)} Schaden pro Sek., ${m.poolT} Sek. lang${m.poolSlow ? `, bremst um ${m.poolSlow * 100} %` : ''}`,
+    m.grow && `+${m.grow * 100} % Schaden je Kill, höchstens +${m.grow * 100 * D.GROW_MAX} %${u ? ` (jetzt +${Math.round(m.grow * 100 * Math.min(D.GROW_MAX, u.kills || 0))} %)` : ''}`, m.minion && 'Schickt statt Schüssen Skelette auf den Weg'].filter(Boolean);
+  const half = (x, dark) => `<span style="--t:${D.MONSTERS[x].color}">${pic(x, dark)}</span>`;
+  const mix = m.hybrid ? '' : `<div class="mixes">${D.BASE.filter(b => b !== k).map(b => { const h = D.hybridOf(k, b), known = meta.found.includes(h); return `<div><div class="recipe">+${half(b)}</div><div class="big">${pic(h, !known)}</div><small>${known ? D.MONSTERS[h].name : '???'}</small></div>`; }).join('')}</div>`;
+  ask(`<h2>${m.name}</h2><div class="about"><div class="pic" style="--t:${m.color}">${pic(k)}</div><div><span class="stars">${'★'.repeat(lv)}<s>${'★'.repeat(D.MAX_LEVEL - lv)}</s></span><p>${m.desc}</p>${m.hybrid ? recipe(k) : ''}</div></div>
+    <div class="loot"><div>Schaden<b>${num(at(lv))}</b></div><div>Angriffe/Sek.<b>${num(m.rate, 2)}</b></div><div>Reichweite<b>${fields(m.range)}<small>Felder</small></b></div></div>${extra.length ? `<ul>${extra.map(t => `<li>${nb(t)}</li>`).join('')}</ul>` : ''}
+    <h4>Schaden pro Sekunde je Stufe</h4><div class="steps">${[1, 2, 3, 4, 5].map(n => `<div${n === lv ? ' class="on"' : ''}><small>★${n}</small>${num(at(n) * m.rate)}</div>`).join('')}</div>${mix ? `<h4>Hybride ab ★★★</h4>${mix}` : ''}${btn('ok', 'Schließen', 'go')}`, { ok: () => {} });
+}
+$('pop').addEventListener('click', e => { if (e.target === $('pop')) $('pop').querySelector('[data-a="ok"]')?.click(); }); // daneben tippen schließt
+// Gedrückt halten öffnet die Karte, auf dem Brett und in den Listen
+let holdT, held = false;
+const hold = fn => { clearTimeout(holdT); held = false; holdT = setTimeout(() => { held = true; fn(); }, 420); }, unhold = () => clearTimeout(holdT);
+$('card').addEventListener('pointerdown', e => { const c = e.target.closest('[data-k]'); if (c) hold(() => monsterCard(c.dataset.k)); });
+for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('card').addEventListener(t, unhold);
+$('card').addEventListener('scroll', unhold, true);
+$('card').addEventListener('click', e => { const i = e.target.closest('.info'); if (held || i) { e.stopPropagation(); e.preventDefault(); if (i && !held) monsterCard(i.closest('[data-k]').dataset.k); held = false; } }, true);
+addEventListener('contextmenu', e => e.preventDefault());
 
 const pages = {
   goals() {
@@ -186,7 +210,7 @@ const pages = {
     const cells = known.map(k => {
       const on = r.team.includes(k);
       wire[k] = () => { settleRaid(meta); if (on) r.team = r.team.filter(x => x !== k); else if (r.team.length < D.RAID_SLOTS) r.team.push(k); else toast('Alle Plätze belegt'); };
-      return monster(k, on, k, `<small>${D.MONSTERS[k].hybrid ? D.RAID_HYBRID : D.RAID_BASE} Beute</small>`);
+      return monster(k, on, k, `<small>${D.MONSTERS[k].hybrid ? D.RAID_HYBRID : D.RAID_BASE} Beute</small>`, false);
     }).join('');
     const slots = Array.from({ length: D.RAID_SLOTS }, (_, i) => r.team[i] ? `<div class="slot fill">${pic(r.team[i])}</div>` : '<div class="slot">Platz<br>frei</div>').join('');
     screen('raid', 'Raubzug', `<section class="frame"><div class="tray"><div class="slots three">${slots}</div><div class="bar"><i id="raidBar"></i></div><p><b>${short(raidRate(meta))}</b> Gold pro Stunde · <span id="raidT"></span></p>${btn('collect', '', 'pay')}</div><h3>Wer zieht los? <small>${r.team.length} von ${D.RAID_SLOTS}</small></h3><p>Sie plündern bis zu ${raidHours(meta)} Stunden, auch wenn das Spiel zu ist. In deinen Runden fehlen sie nicht.</p><div class="grid">${cells}</div></section>`, wire);
@@ -260,14 +284,16 @@ cv.addEventListener('pointerdown', e => {
   if (busy() || down) return; const p = view.toWorld(e), cell = view.cellAt(p.x, p.y);
   if (ui.trap) { ui.aim = p; down = { id: e.pointerId, aim: true }; cv.setPointerCapture(e.pointerId); return; } // zielen, ausgelöst wird beim Loslassen
   down = { id: e.pointerId, ...p, cell }; cv.setPointerCapture(e.pointerId);
+  const u = game.s.units[cell]; if (u) hold(() => { if (!ui.drag) { ui.sel = cell; monsterCard(u.t, u); } });
 });
 cv.addEventListener('pointermove', e => {
   if (down?.id !== e.pointerId || busy()) return; const p = view.toWorld(e);
   if (down.aim) { if (ui.trap) ui.aim = p; return; }
-  if (!ui.drag && down.cell >= 0 && game.s.units[down.cell] && Math.hypot(p.x - down.x, p.y - down.y) > 8) { ui.drag = { cell: down.cell }; ui.sel = -1; }
+  if (!ui.drag && down.cell >= 0 && game.s.units[down.cell] && Math.hypot(p.x - down.x, p.y - down.y) > 8) { unhold(); ui.drag = { cell: down.cell }; ui.sel = -1; }
   if (ui.drag) Object.assign(ui.drag, p, { over: view.cellAt(p.x, p.y) });
 });
 cv.addEventListener('pointerup', e => {
+  unhold();
   if (down?.id !== e.pointerId) return;
   if (down.aim) { // nach unten vom Spielfeld gezogen = doch nicht
     const p = view.toWorld(e), id = ui.trap; down = ui.aim = null; if (!id || p.sy > VH) return;
@@ -277,7 +303,7 @@ cv.addEventListener('pointerup', e => {
   else ui.sel = down.cell >= 0 && game.s.units[down.cell] && ui.sel !== down.cell ? down.cell : -1;
   ui.drag = down = null;
 });
-cv.addEventListener('pointercancel', () => { ui.drag = ui.aim = down = null; });
+cv.addEventListener('pointercancel', () => { unhold(); ui.drag = ui.aim = down = null; });
 $('summon').onclick = () => { if (!busy()) { game.summon(); save(); } };
 $('trap').onclick = () => { if (!busy() && game.s.trapCd <= 0) ui.trap = ui.trap === 'trap' ? false : 'trap'; };
 // Knöpfe der Mächte liegen im freien Streifen über dem Raster
@@ -298,7 +324,7 @@ $('next').onclick = () => { if (!busy()) game.startWave(); };
 $('pause').onclick = () => { if (running) { paused = true; sync(); save(); } };
 $('speed').onclick = () => { speed = speed >= maxSpeed(meta) ? 1 : speed + 1; save(); };
 $('auto').onclick = () => { if (busy()) return; meta.auto = game.s.auto = !game.s.auto; toast(game.s.auto ? 'Auto an: Hybride machst du selbst' : 'Auto aus'); save(); };
-$('hint').addEventListener('click', e => { if (e.target.id === 'free' && !busy()) { const u = game.s.units[ui.sel]; if (u && (u.lv >= D.HYBRID_FROM || D.MONSTERS[u.t].hybrid) && ui.sure !== u) { ui.sure = u; clearTimeout(sureT); sureT = setTimeout(() => { ui.sure = null; }, 2500); return hint(); } ui.sure = null; if (u) view.leave(ui.sel, u); game.release(ui.sel); ui.sel = -1; hintText = ''; } });
+$('hint').addEventListener('click', e => { if (e.target.closest('.tip') && !busy()) { const u = game.s.units[ui.sel]; if (u) monsterCard(u.t, u); return; } if (e.target.id === 'free' && !busy()) { const u = game.s.units[ui.sel]; if (u && (u.lv >= D.HYBRID_FROM || D.MONSTERS[u.t].hybrid) && ui.sure !== u) { ui.sure = u; clearTimeout(sureT); sureT = setTimeout(() => { ui.sure = null; }, 2500); return hint(); } ui.sure = null; if (u) view.leave(ui.sel, u); game.release(ui.sel); ui.sel = -1; hintText = ''; } });
 // Zurück nach einer Pause: zeigen, was die Räuber inzwischen erbeutet haben
 let hiddenAt = Date.now();
 function welcome(seen) {
@@ -319,7 +345,7 @@ let hintText = '';
 function hint() {
   const s = game.s, u = s.units[ui.sel]; let h;
   if (ui.trap) h = ui.aim ? 'Loslassen löst aus, nach unten ziehen bricht ab' : ui.trap === 'hole' ? 'Tippe auf den Weg: Dort öffnet sich das Schwarze Loch' : 'Tippe auf den Weg, um die Falle auszulösen';
-  else if (u) { const m = D.MONSTERS[u.t]; h = `<span class="tip"><b>${m.name} ${'★'.repeat(u.lv)}</b> · ${m.desc}${m.grow ? ` (+${Math.round(m.grow * 100 * Math.min(D.GROW_MAX, u.kills || 0))} %)` : ''}</span><button class="btn red${ui.sure === u ? ' sure' : ''}" id="free">${ui.sure === u ? 'Sicher?' : `Freilassen +${game.refund(u)}`}</button>`; }
+  else if (u) { const m = D.MONSTERS[u.t]; h = `<span class="tip">${icon('info', 22)}<span><b>${m.name} ${'★'.repeat(u.lv)}</b> · ${m.desc}${m.grow ? ` (+${Math.round(m.grow * 100 * Math.min(D.GROW_MAX, u.kills || 0))} %)` : ''}</span></span><button class="btn red${ui.sure === u ? ' sure' : ''}" id="free">${ui.sure === u ? 'Sicher?' : `Freilassen +${game.refund(u)}`}</button>`; }
   else {
     const n = s.units.filter(Boolean), has = k => s.units.some((_, i) => s.units.some((_, j) => game.mergeKind(i, j) === k));
     if (n.some(u => u.st > 0)) h = `Umgesetzte Monster sind im Kampf ${D.MOVE_STUN} Sekunden betäubt`;
@@ -345,7 +371,7 @@ function hud() {
   for (const b of $('powers').children) {
     const id = b.dataset.p, cd = s.pcd[id] || 0, t = cd > 0 ? String(Math.ceil(cd)) : '';
     b.classList.toggle('armed', ui.trap === id); 
-    b.children[1].style.transform = `scaleX(${cd / D.POWERS[id].cd})`; if (b.lastChild.textContent !== t) b.lastChild.textContent = t;
+    b.children[1].style.clipPath = `inset(0 ${100 - cd / D.POWERS[id].cd * 100}% 0 0 round 10px)`; if (b.lastChild.textContent !== t) b.lastChild.textContent = t;
   }
   const low = !s.over && s.lives <= 3; $('danger').classList.toggle('low', low); $('lifeChip').classList.toggle('low', low);
   const boss = s.heroes.find(h => h.k === 'boss'); $('waveBox').classList.toggle('boss', !!boss);
