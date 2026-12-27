@@ -33,11 +33,11 @@ export function shadow(g, x, y, w, alpha = 0.55) {
 }
 
 // Ziffern je Farbe einmal rendern, danach nur noch kopieren (strokeText ist pro Bild zu teuer)
-const CHARS = '0123456789,KMB+−★●', PX = 44, PAD = 6, fonts = {};
+const CHARS = '0123456789,KMB+−★●!', PX = 44, PAD = 6, fonts = {};
 function font(color) {
   if (fonts[color]) return fonts[color];
   const c = sheet(CHARS.length * 60, 64), g = c.getContext('2d'), w = {};
-  g.font = `800 ${PX}px system-ui, sans-serif`; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = '#120b20'; g.fillStyle = color;
+  g.font = `${PX}px Lilita, system-ui, sans-serif`; g.textBaseline = 'alphabetic'; g.lineJoin = 'round'; g.lineWidth = 10; g.strokeStyle = '#120b20'; g.fillStyle = color;
   [...CHARS].forEach((ch, i) => { w[ch] = [i * 60, Math.min(48, g.measureText(ch).width)]; g.strokeText(ch, i * 60 + PAD, 48); g.fillText(ch, i * 60 + PAD, 48); });
   return fonts[color] = { c, w };
 }

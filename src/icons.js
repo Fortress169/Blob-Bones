@@ -1,0 +1,35 @@
+// Eigene Symbole im Stil der Figuren: dicke dunkle Kontur, zwei Farbtöne.
+const P = {
+  coin: '<circle cx="16" cy="16" r="12.5" fill="#ffb91f"/><circle cx="16" cy="15" r="8.5" fill="#ffe07a" stroke-width="2"/><path d="M16 11v8" stroke="#b06f00" stroke-width="3.4"/>',
+  shard: '<path d="M16 2.5 26 13 16 29.5 6 13Z" fill="#35b7ea"/><path d="M16 2.5 21 13 16 29.5 11 13Z" fill="#a8f0ff" stroke-width="1.6"/>',
+  mana: '<path d="M16 3c6 8 9.500 12 9.500 16.500a9.500 9.500 0 0 1-19 0C6.500 15 10 11 16 3Z" fill="#3f8dff"/><path d="M11.500 19.500a4.500 4.500 0 0 0 4 4.500" stroke="#c9e4ff" fill="none"/>',
+  chest: '<path d="M4 14c0-6 3-9 7-9h10c4 0 7 3 7 9v12H4Z" fill="#a85c28"/><path d="M4 14h24v4H4Z" fill="#ffc93c"/><rect x="12.500" y="12.500" width="7" height="8.500" rx="2" fill="#ffe07a"/>',
+  sword: '<path d="M27.500 4.500 25 12 13.500 22.500 9.500 18.500 20 7Z" fill="#dfe9f5"/><path d="m7 16 9 9" stroke-width="6.500"/><path d="m7 16 9 9" stroke="#ffc93c" stroke-width="2.600"/><path d="m10 22-5 5" stroke-width="7"/><path d="m10 22-5 5" stroke="#a85c28" stroke-width="3"/>',
+  orb: '<path d="M8 28h16l-3-5H11Z" fill="#a85c28"/><circle cx="16" cy="14" r="10.500" fill="#8c5cf0"/><path d="M10.500 12a6 6 0 0 1 4-4" stroke="#e5d6ff" fill="none"/>',
+  sack: '<path d="M11 10C4 15 3 28 9 28h14c6 0 5-13-2-18Z" fill="#c98a4b"/><path d="M10 5c4 2 8 2 12 0l-2 5h-8Z" fill="#e0a868"/><circle cx="16" cy="19.500" r="4.500" fill="#ffc93c" stroke-width="2"/>',
+  flask: '<path d="M12 4h8M13 4v8L5.500 24c-1.500 3 0 4.500 2.500 4.500h16c2.500 0 4-1.500 2.500-4.500L19 12V4" fill="#dff3ff"/><path d="M9 19h14l3 5.500c1 2-.500 3-2 3H8c-1.500 0-3-1-2-3Z" fill="#7ed83b" stroke-width="1.800"/><circle cx="14" cy="23.500" r="1.200" fill="#fff" stroke="none"/><circle cx="19" cy="22" r="1.600" fill="#fff" stroke="none"/>',
+  auto: '<path d="M16 3v4" /><circle cx="16" cy="3.500" r="1.800" fill="#e5484d"/><rect x="5" y="8" width="22" height="17" rx="6" fill="#9fb4c9"/><circle cx="12" cy="16" r="2.800" fill="#fff"/><circle cx="20" cy="16" r="2.800" fill="#fff"/><path d="M12 21.500h8"/><path d="M9 28.500h14" stroke-width="4"/>',
+  speed: '<path d="M4 6 15 16 4 26Z" fill="#ffc93c"/><path d="M16 6 28 16 16 26Z" fill="#ff8a24"/>',
+  moon: '<path d="M21 4a12.500 12.500 0 1 0 7 17A11 11 0 0 1 21 4Z" fill="#ffe07a"/><path d="M24 9v4M22 11h4" stroke="#fff" stroke-width="2"/>',
+  egg: '<path d="M16 3c6 0 10 9 10 15a10 10 0 0 1-20 0C6 12 10 3 16 3Z" fill="#f7ecd3"/><path d="m7 17 4-3 4 4 4-4 6 3" fill="none" stroke="#7ed83b" stroke-width="3"/>',
+  clover: '<path d="M16 17c0 5 1 8 4 11" fill="none" stroke-width="4"/><circle cx="11" cy="9.500" r="5.500" fill="#7ed83b"/><circle cx="21" cy="9.500" r="5.500" fill="#7ed83b"/><circle cx="9.500" cy="18" r="5" fill="#5fbd25"/><circle cx="22" cy="18" r="5" fill="#5fbd25"/><circle cx="16" cy="14" r="3" fill="#7ed83b" stroke="none"/>',
+  scroll: '<path d="M8 5h15v19H8Z" fill="#f7ecd3"/><path d="M5 24h17v4H8c-2 0-3-2-3-4ZM23 5c4 0 4 5 0 5" fill="#e6cf9c"/><path d="M12 11h7M12 15.500h7" stroke="#8c5cf0" stroke-width="2"/>',
+  trap: '<path d="M3 26 8 8l5 18ZM19 26l5-18 5 18Z" fill="#c9d5e3"/><path d="m10 26 6-22 6 22Z" fill="#eef4fb"/><path d="M3 27h26" stroke-width="4"/>',
+  hole: '<ellipse cx="16" cy="16" rx="13" ry="12" fill="#8c5cf0"/><ellipse cx="16" cy="16.500" rx="7" ry="6.500" fill="#1d1229"/><path d="M6.500 13c2-5 7-6 11-5M25.500 20c-2 4-6 5.500-10 5" fill="none" stroke="#dcc6ff" stroke-width="2"/>',
+  rush: '<ellipse cx="11" cy="24" rx="8" ry="4.500" fill="#ffb91f"/><ellipse cx="21" cy="24" rx="8" ry="4.500" fill="#ffb91f"/><ellipse cx="16" cy="17.500" rx="8" ry="4.500" fill="#ffc93c"/><path d="m16 2 2 4.500 5 .500-3.500 3 1 5-4.500-2.500L11.500 15l1-5L9 7l5-.500Z" fill="#fff3b0" stroke-width="1.800"/>',
+  time: '<path d="M8 4h16M8 28h16" stroke-width="5"/><path d="M9.500 6c0 6 5 7 5 10s-5 4-5 10h13c0-6-5-7-5-10s5-4 5-10Z" fill="#dff3ff"/><path d="M12 25c0-3 4-3 4-5 0 2 4 2 4 5Z" fill="#ffb91f" stroke="none"/>',
+  blood: '<path d="M16 3c6 8 9.500 12 9.500 16.500a9.500 9.500 0 0 1-19 0C6.500 15 10 11 16 3Z" fill="#e5484d"/><path d="M11.500 19.500a4.500 4.500 0 0 0 4 4.500" stroke="#ffc4c4" fill="none"/>',
+  wild: '<path d="M10 3c0 9 12 9 12 17M22 3c0 9-12 9-12 17s1 7 1 9M22 20c0 3-1 5-1 9" fill="none" stroke-width="6.500"/><path d="M10 3c0 9 12 9 12 17v9" fill="none" stroke="#7ed83b" stroke-width="3"/><path d="M22 3c0 9-12 9-12 17v9" fill="none" stroke="#ffc93c" stroke-width="3"/>',
+  trophy: '<path d="M8 6H3c0 7 3 9 7 9M24 6h5c0 7-3 9-7 9" fill="none"/><path d="M8 4h16c0 10-2 15-8 15S8 14 8 4Z" fill="#ffc93c"/><path d="M14 19h4v4h5v5H9v-5h5Z" fill="#a85c28"/>',
+  skull: '<path d="M16 3c8 0 12 5 12 11 0 4-2 6-5 7v7H9v-7c-3-1-5-3-5-7C4 8 8 3 16 3Z" fill="#f7ecd3"/><circle cx="11" cy="14.500" r="3" fill="#1d1229"/><circle cx="21" cy="14.500" r="3" fill="#1d1229"/><path d="M14 24v4M18 24v4" stroke-width="2"/>',
+  blob: '<path d="M3 27C2 14 7 5 16 5s14 9 13 22c-6 2-20 2-26 0Z" fill="#7ed83b"/><circle cx="11.500" cy="16" r="3.200" fill="#fff"/><circle cx="20.500" cy="16" r="3.200" fill="#fff"/><path d="M11.500 22c3 2 6 2 9 0" fill="none"/>',
+  fight: '<path d="m5 4 17 17M27 4 10 21" stroke-width="7.500"/><path d="m5 4 17 17M27 4 10 21" stroke="#e8f0fa" stroke-width="3.200"/><path d="m18 26 8-8M14 26l-8-8" stroke-width="6.500"/><path d="m18 26 8-8M14 26l-8-8" stroke="#ffc93c" stroke-width="2.600"/><path d="m23 23 4 4M9 23l-4 4" stroke-width="6"/><path d="m23 23 4 4M9 23l-4 4" stroke="#a85c28" stroke-width="2.400"/>',
+  up: '<path d="M16 3 28 15h-6.500v13h-11V15H4Z" fill="#ffc93c"/>',
+  lock: '<path d="M10 15v-4a6 6 0 0 1 12 0v4" fill="none" stroke-width="6.500"/><path d="M10 15v-4a6 6 0 0 1 12 0v4" fill="none" stroke="#cfc6d9" stroke-width="2.600"/><rect x="6" y="14" width="20" height="14" rx="4" fill="#9f93b8"/><path d="M16 19v4"/>',
+  check: '<path d="m6 17 7 7L27 8" fill="none" stroke-width="8"/><path d="m6 17 7 7L27 8" fill="none" stroke="#fff" stroke-width="3.600"/>',
+  pause: '<path d="M10 7v18M22 7v18" stroke-width="8.500"/><path d="M10 7v18M22 7v18" stroke="#fff" stroke-width="4"/>',
+  next: '<path d="M5 6 19 16 5 26Z" fill="#fff"/><path d="M25 6v20" stroke-width="7"/><path d="M25 6v20" stroke="#fff" stroke-width="2.600"/>',
+};
+// Symbol je Spielwert
+const ALIAS = { dmg: 'sword', lives: 'chest', raid: 'sack', brood: 'egg', luck: 'clover', cd: 'scroll', greed: 'coin', hybrids: 'flask', kills: 'skull' };
+export const icon = (id, size = 24) => `<svg class="ic" width="${size}" height="${size}" viewBox="0 0 32 32" fill="none" stroke="#1d1229" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round" aria-hidden="true">${P[ALIAS[id] || id]}</svg>`;
