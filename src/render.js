@@ -24,6 +24,9 @@ export class View {
     if (type === 'summon') { const p = cellPos(e.cell); this.pop[e.cell] = { a: 0, k: 0.35 }; add({ k: 'ring', ...p, r: 34, c: '#b08cff', life: 0.35 }); }
     if (type === 'merge' || type === 'hybrid') { const p = cellPos(e.cell); this.pop[e.cell] = { a: 0, k: 0.4 }; add({ k: 'burst', ...p, c: type === 'hybrid' ? '#e08cff' : '#fff3a0', life: 0.6 }); add({ k: 'ring', ...p, r: 46, c: '#fff3a0', life: 0.4 }); if (e.skip) add({ k: 'text', ...p, s: 'Doppelt!', c: '#a6ff7a', life: 1.2, size: 18 }); }
     if (type === 'trap') { add({ k: 'spikes', x: e.x, y: e.y, life: 0.7 }); this.shake = 0.25; }
+    if (type === 'shard') { const p = posAt(e.d); add({ k: 'text', x: p.x, y: p.y - 26, s: `+${e.n} 💠`, c: '#8fe9ff', life: 1.8, size: 24 }); add({ k: 'ring', ...p, r: 70, c: '#8fe9ff', life: 0.7 }); }
+    if (type === 'rewind') { const p = posAt(e.from), q = posAt(e.to); for (let i = 0; i < 4; i++) { const m = posAt(e.from + (e.to - e.from) * i / 4); add({ k: 'ring', x: m.x, y: m.y, r: 16, c: '#7fd6ff', life: 0.35 + i * 0.12 }); } add({ k: 'burst', ...q, c: '#7fd6ff', life: 0.6 }); }
+    if (type === 'power') this.shake = 0.3;
     if (type === 'boom') { add({ k: 'burst', x: e.x, y: e.y, c: '#ffb03a', life: 0.5 }); add({ k: 'ring', x: e.x, y: e.y, r: D.BOOM_R, c: '#ff7a3d', life: 0.4 }); }
     if (type === 'spawn') this.pop[e.cell] = { a: 0, k: 0.25 };
     if (type === 'heal') { const p = posAt(e.d); add({ k: 'ring', x: p.x, y: p.y, r: e.r, c: '#8dff9a', life: 0.5 }); add({ k: 'text', x: p.x, y: p.y - 14, s: '✚', c: '#8dff9a', life: 0.7, size: 20 }); }
@@ -33,6 +36,7 @@ export class View {
     const g = this.g, s = game.s; this.t += dt; this.shake = Math.max(0, this.shake - dt);
     g.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     this.floor(g);
+    if (s.rush > 0) { g.fillStyle = `rgba(255,205,60,${0.13 + 0.05 * Math.sin(this.t * 7)})`; g.fillRect(0, 0, D.W, D.H); }
     if (this.shake > 0) g.translate((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7);
     if (s.depth > 1) { g.fillStyle = `hsla(${(250 + (s.depth - 1) * 67) % 360},70%,45%,.16)`; g.fillRect(0, 0, D.W, D.H); }
     this.path(g);
@@ -46,6 +50,12 @@ export class View {
       g.strokeStyle = kind === 'hybrid' ? '#f0b3ff' : kind ? '#ffe680' : d?.over === i || ui.sel === i ? '#fff' : '#55447a'; g.stroke();
     }
     for (const p of s.pools) { g.globalAlpha = Math.min(1, p.t) * 0.75; g.fillStyle = p.slow ? '#5d7a2a' : '#ff5a26'; g.beginPath(); g.ellipse(p.x, p.y + 8, p.r, p.r * 0.6, 0, 0, 7); g.fill(); g.fillStyle = p.slow ? '#a8d04a' : '#ffc83d'; g.beginPath(); g.ellipse(p.x, p.y + 8, p.r * (0.5 + 0.08 * Math.sin(this.t * 8 + p.x)), p.r * 0.3, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
+    if (s.hole) {
+      const o = s.hole, a = Math.min(1, o.t * 2);
+      g.save(); g.translate(o.x, o.y); g.globalAlpha = a; g.fillStyle = '#0a0412'; g.beginPath(); g.arc(0, 0, 36 + 3 * Math.sin(this.t * 9), 0, 7); g.fill();
+      g.lineCap = 'round'; for (let i = 0; i < 6; i++) { g.rotate(Math.PI / 3); g.strokeStyle = i % 2 ? '#b56bff' : '#5b2fa8'; g.lineWidth = 5; const q = this.t * 5; g.beginPath(); g.arc(0, 0, 26 + (i % 3) * 9, q, q + 0.8); g.stroke(); }
+      g.restore();
+    }
     this.chest(g, s.lives);
     for (const h of [...s.heroes].sort((a, b) => a.d - b.d)) this.hero(g, h);
     for (const m of s.minions) { const p = posAt(m.d); drawFigure(g, 'minion', p.x, p.y - Math.abs(Math.sin(m.d * 0.2)) * 4, 24); }

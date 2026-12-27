@@ -7,7 +7,7 @@ import { loadArt, drawFigure } from './art.js';
 const $ = id => document.getElementById(id), KEY = 'blob-bones';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const saved = read();
-const meta = { gold: 0, found: [], own: D.BASE.filter(k => !D.MONSTERS[k].price), team: D.BASE.slice(0, D.TEAM), up: {}, depth: 1, bests: {}, raid: { team: [], since: Date.now(), hours: 0, gold: 0 }, ...saved.meta };
+const meta = { gold: 0, shards: 0, powers: {}, found: [], own: D.BASE.filter(k => !D.MONSTERS[k].price), team: D.BASE.slice(0, D.TEAM), up: {}, depth: 1, bests: {}, raid: { team: [], since: Date.now(), hours: 0, gold: 0 }, ...saved.meta };
 if (meta.best) { meta.bests[1] = Math.max(meta.bests[1] || 0, meta.best); delete meta.best; } // Spielstand vom Prototyp
 const view = new View($('game')), ui = { drag: null, sel: -1, trap: false };
 let page = null, pick = meta.depth, paused = true, speed = saved.speed || 1, toastT, popup = null;
@@ -22,9 +22,10 @@ function onEvent(type, e) {
   if (type === 'wave') toast(e.healer ? 'Achtung, Heiler!' : e.boss ? `Welle ${e.wave}: Boss!` : `Welle ${e.wave}`);
   if (type === 'hybrid' && !meta.found.includes(e.t)) { meta.found.push(e.t); popup = e.t; }
   if (type === 'won' && game.s.depth === meta.depth) { settleRaid(meta); meta.depth++; pick = meta.depth; save(); }
+  if (type === 'shard' && !meta.shards && !Object.keys(meta.powers).length) toast('Seelensplitter! Für Uralte Mächte');
   if (type === 'over') finish();
 }
-function finish() { const s = game.s; meta.bests[s.depth] = Math.max(meta.bests[s.depth] || 0, s.wave); meta.gold += Math.round(s.gold); running = false; save(); }
+function finish() { const s = game.s; meta.bests[s.depth] = Math.max(meta.bests[s.depth] || 0, s.wave); meta.gold += Math.round(s.gold); meta.shards += s.shards; running = false; save(); }
 function toast(t) { $('toast').textContent = t; $('toast').classList.add('on'); clearTimeout(toastT); toastT = setTimeout(() => $('toast').classList.remove('on'), 1100); }
 
 // ---------- Fenster ----------
@@ -38,7 +39,7 @@ function overlay(name, html, wire = {}) {
 }
 const btn = (a, t, cls = '') => `<button data-a="${a}" class="${cls}">${t}</button>`;
 const book = () => `<div class="book">${[...D.BASE, ...D.HYBRIDS].map(k => { const ok = meta.own.includes(k) || meta.found.includes(k); return `<div><canvas data-m="${k}" data-dark="${ok ? 0 : 1}"></canvas>${ok ? D.MONSTERS[k].name : '???'}</div>`; }).join('')}</div>`;
-function fresh() { game.s = newState(pick, meta.up, meta.team); running = true; paused = false; page = null; ui.sel = -1; ui.drag = null; ui.trap = false; view.fx = []; }
+function fresh() { game.s = newState(pick, meta.up, meta.team, meta.powers); buildPowers(); running = true; paused = false; page = null; ui.sel = -1; ui.drag = null; ui.trap = false; view.fx = []; }
 const toMenu = () => { game.s = newState(pick); page = null; };
 const open = p => () => { page = p; }, back = { back: open(null) };
 const goldLine = () => `<p class="gold">🪙 <b>${short(Math.floor(meta.gold))}</b> Gold</p>`;
@@ -58,6 +59,15 @@ const pages = {
     }).join('');
     const pairs = meta.team.flatMap((a, i) => meta.team.slice(i + 1).map(b => [a, b, D.hybridOf(a, b)]));
     overlay('team', `<h2>Dein Team</h2>${goldLine()}<p>${D.TEAM} Monster kommen mit. Tippst du ein neues an, ersetzt es das am längsten gewählte.</p><div class="book">${cells}</div><p>Mögliche Hybride:</p><div class="book">${pairs.map(([a, b, h]) => { const ok = meta.found.includes(h); return `<div><canvas data-m="${h}" data-dark="${ok ? 0 : 1}"></canvas><b>${ok ? D.MONSTERS[h].name : '???'}</b><small>${D.MONSTERS[a].name} + ${D.MONSTERS[b].name}</small></div>`; }).join('')}</div>${btn('back', 'Fertig', 'main')}`, wire);
+  },
+  power() {
+    const wire = { ...back }; let html = '';
+    for (const [id, p] of Object.entries(D.POWERS)) {
+      const n = meta.powers[id] || 0, cost = D.powerCost(id, n), full = n >= D.POWER_MAX;
+      wire[id] = () => { if (full || meta.shards < cost) return; meta.shards -= cost; meta.powers[id] = n + 1; };
+      html += `<button class="row${full || meta.shards < cost ? ' off' : ''}" data-a="${id}"><i>${p.icon}</i><span><b>${p.name} <small>${n}/${D.POWER_MAX}</small></b><span>${p.desc}</span><span>${n ? p.text(n) : ''}${full ? '' : ` <span class="good">${n ? '→ ' : ''}${p.text(n + 1)}</span>`}</span></span><em>${full ? 'Max' : '💠 ' + cost}</em></button>`;
+    }
+    overlay('power', `<h2>Uralte Mächte</h2><p class="shards">💠 <b>${meta.shards}</b> Seelensplitter</p>${html}<p>Splitter bekommst du für besiegte Bosse (Welle 5, 10, 15, 20). Auf dieser Ebene je ${D.bossShards(pick)}. Mächte gelten ab der nächsten Runde.</p>${btn('back', 'Zurück', 'main')}`, wire);
   },
   up() {
     const wire = { ...back }; let html = '';
@@ -89,12 +99,12 @@ function raidTick() {
 function sync() {
   const s = game.s;
   if (page) return pages[page]();
-  if (s.over) return overlay('over', `<h2>Schatz geplündert!</h2><p>Ebene ${s.depth}, Welle ${s.wave}. Bestwert: Welle ${meta.bests[s.depth]}<br>Beute dieser Runde: <b>${short(Math.round(s.gold))} Gold</b></p>${goldLine()}${btn('up', 'Upgrades kaufen', 'main')}${btn('new', 'Nochmal')}${btn('menu', 'Zum Menü')}`, { up: open('up'), new: () => { pick = s.depth; fresh(); }, menu: toMenu });
+  if (s.over) return overlay('over', `<h2>Schatz geplündert!</h2><p>Ebene ${s.depth}, Welle ${s.wave}. Bestwert: Welle ${meta.bests[s.depth]}<br>Beute dieser Runde: <b>${short(Math.round(s.gold))} Gold${s.shards ? `, ${s.shards} 💠` : ''}</b></p>${goldLine()}${btn('up', 'Upgrades kaufen', 'main')}${btn('power', `Uralte Mächte · 💠 ${meta.shards}`)}${btn('new', 'Nochmal')}${btn('menu', 'Zum Menü')}`, { up: open('up'), power: open('power'), new: () => { pick = s.depth; fresh(); }, menu: toMenu });
   if (!running) return overlay('start', `<h1>${D.TITLE}</h1>${goldLine()}
     <div class="depth">${btn('less', '‹', pick > 1 ? '' : 'off')}<div><b>Ebene ${pick}</b><small>${meta.bests[pick] ? `Bestwert: Welle ${meta.bests[pick]}` : 'Noch nicht gespielt'}${pick > 1 ? `<br>${short(D.goldMult(pick) * 100)} % Gold` : ''}</small></div>${btn('more', '›', pick < meta.depth ? '' : 'off')}</div>
     ${pick === meta.depth ? `<p>Halte ${D.WIN_WAVE} Wellen durch, um Ebene ${pick + 1} zu öffnen.</p>` : ''}
-    ${btn('new', 'Los geht’s', 'main')}${btn('team', `Team: ${meta.team.map(k => D.MONSTERS[k].name).join(', ')}`)}${btn('up', 'Upgrades')}${btn('raid', raidLabel())}${btn('book', 'Monsterbuch')}`,
-    { less: () => { pick = Math.max(1, pick - 1); }, more: () => { pick = Math.min(meta.depth, pick + 1); }, new: fresh, team: open('team'), up: open('up'), raid: open('raid'), book: open('book') });
+    ${btn('new', 'Los geht’s', 'main')}${btn('team', `Team: ${meta.team.map(k => D.MONSTERS[k].name).join(', ')}`)}<div class="two">${btn('up', 'Upgrades')}${btn('power', `Mächte · 💠 ${meta.shards}`)}${btn('raid', raidLabel())}${btn('book', 'Monsterbuch')}</div>`,
+    { less: () => { pick = Math.max(1, pick - 1); }, more: () => { pick = Math.min(meta.depth, pick + 1); }, new: fresh, power: open('power'), team: open('team'), up: open('up'), raid: open('raid'), book: open('book') });
   if (paused) return overlay('pause', `<h2>Pause</h2><p>Ebene ${s.depth}, Welle ${s.wave}. Alles ist gespeichert, du kannst die App einfach schließen.</p>${btn('go', 'Weiterspielen', 'main')}${btn('raid', raidLabel())}${btn('book', 'Monsterbuch')}${btn('quit', 'Runde aufgeben')}`, { go: () => { paused = false; }, raid: open('raid'), book: open('book'), quit: () => { s.over = true; finish(); } });
   if (popup) { const m = D.MONSTERS[popup]; return overlay('found', `<h2>Neuer Hybrid!</h2><div class="book" style="grid-template-columns:1fr"><div><canvas data-m="${popup}" style="width:130px;height:130px"></canvas></div></div><h2>${m.name}</h2><p>${m.desc}</p>${btn('ok', 'Stark!', 'main')}`, { ok: () => { popup = null; } }); }
   if (s.won && !s.endless) return overlay('won', `<h2>Ebene ${s.depth} geschafft!</h2><p>Ebene ${s.depth + 1} ist offen: stärkere Helden, mehr Gold.<br>Oder du sammelst hier im Endlosmodus weiter.</p>${btn('end', 'Gold sichern und ins Menü', 'main')}${btn('more', 'Endlos weiter')}`, { more: () => { s.endless = true; }, end: () => { finish(); toMenu(); } });
@@ -109,7 +119,7 @@ function sync() {
 const cv = $('game'); let down = null;
 cv.addEventListener('pointerdown', e => {
   if (shown || down) return; const p = view.toWorld(e), cell = view.cellAt(p.x, p.y);
-  if (ui.trap) { if (game.trap(p.x, p.y)) ui.trap = false; return; }
+  if (ui.trap) { if (ui.trap === 'hole' ? game.power('hole', p.x, p.y) : game.trap(p.x, p.y)) { ui.trap = false; save(); } return; }
   down = { id: e.pointerId, ...p, cell }; cv.setPointerCapture(e.pointerId);
 });
 cv.addEventListener('pointermove', e => {
@@ -125,7 +135,20 @@ cv.addEventListener('pointerup', e => {
 });
 cv.addEventListener('pointercancel', () => { ui.drag = down = null; });
 $('summon').onclick = () => { if (!shown) { game.summon(); save(); } };
-$('trap').onclick = () => { if (!shown && game.s.trapCd <= 0) ui.trap = !ui.trap; };
+$('trap').onclick = () => { if (!shown && game.s.trapCd <= 0) ui.trap = ui.trap === 'trap' ? false : 'trap'; };
+// Knöpfe der Mächte liegen im freien Streifen über dem Raster
+function buildPowers() {
+  $('powers').innerHTML = Object.keys(D.POWERS).filter(id => game.s.powers[id]).map(id => `<button data-p="${id}" aria-label="${D.POWERS[id].name}"><i></i><span>${D.POWERS[id].icon}</span><b></b></button>`).join('');
+}
+$('powers').addEventListener('click', e => {
+  const id = e.target.closest('button')?.dataset.p; if (!id || shown || game.s.pcd[id] > 0) return;
+  if (id === 'hole') ui.trap = ui.trap === 'hole' ? false : 'hole';
+  else if (game.power(id)) { toast(D.POWERS[id].name + '!'); save(); }
+});
+function place() {
+  view.resize(); const c = $('game'), k = c.offsetWidth / D.W, b = $('powers').style;
+  b.left = c.offsetLeft + 74 * k + 'px'; b.top = c.offsetTop + 3 * k + 'px'; b.width = 242 * k + 'px'; b.height = 42 * k + 'px';
+}
 $('next').onclick = () => { if (!shown) game.startWave(); };
 $('pause').onclick = () => { if (running) { paused = true; sync(); save(); } };
 $('speed').onclick = () => { speed = speed === 1 ? 2 : 1; save(); };
@@ -134,13 +157,13 @@ $('hint').addEventListener('click', e => { if (e.target.id === 'free' && !shown)
 const leave = () => { if (running) paused = true; ui.drag = down = null; sync(); save(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) leave(); });
 addEventListener('pagehide', leave);
-addEventListener('resize', () => view.resize());
+addEventListener('resize', place);
 
 // ---------- Anzeige ----------
 let hintText = '';
 function hint() {
   const s = game.s, u = s.units[ui.sel]; let h;
-  if (ui.trap) h = 'Tippe auf den Weg, um die Falle auszulösen';
+  if (ui.trap) h = ui.trap === 'hole' ? 'Tippe auf den Weg: Dort öffnet sich das Schwarze Loch' : 'Tippe auf den Weg, um die Falle auszulösen';
   else if (u) { const m = D.MONSTERS[u.t]; h = `<span><b>${m.name} ${'★'.repeat(u.lv)}</b> · ${m.desc}${m.grow ? ` (+${Math.round(m.grow * 100 * Math.min(D.GROW_MAX, u.kills || 0))} %)` : ''}</span><button id="free">Freilassen +${game.refund(u)}</button>`; }
   else {
     const n = s.units.filter(Boolean), has = k => s.units.some((_, i) => s.units.some((_, j) => game.mergeKind(i, j) === k));
@@ -158,9 +181,14 @@ function hud() {
   const s = game.s;
   put('wave', s.endless ? s.wave : `${s.wave}/${D.WIN_WAVE}`); put('lives', s.lives); put('gold', short(s.gold)); put('mana', Math.floor(s.mana)); put('cost', game.cost); put('speed', speed + '×');
   $('summon').classList.toggle('off', s.mana < game.cost || !s.units.includes(null));
-  $('trap').classList.toggle('armed', ui.trap); $('trap').classList.toggle('off', s.trapCd > 0);
-  put('trapT', ui.trap ? 'Weg antippen' : s.trapCd > 0 ? Math.ceil(s.trapCd) + ' s' : 'bereit');
+  $('trap').classList.toggle('armed', ui.trap === 'trap'); $('trap').classList.toggle('off', s.trapCd > 0);
+  put('trapT', ui.trap === 'trap' ? 'Weg antippen' : s.trapCd > 0 ? Math.ceil(s.trapCd) + ' s' : 'bereit');
   $('next').classList.toggle('off', s.fighting); put('nextT', s.fighting ? 'läuft' : `start (${Math.max(0, Math.ceil(s.breakT))})`);
+  for (const b of $('powers').children) {
+    const id = b.dataset.p, cd = s.pcd[id] || 0, t = cd > 0 ? String(Math.ceil(cd)) : '';
+    b.classList.toggle('armed', ui.trap === id); b.classList.toggle('ready', !cd);
+    b.firstChild.style.transform = `scaleX(${cd / D.POWERS[id].cd})`; if (b.lastChild.textContent !== t) b.lastChild.textContent = t;
+  }
   hint();
 }
 let last = 0, acc = 0, saveT = 0;
@@ -175,5 +203,5 @@ function frame(now) {
   if (ui.sel >= 0 && !game.s.units[ui.sel]) ui.sel = -1;
   view.draw(game, ui, shown ? 0 : dt); hud(); requestAnimationFrame(frame);
 }
-await loadArt(); view.resize(); requestAnimationFrame(frame);
+await loadArt(); buildPowers(); place(); requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

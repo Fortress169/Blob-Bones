@@ -44,7 +44,8 @@ export const reaches = (type, cell) => {
   return nearestOnPath(p.x, p.y).dist <= D.MONSTERS[type].range;
 };
 
-export const newState = (depth = 1, up = {}, team = D.BASE.slice(0, D.TEAM)) => ({
+export const newState = (depth = 1, up = {}, team = D.BASE.slice(0, D.TEAM), powers = {}) => ({
+  powers: { ...powers }, pcd: {}, hole: null, rush: 0, shards: 0,
   depth, team: [...team], minions: [], dmgUp: up.dmg || 0,
   v: 1, wave: 0, breakT: 10, fighting: false, queue: [], spawnT: 0,
   mana: D.START_MANA + (up.mana || 0) * 10, lives: D.LIVES + (up.lives || 0), gold: 0, kills: 0, summons: 0,
@@ -137,6 +138,18 @@ export class Game {
     }
     return true;
   }
+  // Uralte Mächte; x/y braucht nur das Schwarze Loch
+  power(id, x, y) {
+    const s = this.s, n = s.powers[id], P = D.POWERS[id];
+    if (!n || this.blocked || s.pcd[id] > 0) return false;
+    if (id !== 'rush' && !s.heroes.length) { this.emit('msg', 'Noch keine Helden da'); return false; }
+    s.pcd[id] = P.cd;
+    if (id === 'hole') { const p = nearestOnPath(x, y); s.hole = { x: p.x, y: p.y, d: pathDist(p.x, p.y), r: P.r(n), t: D.HOLE_T, tick: 0.5, dps: P.dps(n) }; }
+    if (id === 'rush') s.rush = P.dur(n);
+    if (id === 'time') for (const h of s.heroes) { const from = h.d; h.d = Math.max(0, h.d - P.back(n) * (h.k === 'boss' ? 0.5 : 1)); this.emit('rewind', { from, to: h.d }); }
+    this.emit('power', { id });
+    return true;
+  }
   startWave() {
     const s = this.s;
     if (this.blocked || s.fighting) return;
@@ -156,8 +169,9 @@ export class Game {
     if (h.hp > 0) return;
     const k = D.HEROES[h.k], i = s.heroes.indexOf(h);
     if (i >= 0) s.heroes.splice(i, 1);
-    const mana = k.mana * Math.pow(1.5, s.pacts.greed);
-    s.mana += mana; s.gold += k.gold * Math.pow(1.6, s.pacts.greed) * D.goldMult(s.depth); s.kills++;
+    const mana = k.mana * Math.pow(1.5, s.pacts.greed) * (s.rush > 0 ? 2 : 1);
+    if (h.k === 'boss') { const n = D.bossShards(s.depth); s.shards += n; this.emit('shard', { d: h.d, n }); }
+    s.mana += mana; s.gold += k.gold * Math.pow(1.6, s.pacts.greed) * (s.rush > 0 ? 3 : 1) * D.goldMult(s.depth); s.kills++;
     this.emit('kill', { d: h.d, k: h.k, mana });
     if (h.boom) {
       const p = posAt(h.d);
@@ -171,6 +185,13 @@ export class Game {
     const s = this.s;
     if (this.blocked) return;
     s.trapCd = Math.max(0, s.trapCd - dt);
+    s.rush = Math.max(0, s.rush - dt);
+    for (const id in s.pcd) s.pcd[id] = Math.max(0, s.pcd[id] - dt);
+    if (s.hole) {
+      const o = s.hole; o.t -= dt; o.tick -= dt;
+      if (o.tick <= 0) { o.tick += 0.5; for (const h of s.heroes.filter(h => Math.abs(h.d - o.d) <= o.r)) this.hurt(h, D.heroHp(Math.max(1, s.wave), s.depth) * o.dps * 0.5, '#d9a8ff'); }
+      if (o.t <= 0) s.hole = null;
+    }
     if (!s.fighting) {
       s.breakT -= dt;
       if (s.breakT <= 0) this.startWave();
@@ -193,8 +214,10 @@ export class Game {
         if (!h.psn.length) h.boom = 0;
       }
       h.fearT = Math.max(0, (h.fearT || 0) - dt);
-      if (h.fearT > 0) h.d = Math.max(0, h.d - D.HEROES[h.k].speed * dt);
-      else if (h.stunT <= 0) h.d += D.HEROES[h.k].speed * (h.slowT > 0 ? 1 - h.slow : 1) * dt;
+      const o = s.hole && Math.abs(h.d - s.hole.d) <= s.hole.r ? s.hole : null;
+      if (o && h.k !== 'boss') h.d += Math.sign(o.d - h.d) * Math.min(Math.abs(o.d - h.d), D.HOLE_PULL * dt);
+      else if (h.fearT > 0) h.d = Math.max(0, h.d - D.HEROES[h.k].speed * dt);
+      else if (h.stunT <= 0) h.d += D.HEROES[h.k].speed * (h.slowT > 0 ? 1 - h.slow : 1) * (o ? 0.4 : 1) * dt;
       if (h.d >= PATH_LEN) {
         s.heroes.splice(s.heroes.indexOf(h), 1);
         s.lives = Math.max(0, s.lives - D.HEROES[h.k].steal);

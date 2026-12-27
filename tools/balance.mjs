@@ -2,7 +2,7 @@
 //  Teil 1: Siegchance je Spielweise auf Ebene 1 · Teil 2: Fortschritt über viele Runden mit Upgrades
 import { fork } from 'node:child_process';
 import { availableParallelism } from 'node:os';
-import { Game, newState, reaches, cellPos } from '../src/sim.js';
+import { Game, newState, reaches, cellPos, posAt } from '../src/sim.js';
 import * as D from '../src/data.js';
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
 const bots = {
@@ -10,8 +10,8 @@ const bots = {
   'Hybride, gemütlich': { think: 2, merge: 1, hybrid: 1 }, 'Hybride+Position+Falle': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1 },
   'alles+Blutpakt': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'blood' }, 'alles+Gier': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'greed' }, 'alles+Zucht': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'wild' },
 };
-function play(b, seed, depth = 1, up = {}, team = undefined) {
-  const g = new Game(newState(depth, up, team), undefined, rng(seed)), s = g.s; let t = 0, think = 0;
+function play(b, seed, depth = 1, up = {}, team = undefined, powers = {}) {
+  const g = new Game(newState(depth, up, team, powers), undefined, rng(seed)), s = g.s; let t = 0, think = 0;
   while (!s.over && !s.won && t < 3000) {
     if (s.choosePact) g.pickPact(b.pact === 'blood' && s.lives <= 3 ? null : b.pact);
     g.step(1 / 30); t += 1 / 30;
@@ -28,9 +28,12 @@ function play(b, seed, depth = 1, up = {}, team = undefined) {
       if (z !== undefined) { g.move(a, z); did = true; }
     }
     if (!did && s.mana >= g.cost && s.units.includes(null)) g.summon();
+    const lead = s.heroes.reduce((a, h) => !a || h.d > a.d ? h : a, null);
+    if (lead && s.heroes.length > 4) { const p = posAt(lead.d - 60); g.power('hole', p.x, p.y); g.power('rush'); }
+    if (lead && lead.d > 950) g.power('time');
     if (b.trap && s.trapCd <= 0 && s.heroes.length > 3) g.trap(350, 300);
   }
-  return { won: s.won, wave: s.wave, lives: s.lives, gold: s.gold, min: t / 60 };
+  return { won: s.won, wave: s.wave, lives: s.lives, gold: s.gold, shards: s.shards, min: t / 60 };
 }
 const avg = (r, k) => (r.reduce((a, x) => a + x[k], 0) / r.length).toFixed(1);
 const teams = D.BASE.flatMap((a, i) => D.BASE.slice(i + 1).flatMap((b, j) => D.BASE.slice(i + j + 2).map(c => [a, b, c])));
@@ -43,10 +46,11 @@ function job(name) {
     const r = [...Array(24).keys()].map(i => play(bots[name], i + 1));
     return `${name.padEnd(24)} Sieg ${Math.round(r.filter(x => x.won).length / r.length * 100)}% | Ø Welle ${avg(r, 'wave')} | ${avg(r, 'min')} min | Leben ${avg(r, 'lives')} | Gold ${avg(r, 'gold')}`;
   }
-  let depth = 1, gold = 0; const up = { dmg: 0, mana: 0, lives: 0, raid: 0 }, log = [];
+  let depth = 1, gold = 0, shards = 0; const powers = {}; const up = { dmg: 0, mana: 0, lives: 0, raid: 0 }, log = [];
   for (let run = 1; run <= 22; run++) {
-    const r = play(bots['Hybride+Position+Falle'], run * 77, depth, up); gold += r.gold;
-    log.push(`${run}: Ebene ${depth} Welle ${r.wave}${r.won ? ' SIEG' : ''} (${r.min.toFixed(0)} min, Schaden ${up.dmg})`);
+    const r = play(bots['Hybride+Position+Falle'], run * 77, depth, up, undefined, powers); gold += r.gold; shards += r.shards;
+    log.push(`${run}: Ebene ${depth} Welle ${r.wave}${r.won ? ' SIEG' : ''} (${r.min.toFixed(0)} min, Schaden ${up.dmg}, Mächte ${['hole', 'rush', 'time'].map(i => powers[i] || 0).join('/')})`);
+    for (;;) { const id = Object.keys(D.POWERS).filter(i => (powers[i] || 0) < D.POWER_MAX).sort((a, b) => D.powerCost(a, powers[a] || 0) - D.powerCost(b, powers[b] || 0))[0]; if (!id || D.powerCost(id, powers[id] || 0) > shards) break; shards -= D.powerCost(id, powers[id] || 0); powers[id] = (powers[id] || 0) + 1; }
     if (r.won) depth++;
     for (;;) { const id = ['dmg', 'mana', 'lives'].filter(i => up[i] < D.UPGRADES[i].max).sort((a, b) => D.upCost(a, up[a]) - D.upCost(b, up[b]))[0]; if (D.upCost(id, up[id]) > gold) break; gold -= D.upCost(id, up[id]); up[id]++; }
   }

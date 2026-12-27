@@ -50,6 +50,16 @@ export const UPGRADES = {
 };
 export const upCost = (id, n) => Math.round(UPGRADES[id].cost * Math.pow(UPGRADES[id].grow, n));
 
+// Uralte Mächte: kosten Seelensplitter, die nur Bosse geben
+export const POWER_MAX = 5, HOLE_T = 4, HOLE_PULL = 130;
+export const POWERS = {
+  hole: { name: 'Schwarzes Loch', icon: '🕳️', cost: 3, cd: 60, r: n => 130 + n * 20, dps: n => 0.08 + n * 0.04, desc: 'Tippe auf den Weg: zieht Helden 4 Sekunden zusammen', text: n => `${Math.round((0.08 + n * 0.04) * 100)} % Schaden pro Sekunde, Sog ${130 + n * 20}` },
+  rush: { name: 'Goldrausch', icon: '🤑', cost: 4, cd: 75, dur: n => 6 + n * 2, desc: 'Kurzzeitig dreifaches Gold und doppeltes Mana', text: n => `${6 + n * 2} Sekunden` },
+  time: { name: 'Zeitriss', icon: '⏳', cost: 5, cd: 70, back: n => 180 + n * 40, desc: 'Wirft alle Helden zurück, Bosse halb so weit', text: n => `${Math.round((180 + n * 40) / 12.4)} % des Weges` },
+};
+export const powerCost = (id, n) => POWERS[id].cost + n * 3;
+export const bossShards = depth => Math.ceil((depth + 1) / 2);
+
 // Raubzüge: Gold pro Stunde und Monster, höchstens RAID_HOURS lang
 export const RAID_SLOTS = 3, RAID_HOURS = 8, RAID_BASE = 10, RAID_HYBRID = 22;
 

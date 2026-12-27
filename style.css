@@ -31,3 +31,10 @@ footer button{min-height:62px;padding:6px}footer span{display:block}footer small
 .mon{background:#1a1229;border:2px solid transparent;border-radius:12px;padding:6px;font-size:12px;font-weight:500}.mon.on{border-color:#ffe14d;background:#4a3580}
 #card{padding:18px 16px}
 .book small{display:block;color:#b7a6dc;font-weight:400;font-size:11px;line-height:1.25}
+#powers{position:absolute;display:flex;gap:6px;justify-content:center;pointer-events:none}
+#powers button{pointer-events:auto;flex:1;max-width:33%;position:relative;overflow:hidden;font-size:20px;line-height:1;border:2px solid #57437f;border-radius:12px;padding:0;white-space:nowrap}
+#powers button.ready{border-color:#8fe9ff}#powers button.armed{background:#c33b4b}
+#powers i{position:absolute;inset:0;background:#0d0817b0;transform-origin:left}#powers span,#powers b{position:relative}#powers b{font-size:14px;margin-left:4px}
+.shards{font-size:18px;color:#8fe9ff!important}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.two button{padding:10px 6px;min-height:54px}
+@media(max-width:350px),(max-height:560px){#powers button{font-size:14px}#powers b{font-size:12px;margin-left:2px}}
