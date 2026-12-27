@@ -6,7 +6,7 @@ import { labCost, labTime, slotCost, raidHours, maxSpeed, startJob, settleLab } 
 import { waveGoals, listGoals, readyGoals, claim } from './goals.js';
 import { icon, loadIcons } from './icons.js';
 import { drawScene } from './scene.js';
-import { VW } from './proj.js';
+import { VW, VH } from './proj.js';
 import { loadSprites, drawFigure, warm } from './art.js';
 
 const $ = id => document.getElementById(id), KEY = 'blob-bones';
@@ -28,6 +28,7 @@ function onEvent(type, e) {
   if (type === 'wave') { const goal = waveGoals(meta, game.s.depth).find(g => g.need === e.wave && g.state === 'open'); toast(goal ? `Ziel erreicht: Welle ${e.wave}!` : e.healer ? 'Achtung, Heiler!' : e.boss ? `Welle ${e.wave}: Boss!` : `Welle ${e.wave}`, goal ? 'goal' : e.boss ? 'boss' : ''); }
   if (type === 'hybrid' && !meta.found.includes(e.t)) { meta.found.push(e.t); popup = e.t; }
   if (type === 'won' && game.s.depth === meta.depth) { settleRaid(meta); meta.depth++; pick = meta.depth; save(); }
+  if (type === 'steal') { put('lives', game.s.lives); if (!calm) $('danger').animate([{ opacity: 1 }, { opacity: 0 }], 650); }
   if (type === 'shard' && !meta.shards && !Object.keys(meta.powers).length) toast('Seelensplitter! Für Uralte Mächte');
   if (type === 'over') finish();
 }
@@ -98,7 +99,7 @@ const buy = (id, kind, cost, ok, extra = '') => btn(id, `${icon(kind, 20)}${shor
 const span = ms => { const m = Math.ceil(ms / 60e3); return ms < 60e3 ? `${Math.max(1, Math.ceil(ms / 1000))} Sek.` : m < 60 ? `${m} Min.` : `${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}`; };
 const raidGold = () => { settleRaid(meta); return Math.floor(meta.raid.gold + 1e-4); };
 
-function fresh() { game.s = newState(pick, meta.up, meta.team, meta.powers, meta.lab.lv); game.s.auto = !!(meta.auto && meta.lab.lv.auto); buildPowers(); running = true; paused = false; page = null; ui.sel = -1; ui.drag = null; ui.trap = false; view.clear(); }
+function fresh() { game.s = newState(pick, meta.up, meta.team, meta.powers, meta.lab.lv); game.s.auto = !!(meta.auto && meta.lab.lv.auto); buildPowers(); running = true; paused = false; page = null; ui.sel = -1; ui.drag = ui.aim = null; ui.trap = false; view.clear(); }
 const toMenu = () => { game.s = newState(pick); page = null; };
 const open = p => () => { page = p; };
 
@@ -257,21 +258,26 @@ function sync() {
 const cv = $('game'); let down = null, sureT;
 cv.addEventListener('pointerdown', e => {
   if (busy() || down) return; const p = view.toWorld(e), cell = view.cellAt(p.x, p.y);
-  if (ui.trap) { if (ui.trap === 'hole' ? game.power('hole', p.x, p.y) : game.trap(p.x, p.y)) { ui.trap = false; save(); } return; }
+  if (ui.trap) { ui.aim = p; down = { id: e.pointerId, aim: true }; cv.setPointerCapture(e.pointerId); return; } // zielen, ausgelöst wird beim Loslassen
   down = { id: e.pointerId, ...p, cell }; cv.setPointerCapture(e.pointerId);
 });
 cv.addEventListener('pointermove', e => {
   if (down?.id !== e.pointerId || busy()) return; const p = view.toWorld(e);
+  if (down.aim) { if (ui.trap) ui.aim = p; return; }
   if (!ui.drag && down.cell >= 0 && game.s.units[down.cell] && Math.hypot(p.x - down.x, p.y - down.y) > 8) { ui.drag = { cell: down.cell }; ui.sel = -1; }
   if (ui.drag) Object.assign(ui.drag, p, { over: view.cellAt(p.x, p.y) });
 });
 cv.addEventListener('pointerup', e => {
   if (down?.id !== e.pointerId) return;
+  if (down.aim) { // nach unten vom Spielfeld gezogen = doch nicht
+    const p = view.toWorld(e), id = ui.trap; down = ui.aim = null; if (!id || p.sy > VH) return;
+    if (id === 'hole' ? game.power('hole', p.x, p.y) : game.trap(p.x, p.y)) { ui.trap = false; save(); } return;
+  }
   if (ui.drag) { if (ui.drag.over >= 0) { game.move(ui.drag.cell, ui.drag.over); save(); } }
   else ui.sel = down.cell >= 0 && game.s.units[down.cell] && ui.sel !== down.cell ? down.cell : -1;
   ui.drag = down = null;
 });
-cv.addEventListener('pointercancel', () => { ui.drag = down = null; });
+cv.addEventListener('pointercancel', () => { ui.drag = ui.aim = down = null; });
 $('summon').onclick = () => { if (!busy()) { game.summon(); save(); } };
 $('trap').onclick = () => { if (!busy() && game.s.trapCd <= 0) ui.trap = ui.trap === 'trap' ? false : 'trap'; };
 // Knöpfe der Mächte liegen im freien Streifen über dem Raster
@@ -302,7 +308,7 @@ function welcome(seen) {
   roll($('haul'), 0, g, 900, 250);
 }
 // App verlassen = pausieren und speichern
-const leave = () => { if (running) paused = true; ui.drag = down = null; sync(); save(); };
+const leave = () => { if (running) paused = true; ui.drag = ui.aim = down = null; sync(); save(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = Date.now(); leave(); } else welcome(hiddenAt); });
 addEventListener('pagehide', leave);
 new ResizeObserver(place).observe($('game').parentElement);
@@ -312,7 +318,7 @@ addEventListener('resize', () => { if (shown === 'home') paintScene(); });
 let hintText = '';
 function hint() {
   const s = game.s, u = s.units[ui.sel]; let h;
-  if (ui.trap) h = ui.trap === 'hole' ? 'Tippe auf den Weg: Dort öffnet sich das Schwarze Loch' : 'Tippe auf den Weg, um die Falle auszulösen';
+  if (ui.trap) h = ui.aim ? 'Loslassen löst aus, nach unten ziehen bricht ab' : ui.trap === 'hole' ? 'Tippe auf den Weg: Dort öffnet sich das Schwarze Loch' : 'Tippe auf den Weg, um die Falle auszulösen';
   else if (u) { const m = D.MONSTERS[u.t]; h = `<span class="tip"><b>${m.name} ${'★'.repeat(u.lv)}</b> · ${m.desc}${m.grow ? ` (+${Math.round(m.grow * 100 * Math.min(D.GROW_MAX, u.kills || 0))} %)` : ''}</span><button class="btn red${ui.sure === u ? ' sure' : ''}" id="free">${ui.sure === u ? 'Sicher?' : `Freilassen +${game.refund(u)}`}</button>`; }
   else {
     const n = s.units.filter(Boolean), has = k => s.units.some((_, i) => s.units.some((_, j) => game.mergeKind(i, j) === k));
@@ -341,8 +347,15 @@ function hud() {
     b.classList.toggle('armed', ui.trap === id); 
     b.children[1].style.transform = `scaleX(${cd / D.POWERS[id].cd})`; if (b.lastChild.textContent !== t) b.lastChild.textContent = t;
   }
+  const low = !s.over && s.lives <= 3; $('danger').classList.toggle('low', low); $('lifeChip').classList.toggle('low', low);
+  const boss = s.heroes.find(h => h.k === 'boss'); $('waveBox').classList.toggle('boss', !!boss);
+  if (boss) {
+    $('bossBar').firstChild.style.transform = `scaleX(${Math.max(0, boss.hp / boss.max)})`; put('depth', `Ebene ${s.depth} · Welle ${s.wave}`);
+    if (boss.d < 12 && bossId !== boss.id && !busy()) { bossId = boss.id; view.shake = 0.5; $('warn').animate(calm ? [{ visibility: 'visible', opacity: 1 }, { visibility: 'visible', opacity: 1 }] : [{ visibility: 'visible', opacity: 0, transform: 'scaleY(0)' }, { visibility: 'visible', opacity: 1, transform: 'none', offset: 0.12 }, { visibility: 'visible', opacity: 1, transform: 'none', offset: 0.82 }, { visibility: 'visible', opacity: 0, transform: 'scaleY(0)' }], 1500); }
+  } else bossId = 0;
   hint();
 }
+let bossId = 0;
 let last = 0, acc = 0, saveT = 0;
 setInterval(() => { labTick(); raidTick(); }, 1000);
 function frame(now) {

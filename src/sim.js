@@ -14,7 +14,7 @@ export function posAt(d) {
   return at(SEG[SEG.length - 1], 1);
 }
 // Strecke bis zum wegnächsten Punkt eines Feldes, Start für kleine Skelette
-function pathDist(x, y) {
+export function pathDist(x, y) {
   let sum = 0, best = [1e9, 0];
   for (const s of SEG) {
     const t = Math.max(0, Math.min(1, ((x - s.a[0]) * (s.b[0] - s.a[0]) + (y - s.a[1]) * (s.b[1] - s.a[1])) / (s.len * s.len)));
@@ -54,6 +54,15 @@ export const newState = (depth = 1, up = {}, team = D.BASE.slice(0, D.TEAM), pow
   pacts: { blood: 0, greed: 0, wild: 0 }, trapCd: 0,
   choosePact: false, won: false, endless: false, over: false, id: 1,
 });
+
+// Zusammensetzung einer Welle, auch für die Vorschau in der Pause davor
+export function waveQueue(wave, depth) {
+  const n = 7 + Math.min(18, Math.floor(wave * 1.3)), q = [];
+  const heal = wave >= (depth > 1 ? 4 : 7);
+  for (let i = 0; i < n; i++) q.push(heal && i % 7 === 4 ? 'healer' : wave > 1 && i % 3 === 2 ? 'thief' : 'knight');
+  if (wave % 5 === 0) q.splice(Math.floor(n / 2), 0, 'boss');
+  return q;
+}
 
 export class Game {
   constructor(state = newState(), emit = () => {}, rnd = Math.random) {
@@ -167,18 +176,14 @@ export class Game {
     const s = this.s;
     if (this.blocked || s.fighting) return;
     s.wave++; s.fighting = true; s.spawnT = 0;
-    const n = 7 + Math.min(18, Math.floor(s.wave * 1.3)), q = [];
-    const heal = s.wave >= (s.depth > 1 ? 4 : 7);
-    for (let i = 0; i < n; i++) q.push(heal && i % 7 === 4 ? 'healer' : s.wave > 1 && i % 3 === 2 ? 'thief' : 'knight');
-    if (s.wave % 5 === 0) q.splice(Math.floor(n / 2), 0, 'boss');
-    s.queue = q;
+    const q = s.queue = waveQueue(s.wave, s.depth);
     this.emit('wave', { wave: s.wave, boss: q.includes('boss'), healer: s.wave === (s.depth > 1 ? 4 : 7) });
   }
   hurt(h, dmg, color) {
     const s = this.s;
     if (h.hp <= 0) return;
     h.hp -= dmg;
-    this.emit('hit', { d: h.d, dmg, color });
+    this.emit('hit', { id: h.id, d: h.d, dmg, color });
     if (h.hp > 0) return;
     const k = D.HEROES[h.k], i = s.heroes.indexOf(h);
     if (i >= 0) s.heroes.splice(i, 1);

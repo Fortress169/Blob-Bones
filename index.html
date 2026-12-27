@@ -16,17 +16,17 @@
 <canvas id="wall"></canvas>
 <header>
   <div class="chips">
-    <div class="chip" aria-label="Schatz-Leben"><i data-i="chest"></i><span id="lives">10</span></div>
+    <div class="chip" id="lifeChip" aria-label="Schatz-Leben"><i data-i="chest"></i><span id="lives">10</span></div>
     <div class="chip" aria-label="Gold dieser Runde"><i data-i="coin"></i><span id="gold">0</span></div>
   </div>
-  <div class="wave"><div class="line"><small id="depth">Ebene 1</small><span id="foeBox" aria-label="Helden übrig"><i data-i="skull"></i><span id="foes">0</span></span></div><span class="big out">Welle <span id="wave">0</span></span><div class="bar"><i id="waveBar"></i><b style="left:25%"></b><b style="left:50%"></b><b style="left:75%"></b></div></div>
+  <div class="wave" id="waveBox"><div class="line"><small id="depth">Ebene 1</small><span id="foeBox" aria-label="Helden übrig"><i data-i="skull"></i><span id="foes">0</span></span></div><span class="big out">Welle <span id="wave">0</span></span><div class="bar"><i id="waveBar"></i><b style="left:25%"></b><b style="left:50%"></b><b style="left:75%"></b></div><div id="bossBar" aria-label="Leben des Bosses"><i></i><span>Ritterkönig</span></div></div>
   <div class="tools">
     <button class="btn" id="auto" aria-label="Auto-Modus" hidden>Auto</button>
     <button class="btn" id="speed" aria-label="Spieltempo">1×</button>
     <button class="btn" id="pause" aria-label="Pause"><i data-i="pause"></i></button>
   </div>
 </header>
-<main><canvas id="game"></canvas><div id="powers"></div></main>
+<main><canvas id="game"></canvas><div id="powers"></div><div id="danger"></div><div id="warn" aria-hidden="true"><b>Ritterkönig</b><span>Der Boss greift an!</span></div></main>
 <div id="dock">
   <div id="hint"></div>
   <footer>

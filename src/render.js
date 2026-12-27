@@ -1,5 +1,5 @@
 import * as D from './data.js';
-import { posAt as flatAt, cellPos, reaches } from './sim.js';
+import { posAt as flatAt, cellPos, reaches, waveQueue, nearestOnPath, pathDist, PATH_LEN } from './sim.js';
 import { drawFigure, background, footing } from './art.js';
 import { poses } from './sprites.js';
 import { VW, VH, EDGE, LIFT, project, unproject } from './proj.js';
@@ -20,7 +20,7 @@ export class View {
   constructor(canvas, wall) {
     this.wall = wall;
     this.c = canvas; this.g = canvas.getContext('2d', { alpha: false }); this.bg = document.createElement('canvas');
-    this.t = 0; this.shake = 0; this.gold = 0; this.quality = 2.5; this.lag = 0;
+    this.t = 0; this.shake = 0; this.gold = 0; this.hurtT = 0; this.show = 0; this.quality = 2.5; this.lag = 0;
     this.calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
     this.popA = new Float32Array(CELLS).fill(9); this.popK = new Float32Array(CELLS).fill(0.1); this.shotA = new Float32Array(CELLS).fill(9); this.joyA = new Float32Array(CELLS).fill(9); this.lift = new Float32Array(CELLS); this.can = new Uint8Array(CELLS); // can: hat gerade einen Partner
     this.texts = new Pool(72, () => ({ s: '', x: 0, y: 0, c: '', size: 0, age: 0, life: 1, rise: 0, dx: 0, plain: false, cx: 0, cy: 0 }));
@@ -29,7 +29,7 @@ export class View {
     this.actors = new Pool(120, () => ({ y: 0, kind: '', o: null, i: 0, x: 0, py: 0 })); this.order = [];
     this.marks = new Map(); this.spare = []; this.frame = 0; // Treffer-Merker je Held, Einträge werden wiederverwendet
   }
-  clear() { this.texts.clear(); this.bits.clear(); this.shapes.clear(); this.marks.clear(); this.popA.fill(9); this.shotA.fill(9); this.joyA.fill(9); this.lift.fill(0); this.gold = 0; this.shake = 0; }
+  clear() { this.texts.clear(); this.bits.clear(); this.shapes.clear(); this.marks.clear(); this.popA.fill(9); this.shotA.fill(9); this.joyA.fill(9); this.lift.fill(0); this.gold = 0; this.shake = 0; this.hurtT = 0; this.show = 0; }
   resize() {
     const box = this.c.parentElement, k = Math.min(box.clientWidth / VW, box.clientHeight / VH);
     const dpr = Math.min(this.quality, window.devicePixelRatio || 1);
@@ -77,6 +77,10 @@ export class View {
       case 'kill': {
         const p = posAt(e.d), gold = s.gold - this.gold; this.gold = s.gold;
         this.burst(p.x, p.y, '#ffd84a', e.k === 'boss' ? 18 : 6, e.k === 'boss' ? 130 : 75, 0.5);
+        if (e.k === 'boss') { // großer Abgang: Blitz, Ringe, Münzen und Splitter
+          this.shape('fall', p.x, p.y + LANE, D.HEROES.boss.size * p.s * 1.12, 'boss', 1.1); this.shape('beam', p.x, p.y + 22, 60, '#fff0a8', 0.8); this.shape('ring', p.x, p.y, 90, '#ffe07a', 0.6); this.shape('ring', p.x, p.y, 130, '#8fe9ff', 0.9);
+          this.burst(p.x, p.y - 20, '#ffb628', 22, 190, 1.1, 260, 5); this.burst(p.x, p.y - 30, '#7fe2ff', 24, 230, 1.3, 260, 5.5); this.shake = this.calm ? 0 : 0.5;
+        }
         if (gold > 0) this.number('+' + short(Math.max(1, gold)) + '●', p.x, p.y, '#ffd23f', e.k === 'boss' ? 26 : 17, true);
         this.number('+' + short(e.mana), p.x, p.y + 12, '#7fd6ff', 13); break;
       }
@@ -96,7 +100,7 @@ export class View {
       case 'power': this.shake = 0.3; break;
       case 'heal': { const p = posAt(e.d); this.shape('ring', p.x, p.y, e.r * p.s, '#8dff9a', 0.5); this.text('✚', p.x, p.y - 14, '#8dff9a', 20, 0.7, 26, 0, true); break; }
       case 'trap': e = project(e.x, e.y); this.shape('spikes', e.x, e.y, 0, '', 0.7); this.shake = 0.25; break;
-      case 'steal': this.text('−Schatz', 312, 78, '#ff6b6b', 18, 1.2, 26, 0, true); this.shake = 0.35; break;
+      case 'steal': this.text('−Schatz', 304, 126, '#ff6b6b', 18, 1.2, 26, 0, true); this.shake = 0.35; this.hurtT = 0.6; this.burst(312, 60, '#ffd23f', 8, 90, 0.6); break;
     }
   }
 
@@ -128,18 +132,20 @@ export class View {
     for (const p of s.pools) this.puddle(g, p);
     if (s.hole) this.hole(g, s.hole);
     this.range(g, s, ui);
-    if (ui.trap) { g.lineWidth = 4 + 2 * Math.sin(this.t * 8); g.strokeStyle = '#ff6b6b'; g.lineJoin = g.lineCap = 'round'; this.trace(g); g.stroke(); }
+    if (!s.fighting && !s.over) this.preview(g, s, dt); else this.show = 0;
+    if (ui.trap && !ui.aim) { g.lineWidth = 4 + 2 * Math.sin(this.t * 8); g.strokeStyle = '#ff6b6b'; g.lineJoin = g.lineCap = 'round'; this.trace(g); g.stroke(); }
 
     // Ebene 2: alle Figuren, nach Fußpunkt sortiert (weiter unten = weiter vorne)
     this.actors.clear(); this.order.length = 0;
     const box = project(350, 44); this.actor('chest', box.y + 8, null, 0, box.x, box.y);
     for (let i = 0; i < CELLS; i++) if (s.units[i] && ui.drag?.cell !== i) this.actor('unit', FEET[i].y, s.units[i], i, FEET[i].x, FEET[i].y);
-    for (const h of s.heroes) { const p = posAt(h.d); this.actor('hero', p.y + LANE * p.s, h, p.s, p.x, p.y + LANE * p.s); }
+    for (const h of s.heroes) { const p = posAt(h.d); this.actor('hero', p.y + LANE * p.s + (h.k === 'boss' ? 34 : 0), h, p.s, p.x, p.y + LANE * p.s); }
     for (const m of s.minions) { const p = posAt(m.d); this.actor('minion', p.y + LANE * p.s, m, p.s, p.x, p.y + LANE * p.s); }
     this.order.sort(byDepth);
     for (const a of this.order) { // erst alle Schatten, damit keiner auf einer Figur liegt
       if (a.kind === 'chest') shadow(g, a.x, a.y + 2, 76, 0.6);
       else if (a.kind === 'unit') { const w = (68 + a.o.lv * 2) * footing(a.o.t) * FEET[a.i].s; shadow(g, a.x + 3, a.y, w * 1.12, 0.55); shadow(g, a.x, a.y - 1, w * 0.76, 0.6); } // weiter Schein und dunkler Kontakt
+      else if (a.kind === 'hero' && a.o.k === 'boss') { g.globalAlpha = 0.5 + 0.15 * Math.sin(this.t * 5); g.drawImage(glow('#ff4a2e'), a.x - 46, a.y - 30, 92, 56); g.globalAlpha = 1; shadow(g, a.x, a.y, 84 * a.i, 0.75); }
       else if (a.kind === 'hero') shadow(g, a.x, a.y, D.HEROES[a.o.k].size * 1.3 * a.i, 0.7);
       else shadow(g, a.x, a.y, 24, 0.6);
     }
@@ -152,6 +158,7 @@ export class View {
     // Ebene 3: Anzeigen und Effekte, nie verdeckt
     for (const a of this.order) if (a.kind === 'hero') this.heroBar(g, a.o, a.x, a.py, a.i); else if (a.kind === 'unit') this.unitInfo(g, a.o, a.x, a.py, a.i);
     for (const [id, m] of this.marks) if (m.seen !== this.frame) { this.marks.delete(id); this.spare.push(m); }
+    this.treasure(g, s.lives, box, dt); if (ui.trap && ui.aim) this.aim(g, s, ui);
     this.effects(g, dt);
     if (ui.drag && s.units[ui.drag.cell]) { const u = s.units[ui.drag.cell], x = ui.drag.sx, y = ui.drag.sy; shadow(g, x, y + 20, 62 * footing(u.t), 0.5); this.unit(g, u, x, y + 4, -1, dt, 1.12); this.unitInfo(g, u, x, y + 4, -1, 1.12); }
     this.watch(dt);
@@ -173,6 +180,34 @@ export class View {
       g.globalAlpha = kind ? 0.8 + 0.2 * beat : 0.9; g.lineWidth = over && kind ? 3.4 : 2; g.strokeStyle = kind ? '#fff0a8' : '#ffffffb3'; g.stroke(); g.globalAlpha = 1;
     }
   }
+  // In der Pause stehen die nächsten Helden als Vorschau auf dem Weg, mit Anzahl
+  preview(g, s, dt) {
+    const key = s.wave * 100 + s.depth; if (this.nextKey !== key) { this.nextKey = key; this.next = {}; for (const k of waveQueue(s.wave + 1, s.depth)) this.next[k] = (this.next[k] || 0) + 1; }
+    this.show = Math.min(1, this.show + dt * 3); let d = 96;
+    for (const k of ['knight', 'thief', 'healer', 'boss']) {
+      if (!this.next[k]) continue; const p = posAt(d), size = (k === 'boss' ? 56 : 41) * p.s, y = p.y + 8 - (this.calm ? 0 : Math.abs(Math.sin(this.t * 2.6 + d)) * 2);
+      g.globalAlpha = 0.8 * this.show; shadow(g, p.x - 7, p.y + 8, size * 1.1, 0.6); drawFigure(g, k, p.x - 7, y - size * 0.42, size); g.globalAlpha = this.show; label(g, '×' + this.next[k], p.x + 15, p.y + 9, 15, k === 'boss' ? '#ffc46a' : '#f4f7f8'); d += k === 'healer' ? 74 : 54;
+    }
+    g.globalAlpha = 1;
+  }
+  // Schatz-Leben direkt an der Truhe: rot und pulsierend, sobald es knapp wird
+  treasure(g, lives, p, dt) {
+    this.hurtT = Math.max(0, this.hurtT - dt); const low = lives <= 3, k = (low && !this.calm ? 1 + 0.09 * Math.sin(this.t * 7) : 1) * (1 + this.hurtT * 0.5), w = (lives > 9 ? 31 : 25) * k, h = 18 * k, x = p.x, y = p.y + 17;
+    g.fillStyle = '#141b22'; g.beginPath(); g.roundRect(x - w / 2 - 2, y - h / 2 - 2, w + 4, h + 4, h); g.fill(); g.fillStyle = low || this.hurtT > 0 ? '#e0453c' : '#8a5a1c'; g.beginPath(); g.roundRect(x - w / 2, y - h / 2, w, h, h / 2); g.fill(); g.fillStyle = '#fffff040'; g.beginPath(); g.roundRect(x - w / 2 + 3, y - h / 2 + 1.5, w - 6, h * 0.34, 3); g.fill();
+    label(g, String(lives), x, y + 5.4 * k, 15.5 * k, '#fffdf0');
+  }
+  // Zielhilfe: zeigt beim Zielen genau, was Falle oder Schwarzes Loch erwischen
+  aim(g, s, ui) {
+    const hole = ui.trap === 'hole', p = nearestOnPath(ui.aim.x, ui.aim.y), c = hole ? '#c79bff' : '#ff6b5a', q = project(p.x, p.y); g.lineJoin = g.lineCap = 'round';
+    if (hole) {
+      const r = D.POWERS.hole.r(s.powers.hole), d = pathDist(p.x, p.y), a = Math.max(0, d - r), b = Math.min(PATH_LEN, d + r); g.beginPath(); for (let i = 0; i <= 40; i++) { const m = posAt(a + (b - a) * i / 40); g.lineTo(m.x, m.y); }
+      g.globalAlpha = 0.38; g.lineWidth = 34 * q.s; g.strokeStyle = c; g.stroke(); g.globalAlpha = 1;
+    } else {
+      g.beginPath(); for (let i = 0; i < 48; i++) { const a = i / 24 * Math.PI, m = project(p.x + Math.cos(a) * D.TRAP_R, p.y + Math.sin(a) * D.TRAP_R); g.lineTo(m.x, m.y); } g.closePath();
+      g.globalAlpha = 0.28; g.fillStyle = c; g.fill(); g.globalAlpha = 1; g.lineWidth = 5; g.strokeStyle = '#141b2299'; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#ffe0d8'; g.stroke();
+    }
+    g.lineWidth = 3; g.strokeStyle = '#ffffff'; g.beginPath(); for (const [a, b] of [[-9, 0], [9, 0], [0, -6], [0, 6]]) { g.moveTo(q.x + a * 0.4, q.y + b * 0.4); g.lineTo(q.x + a, q.y + b); } g.stroke();
+  }
   puddle(g, o) {
     const q = project(o.x, o.y), p = { ...o, x: q.x, y: q.y - 8, r: o.r * q.s };
     g.globalAlpha = Math.min(1, p.t) * 0.7; g.fillStyle = p.slow ? '#5d7a2a' : '#e04f22'; g.beginPath(); g.ellipse(p.x, p.y + 8, p.r, p.r * 0.55, 0, 0, 7); g.fill();
@@ -192,7 +227,7 @@ export class View {
     g.beginPath(); g.moveTo(...mid(q[3], q[0])); for (let n = 0; n < 4; n++) g.arcTo(q[n].x, q[n].y, ...mid(q[n], q[(n + 1) % 4]), 9); g.closePath();
   }
   chest(g, lives, x, y) {
-    y -= 16; g.strokeStyle = '#8a5a14'; g.lineWidth = 1.3;
+    y -= 16; if (this.hurtT > 0 && !this.calm) x += Math.sin(this.t * 60) * this.hurtT * 6; g.strokeStyle = '#8a5a14'; g.lineWidth = 1.3;
     for (let i = 0; i < Math.min(lives, 15); i++) { const cx = x - 25 + (i * 11) % 52, cy = y + 25 - (i % 3) * 5; g.fillStyle = i % 2 ? '#ffd23f' : '#ffb628'; g.beginPath(); g.ellipse(cx, cy, 6.5, 5, 0, 0, 7); g.fill(); g.stroke(); }
     g.drawImage(this.box ||= iconCanvas('chest', 192), x - 29, y - 31, 58, 58);
   }
@@ -254,6 +289,7 @@ export class View {
       if (f.k === 'shot') { g.globalAlpha = 1; g.fillStyle = f.c; g.strokeStyle = '#0b0a0c'; g.lineWidth = 2; g.beginPath(); g.arc(f.x0 + (f.x - f.x0) * t, f.y0 + (f.y - f.y0) * t - Math.sin(t * Math.PI) * 10, f.r, 0, 7); g.fill(); g.stroke(); }
       else if (f.k === 'ring') { const r = f.r * (0.3 + 0.7 * (1 - (1 - t) * (1 - t))); g.strokeStyle = f.c; g.lineWidth = 4 * (1 - t) + 0.5; g.beginPath(); g.ellipse(f.x, f.y, r, r * 0.62, 0, 0, 7); g.stroke(); }
       else if (f.k === 'leave') { const n = poses(f.c, 'death'); g.globalAlpha = t > 0.75 ? (1 - t) * 4 : 1; drawFigure(g, f.c, f.x, f.y - f.r * 0.42, f.r, 0, 0, 'death', Math.min(n - 1, t * n | 0)); }
+      else if (f.k === 'fall') { g.save(); g.globalAlpha = t > 0.6 ? (1 - t) / 0.4 : 1; g.translate(f.x + t * 26, f.y - Math.sin(Math.min(1, t * 1.5) * Math.PI) * 34); g.rotate(Math.min(1, t * 1.5) * 1.5); drawFigure(g, f.c, 0, -f.r * 0.42, f.r, 0, Math.max(0, 1 - t * 3)); g.restore(); }
       else if (f.k === 'beam') { g.globalAlpha = (1 - t) * 0.55; g.drawImage(glow(f.c), f.x - f.r * (1 - t * 0.5), f.y - 78, f.r * 2 * (1 - t * 0.5), 92); }
       else if (f.k === 'spikes') { g.fillStyle = '#dfe6f0'; g.strokeStyle = '#0b0a0c'; g.lineWidth = 2; const up = Math.min(1, t * 6); for (let i = 0; i < 9; i++) { const x = f.x - 15 + (i % 3) * 15, y = f.y - 16 + (i / 3 | 0) * 19; g.beginPath(); g.moveTo(x - 6.5, y); g.lineTo(x, y - 28 * up); g.lineTo(x + 6.5, y); g.closePath(); g.fill(); g.stroke(); } }
     });
