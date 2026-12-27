@@ -33,9 +33,10 @@ export const reaches = (type, cell) => {
   return nearestOnPath(p.x, p.y).dist <= D.MONSTERS[type].range;
 };
 
-export const newState = () => ({
+export const newState = (depth = 1, up = {}) => ({
+  depth, dmgUp: up.dmg || 0,
   v: 1, wave: 0, breakT: 10, fighting: false, queue: [], spawnT: 0,
-  mana: D.START_MANA, lives: D.LIVES, gold: 0, kills: 0, summons: 0,
+  mana: D.START_MANA + (up.mana || 0) * 10, lives: D.LIVES + (up.lives || 0), gold: 0, kills: 0, summons: 0,
   units: Array(D.COLS * D.ROWS).fill(null), heroes: [], pools: [],
   pacts: { blood: 0, greed: 0, wild: 0 }, trapCd: 0,
   choosePact: false, won: false, endless: false, over: false, id: 1,
@@ -52,7 +53,7 @@ export class Game {
     return Math.round((D.SUMMON_COST + s.summons * D.SUMMON_STEP) * Math.pow(1.3, s.pacts.wild));
   }
   damage(u) {
-    return D.MONSTERS[u.t].dmg * Math.pow(D.LEVEL_MULT, u.lv - 1) * Math.pow(1.6, this.s.pacts.blood);
+    return D.MONSTERS[u.t].dmg * Math.pow(D.LEVEL_MULT, u.lv - 1) * Math.pow(1.4, this.s.pacts.blood) * Math.pow(1.1, this.s.dmgUp);
   }
 
   summon() {
@@ -93,6 +94,8 @@ export class Game {
       this.emit('hybrid', { cell: b, t });
     } else {
       [u[a], u[b]] = [u[b], u[a]];
+      // Umsetzen im Kampf betäubt kurz, Verschmelzen ist immer frei
+      if (this.s.fighting) for (const x of [u[a], u[b]]) if (x) x.st = D.MOVE_STUN;
     }
     return kind || 'swap';
   }
@@ -118,7 +121,7 @@ export class Game {
       const q = posAt(h.d);
       if (Math.hypot(q.x - p.x, q.y - p.y) > D.TRAP_R) continue;
       h.slow = 0.5; h.slowT = 2;
-      this.hurt(h, D.heroHp(Math.max(1, s.wave)) * 0.8);
+      this.hurt(h, D.heroHp(Math.max(1, s.wave), s.depth) * 0.8);
     }
     return true;
   }
@@ -127,10 +130,11 @@ export class Game {
     if (this.blocked || s.fighting) return;
     s.wave++; s.fighting = true; s.spawnT = 0;
     const n = 7 + Math.min(18, Math.floor(s.wave * 1.3)), q = [];
-    for (let i = 0; i < n; i++) q.push(s.wave > 1 && i % 3 === 2 ? 'thief' : 'knight');
+    const heal = s.wave >= (s.depth > 1 ? 4 : 7);
+    for (let i = 0; i < n; i++) q.push(heal && i % 7 === 4 ? 'healer' : s.wave > 1 && i % 3 === 2 ? 'thief' : 'knight');
     if (s.wave % 5 === 0) q.splice(Math.floor(n / 2), 0, 'boss');
     s.queue = q;
-    this.emit('wave', { wave: s.wave, boss: q.includes('boss') });
+    this.emit('wave', { wave: s.wave, boss: q.includes('boss'), healer: s.wave === (s.depth > 1 ? 4 : 7) });
   }
   hurt(h, dmg, color) {
     const s = this.s;
@@ -141,7 +145,7 @@ export class Game {
     const k = D.HEROES[h.k], i = s.heroes.indexOf(h);
     if (i >= 0) s.heroes.splice(i, 1);
     const mana = k.mana * Math.pow(1.5, s.pacts.greed);
-    s.mana += mana; s.gold += k.gold * Math.pow(2, s.pacts.greed); s.kills++;
+    s.mana += mana; s.gold += k.gold * Math.pow(1.6, s.pacts.greed) * D.goldMult(s.depth); s.kills++;
     this.emit('kill', { d: h.d, k: h.k, mana });
   }
 
@@ -156,7 +160,7 @@ export class Game {
       s.spawnT -= dt;
       if (s.spawnT <= 0) {
         const k = s.queue.shift();
-        const hp = D.heroHp(s.wave) * D.HEROES[k].hp * Math.pow(1.25, s.pacts.greed);
+        const hp = D.heroHp(s.wave, s.depth) * D.HEROES[k].hp * Math.pow(1.25, s.pacts.greed);
         s.heroes.push({ id: s.id++, k, hp, max: hp, d: 0, slow: 0, slowT: 0, stunT: 0, immT: 0 });
         s.spawnT = Math.max(0.6, 1.5 - s.wave * 0.05);
       }
@@ -171,6 +175,18 @@ export class Game {
         if (!s.lives) { s.over = true; this.emit('over', {}); return; }
       }
     }
+    for (const h of s.heroes) {
+      const k = D.HEROES[h.k];
+      if (!k.heal || h.stunT > 0 || (h.healT = (h.healT ?? k.healT) - dt) > 0) continue;
+      h.healT = k.healT;
+      const p = posAt(h.d); let any = false;
+      for (const o of s.heroes) {
+        const q = posAt(o.d);
+        if (o === h || o.hp >= o.max || Math.hypot(q.x - p.x, q.y - p.y) > k.healR) continue;
+        o.hp = Math.min(o.max, o.hp + o.max * k.heal * (o.k === 'boss' ? 0.2 : 1)); any = true;
+      }
+      if (any) this.emit('heal', { d: h.d, r: k.healR });
+    }
     for (const p of s.pools) {
       p.t -= dt; p.tick -= dt;
       if (p.tick > 0) continue;
@@ -183,6 +199,7 @@ export class Game {
     s.pools = s.pools.filter(p => p.t > 0);
     s.units.forEach((u, cell) => {
       if (!u) return;
+      if (u.st > 0) { u.st -= dt; return; }
       u.cd -= dt;
       if (u.cd > 0) return;
       const m = D.MONSTERS[u.t], p = cellPos(cell);

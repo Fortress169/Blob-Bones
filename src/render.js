@@ -24,6 +24,7 @@ export class View {
     if (type === 'summon') { const p = cellPos(e.cell); this.pop[e.cell] = { a: 0, k: 0.35 }; add({ k: 'ring', ...p, r: 34, c: '#b08cff', life: 0.35 }); }
     if (type === 'merge' || type === 'hybrid') { const p = cellPos(e.cell); this.pop[e.cell] = { a: 0, k: 0.4 }; add({ k: 'burst', ...p, c: type === 'hybrid' ? '#e08cff' : '#fff3a0', life: 0.6 }); add({ k: 'ring', ...p, r: 46, c: '#fff3a0', life: 0.4 }); if (e.skip) add({ k: 'text', ...p, s: 'Doppelt!', c: '#a6ff7a', life: 1.2, size: 18 }); }
     if (type === 'trap') { add({ k: 'spikes', x: e.x, y: e.y, life: 0.7 }); this.shake = 0.25; }
+    if (type === 'heal') { const p = posAt(e.d); add({ k: 'ring', x: p.x, y: p.y, r: e.r, c: '#8dff9a', life: 0.5 }); add({ k: 'text', x: p.x, y: p.y - 14, s: '✚', c: '#8dff9a', life: 0.7, size: 20 }); }
     if (type === 'steal') { add({ k: 'text', x: 336, y: 80, s: '−Schatz', c: '#ff6b6b', life: 1.2, size: 18 }); this.shake = 0.35; }
   }
   draw(game, ui, dt) {
@@ -31,6 +32,7 @@ export class View {
     g.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     this.floor(g);
     if (this.shake > 0) g.translate((Math.random() - 0.5) * 7, (Math.random() - 0.5) * 7);
+    if (s.depth > 1) { g.fillStyle = `hsla(${(250 + (s.depth - 1) * 67) % 360},70%,45%,.16)`; g.fillRect(0, 0, D.W, D.H); }
     this.path(g);
     // Raster
     for (let i = 0; i < D.COLS * D.ROWS; i++) {
@@ -66,7 +68,7 @@ export class View {
   }
   chest(g, lives) {
     const x = 350, y = 34; g.lineWidth = 3; g.strokeStyle = '#1a1026';
-    for (let i = 0; i < lives; i++) { g.fillStyle = i % 2 ? '#ffd23f' : '#ffb020'; g.beginPath(); g.arc(x - 24 + (i * 11) % 50, y + 22 - (i % 3) * 5, 6, 0, 7); g.fill(); g.lineWidth = 1.5; g.stroke(); }
+    for (let i = 0; i < Math.min(lives, 15); i++) { g.fillStyle = i % 2 ? '#ffd23f' : '#ffb020'; g.beginPath(); g.arc(x - 24 + (i * 11) % 50, y + 22 - (i % 3) * 5, 6, 0, 7); g.fill(); g.lineWidth = 1.5; g.stroke(); }
     g.lineWidth = 3; g.fillStyle = '#8a4b22'; g.beginPath(); g.roundRect(x - 23, y - 18, 46, 32, [14, 14, 4, 4]); g.fill(); g.stroke();
     g.fillStyle = '#ffd23f'; g.fillRect(x - 23, y - 4, 46, 5); g.beginPath(); g.roundRect(x - 6, y - 7, 12, 13, 3); g.fill(); g.stroke();
   }
@@ -87,6 +89,7 @@ export class View {
     const idle = cell >= 0 && !reaches(u.t, cell);
     g.globalAlpha = idle ? 0.55 : 1; drawFigure(g, u.t, p.x, p.y - 4, size, sq); g.globalAlpha = 1;
     g.textAlign = 'center';
+    if (u.st > 0) { g.fillStyle = '#120b20aa'; g.beginPath(); g.moveTo(p.x, p.y); g.arc(p.x, p.y, 32, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * u.st / D.MOVE_STUN); g.fill(); g.font = '20px system-ui'; g.fillStyle = '#fff'; g.fillText('💫', p.x, p.y - 14); }
     if (idle) { g.font = '700 13px system-ui'; g.fillStyle = '#cbb8ff'; g.fillText('zZz', p.x + 22, p.y - 20); }
     g.font = '700 12px system-ui'; g.lineWidth = 3; g.strokeStyle = '#120b20'; g.fillStyle = m.hybrid ? '#f0b3ff' : '#ffe14d';
     const stars = '★'.repeat(u.lv); g.strokeText(stars, p.x, p.y + 33 * zoom); g.fillText(stars, p.x, p.y + 33 * zoom);

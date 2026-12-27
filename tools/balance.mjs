@@ -1,42 +1,58 @@
-// Spielt viele Runden automatisch: node tools/balance.mjs
-import { Game, reaches, cellPos, nearestOnPath } from '../src/sim.js';
+// Spielt viele Runden automatisch: npm run balance
+//  Teil 1: Siegchance je Spielweise auf Ebene 1 · Teil 2: Fortschritt über viele Runden mit Upgrades
+import { fork } from 'node:child_process';
+import { availableParallelism } from 'node:os';
+import { Game, newState, reaches, cellPos } from '../src/sim.js';
 import * as D from '../src/data.js';
 const rng = seed => () => { seed |= 0; seed = seed + 0x6D2B79F5 | 0; let t = Math.imul(seed ^ seed >>> 15, 1 | seed); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
-const cells = [...Array(15).keys()].sort((a, b) => score(b) - score(a));
-function score(i) { const p = cellPos(i); return p.y - (nearestOnPath(p.x, p.y).dist > 100 ? 300 : 0); }
 const bots = {
-  'nur beschwören': {},
-  'verschmelzen': { merge: 1 },
-  'mit Hybriden': { merge: 1, hybrid: 1 },
-  'Hybride+Position+Falle': { merge: 1, hybrid: 1, place: 1, trap: 1 },
-  'alles+Blutpakt': { merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'blood' },
-  'alles+Gier': { merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'greed' },
-  'alles+Zucht': { merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'wild' },
+  'nur beschwören': { think: 1 }, 'verschmelzen': { think: 1, merge: 1 },
+  'Hybride, gemütlich': { think: 2, merge: 1, hybrid: 1 }, 'Hybride+Position+Falle': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1 },
+  'alles+Blutpakt': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'blood' }, 'alles+Gier': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'greed' }, 'alles+Zucht': { think: 1, merge: 1, hybrid: 1, place: 1, trap: 1, pact: 'wild' },
 };
-for (const [name, b] of Object.entries(bots)) {
-  const waves = []; let wins = 0, time = 0, lives = 0, endless = 0; const N = 60;
-  for (let r = 0; r < N; r++) {
-    const g = new Game(undefined, undefined, rng(r + 1)), s = g.s; let t = 0, think = 0;
-    while (!s.over && t < 3600) {
-      if (s.won && !s.endless) { wins++; time += t; lives += s.lives; waves.push(10); s.endless = true; }
-      if (s.choosePact) g.pickPact(b.pact === 'blood' && s.lives <= 3 ? null : b.pact);
-      g.step(1 / 30); t += 1 / 30;
-      if ((think -= 1 / 30) > 0) continue; think = 0.7;
-      let did = false;
-      if (b.merge) for (let i = 0; i < 15 && !did; i++) for (let j = 0; j < 15 && !did; j++) {
-        const k = g.mergeKind(i, j);
-        if (k === 'level' || (k === 'hybrid' && b.hybrid)) { g.move(i, j); did = true; }
-      }
-      if (!did && b.place) {
-        const power = i => s.units[i] ? g.damage(s.units[i]) : 0;
-        outer: for (let i = 0; i < 15; i++) for (let j = i + 1; j < 15; j++)
-          if (power(cells[j]) > power(cells[i]) * 1.01 && !g.mergeKind(cells[j], cells[i])) { g.move(cells[j], cells[i]); did = true; break outer; }
-      }
-      if (!did && s.mana >= g.cost && s.units.includes(null)) g.summon();
-      if (b.trap && s.trapCd <= 0 && s.heroes.length > 3) g.trap(350, 300);
+function play(b, seed, depth = 1, up = {}) {
+  const g = new Game(newState(depth, up), undefined, rng(seed)), s = g.s; let t = 0, think = 0;
+  while (!s.over && !s.won && t < 3000) {
+    if (s.choosePact) g.pickPact(b.pact === 'blood' && s.lives <= 3 ? null : b.pact);
+    g.step(1 / 30); t += 1 / 30;
+    if ((think -= 1 / 30) > 0) continue; think = b.think;
+    let did = false;
+    if (b.merge) for (let i = 0; i < 15 && !did; i++) for (let j = 0; j < 15 && !did; j++) {
+      const k = g.mergeKind(i, j);
+      if (k === 'level' || (k === 'hybrid' && b.hybrid)) { g.move(i, j); did = true; }
     }
-    endless += s.wave; if (!s.won) waves.push(s.wave);
+    if (!did && b.place) { // stärkstes schlafendes Monster gegen schwächstes wirkungsvolles tauschen
+      const pow = i => s.units[i] ? g.damage(s.units[i]) : 0;
+      const a = [...Array(15).keys()].filter(i => s.units[i] && !reaches(s.units[i].t, i)).sort((x, y) => pow(y) - pow(x))[0];
+      const z = a === undefined ? undefined : [...Array(15).keys()].filter(i => reaches(s.units[a].t, i) && pow(i) < pow(a) && !g.mergeKind(a, i)).sort((x, y) => pow(x) - pow(y) || cellPos(y).y - cellPos(x).y)[0];
+      if (z !== undefined) { g.move(a, z); did = true; }
+    }
+    if (!did && s.mana >= g.cost && s.units.includes(null)) g.summon();
+    if (b.trap && s.trapCd <= 0 && s.heroes.length > 3) g.trap(350, 300);
   }
-  console.log(name.padEnd(24), `Sieg ${Math.round(wins / N * 100)}%`.padEnd(10), 'Ø Welle', (waves.reduce((a, c) => a + c, 0) / N).toFixed(1),
-    '| Siegzeit', wins ? (time / wins / 60).toFixed(1) + 'min' : '-', '| Restleben', wins ? (lives / wins).toFixed(1) : '-', '| Endlos bis', (endless / N).toFixed(1));
+  return { won: s.won, wave: s.wave, lives: s.lives, gold: s.gold, min: t / 60 };
+}
+const avg = (r, k) => (r.reduce((a, x) => a + x[k], 0) / r.length).toFixed(1);
+function job(name) {
+  if (name !== 'Fortschritt') {
+    const r = [...Array(24).keys()].map(i => play(bots[name], i + 1));
+    return `${name.padEnd(24)} Sieg ${Math.round(r.filter(x => x.won).length / r.length * 100)}% | Ø Welle ${avg(r, 'wave')} | ${avg(r, 'min')} min | Leben ${avg(r, 'lives')} | Gold ${avg(r, 'gold')}`;
+  }
+  let depth = 1, gold = 0; const up = { dmg: 0, mana: 0, lives: 0, raid: 0 }, log = [];
+  for (let run = 1; run <= 22; run++) {
+    const r = play(bots['Hybride+Position+Falle'], run * 77, depth, up); gold += r.gold;
+    log.push(`${run}: Ebene ${depth} Welle ${r.wave}${r.won ? ' SIEG' : ''} (${r.min.toFixed(0)} min, Schaden ${up.dmg})`);
+    if (r.won) depth++;
+    for (;;) { const id = ['dmg', 'mana', 'lives'].filter(i => up[i] < D.UPGRADES[i].max).sort((a, b) => D.upCost(a, up[a]) - D.upCost(b, up[b]))[0]; if (D.upCost(id, up[id]) > gold) break; gold -= D.upCost(id, up[id]); up[id]++; }
+  }
+  return 'Fortschritt ohne Raubzüge:\n  ' + log.join('\n  ');
+}
+if (process.send) { process.on('message', n => process.send(job(n))); } else {
+  const jobs = ['Fortschritt', ...Object.keys(bots)], out = {}; let next = 0, open = 0;
+  const all = [...jobs];
+  for (let i = 0; i < Math.min(availableParallelism(), jobs.length); i++) {
+    const c = fork(process.argv[1]); let cur; open++;
+    const feed = () => { cur = jobs[next++]; cur ? c.send(cur) : (c.disconnect(), --open || all.forEach(n => console.log(out[n]))); };
+    c.on('message', m => { out[cur] = m; feed(); }); feed();
+  }
 }

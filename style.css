@@ -23,5 +23,10 @@ footer button{min-height:62px;padding:6px}footer span{display:block}footer small
 #card h1{font-size:34px;line-height:1.1}#card h2{font-size:24px}#card p{margin:8px 0 14px;color:#d8cbf5}
 #card>button,.pact{display:block;width:100%;margin-top:10px;padding:14px;min-height:50px}
 #card .main{background:#7a3fe0;font-size:18px}
-#card>.pact{text-align:left;font-weight:500;display:flex;gap:12px;align-items:center}.pact i{font-style:normal;font-size:30px}.pact b{display:block;font-size:17px}.pact .good{color:#a6f58a}.pact .bad{color:#ff9d9d}.pact span span{display:block;font-size:14px}
+#card>.pact,#card>.row{text-align:left;font-weight:500;display:flex;gap:12px;align-items:center}.pact i,.row i{font-style:normal;font-size:30px}.pact b,.row b{display:block;font-size:17px}.good{color:#a6f58a}.bad{color:#ff9d9d}.pact span span,.row>span>span{display:block;font-size:14px}
 .book{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:14px 0}.book div{background:#1a1229;border-radius:12px;padding:6px;font-size:12px}.book canvas{width:64px;height:64px;display:block;margin:auto}
+.row>span{flex:1}.row small{color:#b7a6dc;font-weight:500}.row em{font-style:normal;font-weight:700;white-space:nowrap}
+.gold{font-size:18px;color:#ffe14d!important}
+.depth{display:flex;align-items:center;gap:10px;background:#1a1229;border-radius:16px;padding:8px;margin:10px 0}.depth div{flex:1}.depth b{font-size:22px}.depth small{display:block;color:#b7a6dc}.depth button{width:52px;height:52px;font-size:26px}
+.mon{background:#1a1229;border:2px solid transparent;border-radius:12px;padding:6px;font-size:12px;font-weight:500}.mon.on{border-color:#ffe14d;background:#4a3580}
+#card{padding:18px 16px}

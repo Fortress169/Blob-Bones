@@ -3,7 +3,7 @@ export const TITLE = 'Blob & Bones';
 export const COLS = 3, ROWS = 5, CELL = 76;
 export const W = 390, H = 520, GX = 81, GY = 48;
 export const PATH = [[40, -20], [40, 474], [350, 474], [350, 46]];
-export const MAX_LEVEL = 5, HYBRID_FROM = 3, WIN_WAVE = 10, LIVES = 10, PACT_EVERY = 3;
+export const MAX_LEVEL = 5, HYBRID_FROM = 3, WIN_WAVE = 20, LIVES = 10, PACT_EVERY = 5, MOVE_STUN = 3;
 export const LEVEL_MULT = 2.2;
 export const START_MANA = 60, SUMMON_COST = 10, SUMMON_STEP = 1;
 export const TRAP_CD = 18, TRAP_R = 62;
@@ -23,12 +23,28 @@ export const hybridOf = (a, b) => HYBRIDS.find(h => h === `${a}_${b}` || h === `
 export const HEROES = {
   knight: { name: 'Ritter', hp: 1, speed: 40, mana: 3, gold: 2, steal: 1, size: 40 },
   thief:  { name: 'Dieb', hp: 0.55, speed: 66, mana: 3, gold: 2, steal: 1, size: 36 },
+  healer: { name: 'Heiler', hp: 0.9, speed: 44, mana: 5, gold: 4, steal: 1, size: 40, heal: 0.12, healR: 85, healT: 2.5 },
   boss:   { name: 'Ritterkönig', hp: 9, speed: 27, mana: 20, gold: 25, steal: 4, size: 66 },
 };
-export const heroHp = w => 26 * Math.pow(1.42, w - 1);
+// Leben eines Ritters: steigt pro Welle und pro Dungeon-Ebene
+export const HP_WAVE = 1.26, HP_DEPTH = 1.6, GOLD_DEPTH = 1.6;
+export const heroHp = (w, depth = 1) => 26 * Math.pow(HP_WAVE, w - 1) * Math.pow(HP_DEPTH, depth - 1);
+export const goldMult = depth => Math.pow(GOLD_DEPTH, depth - 1);
+
+// Dauerhafte Upgrades für Gold
+export const UPGRADES = {
+  dmg:   { name: 'Scharfe Krallen', icon: '⚔️', cost: 50, grow: 1.17, max: 60, text: n => `+${Math.round((Math.pow(1.1, n) - 1) * 100)} % Schaden` },
+  mana:  { name: 'Manaquelle', icon: '🔮', cost: 40, grow: 1.45, max: 12, text: n => `${START_MANA + n * 10} Startmana` },
+  lives: { name: 'Dicke Schatztruhe', icon: '🧰', cost: 70, grow: 1.55, max: 10, text: n => `${LIVES + n} Schatz-Leben` },
+  raid:  { name: 'Größere Beutesäcke', icon: '🎒', cost: 60, grow: 1.35, max: 20, text: n => `+${n * 20} % Raubzug-Gold` },
+};
+export const upCost = (id, n) => Math.round(UPGRADES[id].cost * Math.pow(UPGRADES[id].grow, n));
+
+// Raubzüge: Gold pro Stunde und Monster, höchstens RAID_HOURS lang
+export const RAID_SLOTS = 3, RAID_HOURS = 8, RAID_BASE = 10, RAID_HYBRID = 22;
 
 export const PACTS = {
-  blood:  { name: 'Blutpakt', icon: '🩸', good: '+60 % Schaden', bad: '−3 Schatz-Leben' },
-  greed:  { name: 'Gierige Helden', icon: '💰', good: 'Doppeltes Gold, +50 % Mana', bad: 'Helden haben +25 % Leben' },
+  blood:  { name: 'Blutpakt', icon: '🩸', good: '+40 % Schaden', bad: '−3 Schatz-Leben' },
+  greed:  { name: 'Gierige Helden', icon: '💰', good: '+60 % Gold, +50 % Mana', bad: 'Helden haben +25 % Leben' },
   wild:   { name: 'Wilde Zucht', icon: '🧬', good: '25 % Chance: Verschmelzen überspringt eine Stufe', bad: 'Beschwören kostet +30 %' },
 };

@@ -1,6 +1,6 @@
 // Neueste Version aus dem Netz, ohne Verbindung aus dem Cache.
 const CACHE = 'blob-bones-v1';
-const CORE = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'assets/list.json', ...['main', 'data', 'sim', 'render', 'art'].map(f => `src/${f}.js`)];
+const CORE = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'assets/list.json', ...['main', 'data', 'sim', 'render', 'art', 'raid'].map(f => `src/${f}.js`)];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE))); });
 self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
 self.addEventListener('fetch', e => {
