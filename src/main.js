@@ -7,7 +7,7 @@ import { waveGoals, listGoals, readyGoals, claim } from './goals.js';
 import { icon, loadIcons } from './icons.js';
 import { drawScene } from './scene.js';
 import { VW, VH } from './proj.js';
-import { loadSprites, drawFigure, warm } from './art.js';
+import { loadSprites, drawFigure, warm, renew } from './art.js';
 
 const $ = id => document.getElementById(id), KEY = 'blob-bones';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
@@ -401,7 +401,9 @@ for (const e of document.querySelectorAll('[data-i]')) e.outerHTML = icon(e.data
 const lastSeen = saved.meta ? saved.meta.seen ?? saved.meta.raid?.since ?? Date.now() : Date.now();
 settleLab(meta);
 // Schrift abwarten (auch für die Zahlen im Spielfeld), aber höchstens kurz
-await Promise.all([loadSprites(), Promise.race([document.fonts.load('40px Titan'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
+// Bild kam erst nach dem Start an: Figur oder Spielfeld neu zeichnen
+function arrived(id) { if (id === 'dungeon') view.bgDepth = 0; else renew(id); if (shown === 'home') paintScene(); }
+await Promise.all([loadSprites(arrived), Promise.race([document.fonts.load('40px Titan'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
 document.body.classList.remove('load');
 Object.keys(D.MONSTERS).forEach((k, i) => setTimeout(() => warm(k), 300 + i * 60));
 buildPowers(); place(); sync(); welcome(lastSeen); requestAnimationFrame(frame);

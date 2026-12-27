@@ -1,13 +1,13 @@
 // Neueste Version aus dem Netz, ohne Verbindung aus dem Cache.
-const CACHE = 'blob-bones-v3';
+const CACHE = 'blob-bones-v4';
 const CORE = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'assets/sprites/sprites.json', 'assets/sprites/fire_sheet.webp', 'assets/sprites/fire_sheet.json', ...['background', 'chest', 'slime', 'skeleton', 'bat', 'mushroom', 'hero_knight', 'hero_thief', 'hero_healer', 'hero_boss'].map(f => `assets/sprites/${f}.webp`), 'fonts/titan-one.woff2', 'fonts/nunito.woff2', ...['main', 'data', 'sim', 'render', 'art', 'raid', 'lab', 'fx', 'sprites', 'proj', 'hits', 'goals', 'icons', 'world', 'toon', 'scene'].map(f => `src/${f}.js`)];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE))); });
-self.addEventListener('activate', e => e.waitUntil(self.clients.claim()));
+self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(n => n.startsWith('blob-bones-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith((async () => {
-    const c = await caches.open(CACHE);
-    try { const r = await fetch(e.request.url, { cache: 'no-cache' }); if (r.ok) c.put(e.request, r.clone()); return r; }
-    catch { return (await c.match(e.request, { ignoreSearch: true })) || Response.error(); }
+    const c = await caches.open(CACHE), url = e.request.url.split('?')[0], old = () => c.match(url, { ignoreSearch: true });
+    try { const r = await fetch(e.request.url, { cache: 'no-cache' }); if (r.ok) { c.put(url, r.clone()).catch(() => {}); return r; } return (await old()) || r; }
+    catch { return (await old()) || Response.error(); }
   })());
 });

@@ -110,4 +110,6 @@ export function drawFigure(g, key, x, y, size, squash = 0, white = 0, row = 'idl
   if (white > 0.02) { const a = g.globalAlpha; g.globalAlpha = a * Math.min(1, white); g.drawImage(p.w, l, t, w, h); g.globalAlpha = a; }
 }
 // Alle Posen einer Figur vorab zeichnen, damit im Kampf nichts nachgeladen wird
+// Nachgeladenes Bild ersetzt die Platzhalterfigur
+export function renew(key) { for (const id in cache) if (id.startsWith(key)) delete cache[id]; warm(key); }
 export function warm(key) { const s = spriteOf(key); if (!s?.rows) return void sprite(key, 'idle', 0); for (const [row, list] of Object.entries(s.rows)) for (let i = 0; i < list.length; i++) sprite(key, row, i); }

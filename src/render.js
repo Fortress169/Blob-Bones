@@ -119,7 +119,7 @@ export class View {
     const g = this.bg.getContext('2d', { alpha: false }); g.setTransform(this.scale, 0, 0, this.scale, 0, 0); g.globalAlpha = 1;
     // Die Welt wird einmal für den ganzen Bildschirm gemalt und dann ins Spielfeld kopiert. Das Spielfeld bleibt so
     // deckend, und eine kleinere Auflösung mitten im Kampf kostet nur eine Kopie.
-    const w = this.wall.getBoundingClientRect(), f = this.c.getBoundingClientRect(), key = [depth, w.width, w.height, f.left, f.top, f.width].join();
+    const w = this.wall.getBoundingClientRect(), f = this.c.getBoundingClientRect(), key = [depth, w.width, w.height, f.left, f.top, f.width, !!background()].join();
     if (this.wallKey !== key) { paintWorld(this.wall, this.c, depth, background()); this.wallKey = key; }
     const r = this.wall.width / w.width; g.imageSmoothingQuality = 'high'; g.drawImage(this.wall, (f.left - w.left) * r, (f.top - w.top) * r, f.width * r, f.height * r, 0, 0, VW, VH); this.bgDepth = depth;
   }

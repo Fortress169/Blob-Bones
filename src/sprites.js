@@ -12,16 +12,26 @@ export const ASSETS = {
 };
 const MAX = 512, sprites = {};
 const NONE = { shadow: 1 };
-const image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = src; });
+const image = src => new Promise((ok, no) => { const i = new Image(); i.onload = () => i.width ? ok(i) : no(); i.onerror = no; i.src = src; });
+const wait = ms => new Promise(r => setTimeout(r, ms));
+// Handynetz verschluckt manchmal eine Datei: beim Start zweimal nachfassen, danach im Hintergrund weiter versuchen
+const LATER = [1000, 2000, 3000, 5000, 10000, 20000, 40000];
+const grab = async (a, n) => { const q = n ? `?${n}` : ''; try { return await image(`${DIR}${a}.webp${q}`); } catch { return image(`${DIR}${a}.png${q}`); } };
 const num = (v, lo, hi, or) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : or;
 
-export async function loadSprites() {
-  let cfg; try { cfg = await (await fetch(DIR + 'sprites.json')).json(); } catch { return; }
+async function load(id, a, cfg, sheets, n) {
+  const tune = cfg.tune?.[a] || {}; if (sheets.has(a)) { sprites[id] = await sheet(a, tune, n); return; }
+  const i = await grab(a, n); sprites[id] = id === 'dungeon' ? { img: i } : prepare(i, tune);
+}
+// late(id) meldet Bilder, die erst nach dem Start angekommen sind
+export async function loadSprites(late = () => {}) {
+  let cfg; for (let n = 0; n < 3 && !cfg; n++) try { if (n) await wait(300 * n); const r = await fetch(DIR + 'sprites.json'); cfg = r.ok ? await r.json() : null; } catch { if (n === 2) return; }
+  if (!cfg) return;
   const active = new Set(cfg.active || []), sheets = new Set(cfg.sheets || []);
   await Promise.all(Object.entries(ASSETS).filter(([, a]) => active.has(a) || sheets.has(a)).map(async ([id, a]) => {
-    if (sheets.has(a)) try { sprites[id] = await sheet(a, cfg.tune?.[a] || {}); return; } catch { console.warn(`Sprite-Bogen fehlt oder ist kaputt: ${DIR}${a}_sheet`); if (!active.has(a)) return; }
-    try { const i = await image(`${DIR}${a}.webp`).catch(() => image(`${DIR}${a}.png`)); sprites[id] = id === 'dungeon' ? { img: i } : prepare(i, cfg.tune?.[a] || {}); }
-    catch { console.warn(`Sprite fehlt oder ist kaputt: ${DIR}${a}.png`); }
+    for (let n = 0; n < 3; n++) try { if (n) await wait(250 * n); await load(id, a, cfg, sheets, n); return; } catch {}
+    console.warn(`Sprite fehlt oder ist kaputt: ${DIR}${a}${sheets.has(a) ? '_sheet' : ''}`);
+    (async () => { for (let n = 0; n < LATER.length; n++) { await wait(LATER[n]); try { await load(id, a, cfg, sheets, n + 3); return late(id); } catch {} } })();
   }));
 }
 export const spriteOf = id => sprites[id];
@@ -49,8 +59,9 @@ function prepare(i, tune) {
 export function paintSprite(g, s, foot, unit) { const w = s.w * unit, h = s.h * unit; g.imageSmoothingQuality = 'high'; g.drawImage(s.img, s.sx, s.sy, s.sw, s.sh, -w / 2, foot - h + s.y * unit, w, h); }
 
 // Animationsbogen: rows.idle[i] = [x, y, Breite, Höhe, Abstand zur Fußmitte x, y]
-async function sheet(a, tune) {
-  const [i, m] = await Promise.all([image(`${DIR}${a}_sheet.webp`), fetch(`${DIR}${a}_sheet.json`).then(r => r.json())]);
+async function sheet(a, tune, n) {
+  const q = n ? `?${n}` : '';
+  const [i, m] = await Promise.all([image(`${DIR}${a}_sheet.webp${q}`), fetch(`${DIR}${a}_sheet.json${q}`).then(r => r.json())]);
   if (!m.unit || !m.frames?.idle?.length) throw new Error('leer');
   const size = num(tune.size, 0.5, 1.25, 1);
   return { img: i, rows: m.frames, stills: !!m.stills, k: size / m.unit, y: num(tune.y, -0.3, 0.3, 0), shadow: num(tune.shadow, 0, 2, size) };
