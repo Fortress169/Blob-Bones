@@ -1,5 +1,6 @@
 // Lädt Bilder aus assets/. Fehlt eins, wird die gezeichnete Platzhalterfigur benutzt.
 import { MONSTERS, HEROES } from './data.js';
+import { INK, toon, shine } from './toon.js';
 const img = {};
 const files = {
   ...Object.fromEntries(Object.keys(MONSTERS).map(k => [k, k])),
@@ -35,15 +36,11 @@ function cutout(i) {
 }
 export const background = () => img.dungeon;
 
-const INK = '#1a1026';
-function shape(g, fill, fn) {
-  g.beginPath(); fn(g); g.closePath();
-  g.fillStyle = fill; g.fill(); g.lineWidth = 5; g.strokeStyle = INK; g.lineJoin = 'round'; g.stroke();
-}
+const shape = (g, fill, fn) => toon(g, fill, fn);
 const eyes = (g, x, y, r = 9, glow) => {
   for (const s of [-1, 1]) {
     g.beginPath(); g.arc(x + s * r * 1.25, y, r, 0, 7); g.fillStyle = glow || '#fff'; g.fill(); g.lineWidth = 3; g.strokeStyle = INK; g.stroke();
-    g.beginPath(); g.arc(x + s * r * 1.05, y + 1, r * 0.45, 0, 7); g.fillStyle = INK; g.fill();
+    g.beginPath(); g.arc(x + s * r * 1.02, y + 1, r * 0.55, 0, 7); g.fillStyle = INK; g.fill(); shine(g, x + s * r * 1.02 - r * 0.2, y - r * 0.18, r * 0.24, r * 0.24, 0, 1);
   }
 };
 const grin = (g, x, y, w) => { g.beginPath(); g.arc(x, y, w, 0.15, Math.PI - 0.15); g.lineWidth = 4; g.strokeStyle = INK; g.lineCap = 'round'; g.stroke(); };
@@ -63,7 +60,7 @@ const wings = (g, c) => { for (const s of [-1, 1]) shape(g, c, g => { g.moveTo(s
 const fangs = (g, y) => { g.fillStyle = '#fff'; g.strokeStyle = INK; g.lineWidth = 2.5; for (const s of [-1, 1]) { g.beginPath(); g.moveTo(s * 9, y); g.lineTo(s * 5, y + 9); g.lineTo(s * 1.5, y); g.closePath(); g.fill(); g.stroke(); } };
 const cap = (g, c, dot) => { shape(g, c, g => { g.moveTo(-44, 2); g.bezierCurveTo(-44, -56, 44, -56, 44, 2); g.quadraticCurveTo(0, 12, -44, 2); }); g.fillStyle = dot; for (const [x, y, r] of [[-20, -16, 7], [6, -28, 8], [26, -10, 6]]) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); } };
 const draw = {
-  slime(g) { shape(g, '#6fd04a', blob); g.fillStyle = '#ffffff66'; g.beginPath(); g.ellipse(-17, -22, 9, 5, -0.6, 0, 7); g.arc(24, 14, 5, 0, 7); g.arc(-26, 20, 3.5, 0, 7); g.fill(); eyes(g, 0, -4); grin(g, 0, 10, 13); },
+  slime(g) { shape(g, '#6fd04a', blob); shine(g, -18, -23, 9, 5, -0.7, 0.8); g.fillStyle = '#ffffff66'; g.beginPath(); g.arc(24, 14, 5, 0, 7); g.arc(-26, 20, 3.5, 0, 7); g.fill(); eyes(g, 0, -4); grin(g, 0, 10, 13); },
   fire(g) { shape(g, '#ff8a24', g => flame(g)); g.save(); g.translate(0, 12); g.beginPath(); flame(g, 0.62); g.fillStyle = '#ffd84a'; g.fill(); g.restore(); eyes(g, 0, 10, 8); grin(g, 0, 22, 9); },
   skeleton(g) { sword(g, '#b98a5e'); shape(g, '#e2dcc4', g => g.roundRect(-14, 14, 28, 26, 6)); g.lineWidth = 3; g.beginPath(); for (const y of [22, 30]) { g.moveTo(-9, y); g.lineTo(9, y); } g.stroke(); skull(g); },
   slime_fire(g) { shape(g, '#ff6a1e', blob); for (const [x, y, r] of [[-26, 14, 12], [27, 16, 11], [-14, -26, 9], [18, -24, 10]]) shape(g, '#4a2a35', g => { g.moveTo(x - r, y); g.lineTo(x - r / 3, y - r); g.lineTo(x + r, y - r / 3); g.lineTo(x + r / 2, y + r); }); eyes(g, 0, -4, 9, '#fff3a0'); grin(g, 0, 10, 13); },
@@ -84,13 +81,20 @@ const draw = {
   healer(g) { shape(g, '#f4f1e4', g => { g.moveTo(-14, 0); g.lineTo(-28, 40); g.lineTo(28, 40); g.lineTo(14, 0); }); g.fillStyle = '#3fbf6a'; g.fillRect(-4, 14, 8, 20); g.fillRect(-10, 20, 20, 8); shape(g, '#f0c39c', g => g.arc(0, -14, 20, 0, 7)); shape(g, '#f4f1e4', g => { g.moveTo(-22, -20); g.lineTo(0, -56); g.lineTo(22, -20); }); eyes(g, 0, -10, 6); },
   boss(g) { shape(g, '#a32c4a', g => { g.moveTo(-20, 0); g.lineTo(-44, 42); g.lineTo(44, 42); g.lineTo(20, 0); }); shape(g, '#d9a92e', g => g.roundRect(-24, 2, 48, 38, 10)); shape(g, '#eef3f8', g => g.arc(0, -12, 25, 0, 7)); g.fillStyle = INK; g.fillRect(-17, -16, 34, 10); g.fillStyle = '#ff4d4d'; g.fillRect(-10, -14, 7, 5); g.fillRect(5, -14, 7, 5); shape(g, '#ffd23f', g => { g.moveTo(-24, -28); g.lineTo(-26, -54); g.lineTo(-12, -40); g.lineTo(0, -58); g.lineTo(12, -40); g.lineTo(26, -54); g.lineTo(24, -28); }); },
 };
+// Glanzpunkte je Figur: x, y, Breite, Höhe, Drehung, Deckkraft
+const HEAD = [-11, -31, 7, 3, -0.5, 0.9], BODY = [-20, -22, 9, 5, -0.7, 0.75], CAP = [-14, -33, 11, 3.5, -0.35, 0.8];
+const GLOSS = {
+  fire: [[-24, 8, 3, 9, 0.2, 0.7]], skeleton: [HEAD], slime_fire: [[2, -31, 7, 3, 0, 0.75]], slime_skeleton: [BODY, [-29, 4, 3, 7, 0.2, 0.6]], fire_skeleton: [HEAD], bat: [[-10, -24, 6, 3, -0.5, 0.8]],
+  mushroom: [CAP], slime_bat: [[-13, -21, 6, 3.5, -0.6, 0.8]], slime_mushroom: [[-12, -34, 8, 2.500, -0.3, 0.8], [-31, 16, 3, 7, 0.2, 0.6]], fire_bat: [[-16, 6, 2.500, 7, 0.2, 0.7]], fire_mushroom: [CAP], skeleton_bat: [HEAD],
+  skeleton_mushroom: [[-12, -36, 8, 2.500, -0.3, 0.8]], bat_mushroom: [[-34, -24, 6, 3, -0.5, 0.7], [22, -26, 6, 3, -0.5, 0.7]], minion: [HEAD], knight: [HEAD, [-32, 2, 3, 6, 0.3, 0.7]], thief: [[-8, -34, 6, 3, -0.6, 0.6]], healer: [[-7, -38, 2.500, 7, 0.5, 0.8]], boss: [[-10, -29, 6, 2.500, -0.4, 0.9]],
+};
 // Jede Figur wird einmal groß gerendert (normal und ganz in Weiß) und danach nur noch kopiert
 const BOX = 136, RES = 2, cache = {};
 function sprite(key) {
   if (cache[key]) return cache[key];
   const [c, w] = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = c.height = BOX * RES; return c; });
   const g = c.getContext('2d'); g.scale(RES, RES); g.translate(BOX / 2, BOX / 2);
-  if (img[key]) g.drawImage(img[key], -52, -52, 104, 104); else draw[key](g);
+  if (img[key]) g.drawImage(img[key], -52, -52, 104, 104); else { draw[key](g); for (const s of GLOSS[key] || []) shine(g, ...s); }
   const h = w.getContext('2d'); h.drawImage(c, 0, 0); h.globalCompositeOperation = 'source-in'; h.fillStyle = '#fff'; h.fillRect(0, 0, w.width, w.height);
   return cache[key] = { c, w };
 }

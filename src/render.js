@@ -220,7 +220,7 @@ export class View {
   }
   unitInfo(g, u, x, y, cell, zoom = 1) {
     if (u.st > 0) { g.fillStyle = '#120b20aa'; g.beginPath(); g.moveTo(x, y); g.arc(x, y, 32, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * u.st / D.MOVE_STUN); g.fill(); this.dizzy(g, x, y - 10); }
-    if (cell >= 0 && !reaches(u.t, cell)) { g.font = '14px Lilita, system-ui'; g.textAlign = 'center'; g.fillStyle = '#cbb8ff'; g.fillText('zZz', x + 22, y - 20); }
+    if (cell >= 0 && !reaches(u.t, cell)) { g.font = '14px Titan, system-ui'; g.textAlign = 'center'; g.fillStyle = '#cbb8ff'; g.fillText('zZz', x + 22, y - 20); }
     label(g, '★★★★★'.slice(0, u.lv), x, y + 33 * zoom, 12, D.MONSTERS[u.t].hybrid ? '#f0b3ff' : '#ffe14d');
   }
   dizzy(g, x, y) { for (let i = 0; i < 3; i++) { const a = this.t * 5 + i * 2.1; label(g, '★', x + Math.cos(a) * 13, y + Math.sin(a) * 4, 12, '#ffe14d'); } }
@@ -244,7 +244,7 @@ export class View {
       const x = Math.max(20, Math.min(D.W - 20, f.x + f.dx * out)), y = Math.max(14, f.y - f.rise * out);
       g.globalAlpha = t < 0.6 ? 1 : (1 - t) / 0.4;
       if (!f.plain) label(g, f.s, x, y, size, f.c);
-      else { g.font = `${Math.round(size)}px Lilita, system-ui`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#120b20'; g.strokeText(f.s, x, y); g.fillStyle = f.c; g.fillText(f.s, x, y); }
+      else { g.font = `${Math.round(size)}px Titan, system-ui`; g.textAlign = 'center'; g.lineWidth = 3; g.strokeStyle = '#120b20'; g.strokeText(f.s, x, y); g.fillStyle = f.c; g.fillText(f.s, x, y); }
     });
     g.globalAlpha = 1;
   }

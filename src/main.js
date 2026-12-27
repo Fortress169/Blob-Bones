@@ -4,7 +4,7 @@ import { View, short } from './render.js';
 import { raidRate, settleRaid, collectRaid } from './raid.js';
 import { labCost, labTime, slotCost, raidHours, maxSpeed, startJob, settleLab } from './lab.js';
 import { waveGoals, listGoals, readyGoals, claim } from './goals.js';
-import { icon } from './icons.js';
+import { icon, loadIcons } from './icons.js';
 import { drawScene } from './scene.js';
 import { loadArt, drawFigure } from './art.js';
 
@@ -47,7 +47,7 @@ function overlay(name, html, wire = {}, kind = 'modal') {
   });
   for (const c of card.querySelectorAll('canvas[data-m]')) {
     c.width = c.height = 320; const g = c.getContext('2d'); g.scale(320 / 108, 320 / 108); drawFigure(g, c.dataset.m, 54, 54, 90);
-    if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#4b3b68'; g.fillRect(0, 0, 108, 108); }
+    if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#6a5792'; g.fillRect(0, 0, 108, 108); }
   }
 }
 // Bausteine
@@ -58,7 +58,8 @@ const badge = n => n ? `<span class="badge">${n === true ? '!' : n}</span>` : ''
 const prize = (g, sep = ' ') => [g.gold && `${icon('coin', 16)}${short(g.gold)}`, g.shards && `${icon('shard', 16)}${g.shards}`].filter(Boolean).join(sep);
 const TINT = { dmg: '#ea4d52', mana: '#3f8dff', lives: '#74d133', raid: '#e29a3a', hole: '#cbb2ff', rush: '#74d133', time: '#59d3f7', auto: '#59d3f7', speed: '#8c5cf0', brood: '#8c5cf0', luck: '#f8eed8', cd: '#74d133', trap: '#ea4d52', blood: '#ffd0d0', greed: '#74d133', wild: '#cbb2ff' };
 const tile = (id, lv) => `<div class="tile" style="--t:${TINT[id]}">${icon(id, 36)}${lv === undefined ? '' : `<span class="lv">Stufe ${lv}</span>`}</div>`;
-const row = (id, name, n, desc, now, next, right) => `<div class="card row">${tile(id, n)}<div><b>${name}</b>${desc ? `<p>${desc}</p>` : ''}<p class="now">${now}${next ? ` <em>→ ${next}</em>` : ''}</p></div>${right}</div>`;
+const row = (id, name, n, desc, now, next, right) => `<div class="card row">${tile(id, n)}<div><b>${name}</b>${desc ? `<p>${desc}</p>` : ''}<p class="now">${nb(now)}${next ? ` <em>→ ${nb(next)}</em>` : ''}</p></div>${right}</div>`;
+const nb = t => t.replace(/ %/g, '\u00a0%'); // Zahl und Prozent bleiben zusammen
 const DONE = '<span class="max">Max</span>';
 const buy = (id, kind, cost, ok, extra = '') => btn(id, `${icon(kind, 20)}${short(cost)}${extra}`, ok ? 'go' : 'off');
 const span = ms => { const m = Math.ceil(ms / 60e3); return ms < 60e3 ? `${Math.max(1, Math.ceil(ms / 1000))} Sek.` : m < 60 ? `${m} Min.` : `${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}`; };
@@ -88,7 +89,7 @@ function screen(name, title, body, wire, cls = '') {
 
 const monster = (k, on, tag, sub) => { const m = D.MONSTERS[k]; return `<${tag ? `button data-a="${tag}" aria-pressed="${on}"` : 'div'} class="mon${on ? ' on' : ''}" style="--t:${m.color}"><div class="pic">${pic(k)}</div><b>${m.name}</b>${sub || ''}${on ? `<span class="tick">${icon('check', 18)}</span>` : ''}</${tag ? 'button' : 'div'}>`; };
 const unknown = (k, sub = '') => `<div class="mon un"><div class="pic">${pic(k, true)}</div><b>???</b>${sub}</div>`;
-const recipe = k => { const [a, b] = k.split('_'); return `<div class="recipe">${pic(a)}+${pic(b)}</div>`; };
+const recipe = k => { const [a, b] = k.split('_'); const half = x => `<span style="--t:${D.MONSTERS[x].color}">${pic(x)}</span>`; return `<div class="recipe">${half(a)}+${half(b)}</div>`; };
 const bookHtml = () => `<h3>Hybride <small>${meta.found.length} von ${D.HYBRIDS.length} entdeckt</small></h3><p>Zieh zwei verschiedene Monster ab ★★★ aufeinander.</p><div class="grid">${D.HYBRIDS.map(k => meta.found.includes(k) ? monster(k, false, '', `<small>${D.MONSTERS[k].desc}</small>${recipe(k)}`) : unknown(k, recipe(k))).join('')}</div>`;
 
 const pages = {
@@ -114,7 +115,7 @@ const pages = {
       if (i < l.slots) return '<div class="slot">Platz<br>frei</div>';
       return i === l.slots ? `<button class="slot" data-a="slot">${icon('lock', 28)}<span>${icon('coin', 16)} ${short(c)}</span></button>` : `<div class="slot" style="opacity:.5">${icon('lock', 28)}</div>`;
     }).join('');
-    screen('lab', 'Labor', `${news.length ? `<h3>Fertig: ${news.join(', ')}</h3>` : ''}<div class="slots">${slots}</div>${html}<p>Forschung läuft weiter, wenn das Spiel zu ist. Tempo, Auto und Raubzüge gelten sofort, der Rest ab der nächsten Runde.</p>`, wire);
+    screen('lab', 'Labor', `${news.length ? `<h3>Fertig: ${news.join(', ')}</h3>` : ''}<section class="frame"><div class="tray"><div class="slots">${slots}</div></div>${html}</section><p>Forschung läuft weiter, wenn das Spiel zu ist. Tempo, Auto und Raubzüge gelten sofort, der Rest ab der nächsten Runde.</p>`, wire);
     labTick();
   },
   team() {
@@ -153,7 +154,7 @@ const pages = {
       return monster(k, on, k, `<small>${D.MONSTERS[k].hybrid ? D.RAID_HYBRID : D.RAID_BASE} Beute</small>`);
     }).join('');
     const slots = Array.from({ length: D.RAID_SLOTS }, (_, i) => r.team[i] ? `<div class="slot fill">${pic(r.team[i])}</div>` : '<div class="slot">Platz<br>frei</div>').join('');
-    screen('raid', 'Raubzug', `<div class="panel"><div class="slots three">${slots}</div><div class="bar"><i id="raidBar"></i></div><p><b>${short(raidRate(meta))}</b> Gold pro Stunde · <span id="raidT"></span></p>${btn('collect', '', 'pay')}</div><h3>Wer zieht los? <small>${r.team.length} von ${D.RAID_SLOTS}</small></h3><p>Sie plündern bis zu ${raidHours(meta)} Stunden, auch wenn das Spiel zu ist. In deinen Runden fehlen sie nicht.</p><div class="grid">${cells}</div>`, wire);
+    screen('raid', 'Raubzug', `<section class="frame"><div class="tray"><div class="slots three">${slots}</div><div class="bar"><i id="raidBar"></i></div><p><b>${short(raidRate(meta))}</b> Gold pro Stunde · <span id="raidT"></span></p>${btn('collect', '', 'pay')}</div><h3>Wer zieht los? <small>${r.team.length} von ${D.RAID_SLOTS}</small></h3><p>Sie plündern bis zu ${raidHours(meta)} Stunden, auch wenn das Spiel zu ist. In deinen Runden fehlen sie nicht.</p><div class="grid">${cells}</div></section>`, wire);
     raidTick();
   },
   book: () => screen('book', 'Monsterbuch', bookHtml(), {}),
@@ -192,7 +193,7 @@ function sync() {
   if (s.won && !s.endless) return overlay('won', `<h2>Ebene ${s.depth} geschafft!</h2><div class="rays">${icon('trophy', 120)}</div><p>Ebene ${s.depth + 1} ist offen: stärkere Helden, mehr Gold. Oder du sammelst hier im Endlosmodus weiter.</p>${btn('end', 'Beute sichern', 'go xl')}${btn('more', 'Endlos weiter')}`, { more: () => { s.endless = true; }, end: () => { finish(); toMenu(); } });
   if (s.choosePact) {
     const wire = { none: () => game.pickPact(null) }; for (const id in D.PACTS) wire[id] = () => game.pickPact(id);
-    return overlay('pact', `<h2>Dunkler Pakt</h2><p>Gilt bis zum Ende der Runde.</p>${Object.entries(D.PACTS).filter(([id]) => id !== 'blood' || s.lives > 3).map(([id, p]) => `<button class="pact" data-a="${id}">${tile(id)}<span><b>${p.name}${s.pacts[id] ? ` (${s.pacts[id]}×)` : ''}</b><span class="good">${p.good}</span><span class="bad">${p.bad}</span></span></button>`).join('')}${btn('none', 'Kein Pakt')}`, wire);
+    return overlay('pact', `<h2>Dunkler Pakt</h2><p>Gilt bis zum Ende der Runde.</p>${Object.entries(D.PACTS).filter(([id]) => id !== 'blood' || s.lives > 3).map(([id, p]) => `<button class="pact" data-a="${id}">${tile(id)}<span><b>${p.name}${s.pacts[id] ? ` (${s.pacts[id]}×)` : ''}</b><span class="good">${nb(p.good)}</span><span class="bad">${nb(p.bad)}</span></span></button>`).join('')}${btn('none', 'Kein Pakt')}`, wire);
   }
   overlay(null);
 }
@@ -289,9 +290,10 @@ function frame(now) {
   if (!shown || $('overlay').className.startsWith('modal')) view.draw(game, ui, shown ? 0 : dt); // ganze Seiten verdecken das Spielfeld
   hud(); requestAnimationFrame(frame);
 }
+loadIcons();
 for (const e of document.querySelectorAll('[data-i]')) e.outerHTML = icon(e.dataset.i, { chest: 26, coin: 26, trap: 28, next: 24, mana: 20 }[e.dataset.i] || 20);
 settleLab(meta);
 // Schrift abwarten (auch für die Zahlen im Spielfeld), aber höchstens kurz
-await Promise.all([loadArt(), Promise.race([document.fonts.load('40px Lilita'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
+await Promise.all([loadArt(), Promise.race([document.fonts.load('40px Titan'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
 buildPowers(); place(); requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
