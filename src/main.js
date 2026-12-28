@@ -6,7 +6,7 @@ import { labCost, labTime, labSlots, slotCost, raidHours, maxSpeed, startJob, se
 import { waveGoals, listGoals, readyGoals, claim } from './goals.js';
 import { newBrood, broodNeed, broodCost, broodTime, broodStop, startBrood, settleBrood, jobsOf, xpFor, earnXp, useForms, form, mon, trained } from './brood.js';
 import { rollChest, openChest, hurry, TIERS } from './loot.js';
-import { WORLDS, REALM, slots, MORE, STARS, world, owned, stars, wear } from './worlds.js';
+import { WORLDS, REALMS, realmOf, slots, MORE, STARS, world, owned, stars, wear } from './worlds.js';
 import { PARTS, HEART, bone as grew, DIG_FROM, SHORT, PATHS, newDig, deepest, level, most, boneCost, isOpen, grown, awake as risen, canGrow, anyGrow, grow, sideOf, perks, digGain, dig } from './dig.js';
 import { PAGES, FULL, FIND, SHINE, has as inBook, canShine, shines, count, bonus, bookPerks } from './book.js';
 import { icon, loadIcons } from './icons.js';
@@ -117,7 +117,7 @@ const money = (kind, n) => `<div class="chip">${icon(kind, 30)}<span>${short(Mat
 const badge = n => n ? `<span class="badge">${n === true ? '!' : n}</span>` : '';
 const prize = (g, sep = ' ') => [g.gold && `${icon('coin', 16)}${short(g.gold)}`, g.shards && `${icon('shard', 16)}${g.shards}`, g.glut && `${icon('glut', 16)}${g.glut}`, g.slot && `${icon('relic10', 16)}Relikt-Platz`].filter(Boolean).join(sep);
 const TINT = { dmg: '#e2504a', mana: '#3f8df0', lives: '#e29a3a', raid: '#e29a3a', hole: '#8fa3b4', rush: '#6fc93a', time: '#4ab8dc', hail: '#c99bff', auto: '#4ab8dc', speed: '#f08a2e', brood: '#6fc93a', luck: '#e8dcb8', cd: '#6fc93a', trap: '#e2504a', blood: '#e89a94', greed: '#e8b83a', wild: '#6fc93a' };
-const RELIC = ['#8a6a4a', '#a8481e', '#5c6b8c', '#7a5a1c', '#2f6b45', '#2c6f78', '#7a3030', '#5d4a78', '#2a5f92', '#8c6a10'];
+const RELIC = ['#8a6a4a', '#a8481e', '#5c6b8c', '#7a5a1c', '#2f6b45', '#2c6f78', '#7a3030', '#5d4a78', '#2a5f92', '#8c6a10', '#8a7a5a', '#a8641e', '#a8761e', '#8c7a1e', '#8a3a30', '#6a5040', '#2c7a78', '#2a6a9a', '#a04a24', '#8a3a3a'];
 const tile = (id, lv) => `<div class="tile" style="--t:${TINT[id]}">${icon(id, 36)}${lv === undefined ? '' : `<span class="lv">Stufe ${lv}</span>`}</div>`;
 // Kachel im Ausbau: Bild und Stufe oben, darunter Name, Wirkung und Knopf
 
@@ -384,11 +384,12 @@ const pages = {
   },
   // Weltkarte: gemalter Weg, jede Plattform ist eine Welt
   map() {
-    const w = world(pick), best = meta.bests[pick] || 0, wire = { ...tabWire(), new: fresh, home: () => { page = null; }, deeper: () => { pick = meta.depth; } }, next = Math.min(meta.depth, WORLDS.length);
-    const spots = WORLDS.map((v, i) => { const n = i + 1, shut = n > meta.depth, on = n === pick; wire['world-' + n] = () => { if (shut) toast(`Schaffe erst Welt ${meta.depth}!`); else pick = n; };
+    const w = world(pick), best = meta.bests[pick] || 0, wire = { ...tabWire(), new: fresh, home: () => { page = null; }, deeper: () => { pick = meta.depth; } }, next = Math.min(meta.depth, WORLDS.length), R = realmOf(pick), first = R * 10, last = first + 10;
+    const parts = REALMS.map((r, i) => { const shut = meta.depth <= i * 10; wire['realm-' + i] = () => { if (shut) toast(`Schaffe erst Welt ${i * 10}!`); else if (i !== R) pick = Math.min(meta.depth, i * 10 + 10); }; return `<button data-a="realm-${i}" class="${i === R ? 'on' : ''}"${i === R ? ' aria-current="page"' : ''}>${shut ? icon('lock', 16) : ''}${r.name}</button>`; }).join('');
+    const spots = WORLDS.slice(first, last).map((v, i) => { const n = first + i + 1, shut = n > meta.depth, on = n === pick; wire['world-' + n] = () => { if (shut) toast(`Schaffe erst Welt ${meta.depth}!`); else pick = n; };
       return `<button data-a="world-${n}" class="isle${shut ? ' shut' : n < meta.depth ? ' done' : ' now'}${on ? ' on' : ''}" style="left:${v.x}%;top:${v.y}%" aria-label="Welt ${n}: ${v.name}${shut ? ', noch zu' : ''}"${on ? ' aria-current="true"' : ''}>${on ? pic(meta.team[0]) : ''}<b>${shut ? icon('lock', 22) : n}</b>${n < meta.depth ? `<span>${STARS.map((_, j) => `<i class="${j < Math.max(1, stars(meta, n)) ? '' : 'no'}">${icon('star', 15)}</i>`).join('')}</span>` : ''}</button>`; }).join('');
     const mine = owned(meta).includes(pick), goal = STARS.find(x => x > D.WIN_WAVE && best < x);
-    overlay('map', `${head('home', REALM, money('coin', meta.gold), 'home')}<div class="body atlas"><div class="chart"><img src="assets/sprites/map_1.webp" alt="" decoding="sync"><i class="fog" style="height:${next < WORLDS.length ? WORLDS[next].y + 1 : 0}%"></i>${spots}</div></div>
+    overlay('map', `${head('home', 'Karte', money('coin', meta.gold), 'home')}<div class="rooms" style="--n:${REALMS.length}">${parts}</div><div class="body atlas"><div class="chart"><img src="assets/sprites/${REALMS[R].map}.webp" alt="" decoding="sync"><i class="fog" style="height:${next < last && next < WORLDS.length ? WORLDS[next].y + 1 : 0}%"></i>${spots}</div></div>
       <div class="gatebar plan"><div class="about2 foe"><i class="pic">${figure(bossLook(pick))}</i><b>Welt ${pick}: ${w.name}</b><small>Boss: ${w.boss}${best ? ` · Bestwert ${best}` : ''}${mine && goal ? ` · Stern: Welle ${goal}` : ''}</small><p>${nb(w.rule)}${pick === meta.depth && pick < meta.top ? ` <em>Abkürzung: Hier reicht Welle ${SHORT}.</em>` : ''}</p></div>
       ${w.relic ? `<div class="prize${mine ? ' mine' : ''}">${icon('relic' + pick, 26)}<span><b>${w.relic}:</b> ${nb(w.gain)}</span>${mine ? icon('check', 20) : `<small>Welle ${D.WIN_WAVE}</small>`}</div>` : ''}${meta.depth > WORLDS.length && pick <= WORLDS.length ? `<div class="two">${btn('deeper', `Zu Welt ${meta.depth}`)}${btn('new', 'Kämpfen', 'go')}</div>` : btn('new', 'Kämpfen', 'go xl')}</div>${navBar('home', advice())}`, wire, 'page');
     retry(); const b = $('card').querySelector('.atlas'), at = $('card').querySelector('.isle.on'); if (mapFor !== pick && at) { b.scrollTop = at.offsetTop - b.clientHeight / 2; mapFor = pick; }
@@ -419,10 +420,11 @@ const pages = {
   },
   relics() {
     const wire = {}, have = owned(meta);
-    const cards = WORLDS.map((v, i) => { const n = i + 1, own = have.includes(n), on = meta.relics.includes(n); wire['relic-' + n] = () => { if (!own) toast(`Schaffe Welle ${D.WIN_WAVE} in Welt ${n}`); else if (!wear(meta, n)) toast('Alle Plätze belegt'); };
+    const seen = WORLDS.slice(0, (realmOf(Math.max(meta.top, meta.depth)) + 1) * 10); // nur Reiche, die schon offen sind
+    const cards = seen.map((v, i) => { const n = i + 1, own = have.includes(n), on = meta.relics.includes(n); wire['relic-' + n] = () => { if (!own) toast(`Schaffe Welle ${D.WIN_WAVE} in Welt ${n}`); else if (!wear(meta, n)) toast('Alle Plätze belegt'); };
       return `<button class="mon relic${on ? ' on' : ''}${own ? '' : ' un'}" data-a="relic-${n}" aria-pressed="${on}" style="--t:${own ? RELIC[i] : '#33261b'}"><div class="pic">${icon('relic' + n, 68)}</div><b>${own ? v.relic : '???'}</b><small>${own ? nb(v.gain) : `Welt ${n}: ${v.name}`}</small>${on ? `<span class="tick">${icon('check', 18)}</span>` : ''}</button>`; }).join('');
     const room = slots(meta), next = MORE.find(n => !meta.claimed['book-' + n]), places = Array.from({ length: room + (next ? 1 : 0) }, (_, i) => i === room ? `<div class="slot">${icon('lock', 20)}Buch:<br>${next} Funde</div>` : meta.relics[i] ? `<div class="slot fill">${icon('relic' + meta.relics[i], 48)}</div>` : '<div class="slot">Platz<br>frei</div>');
-    screen('relics', 'Monster', `<section class="frame"><div class="tray"><div class="slots${places.length > 5 ? ' three' : places.length > 4 ? ' five' : places.length < 4 ? ' three' : ''}">${places.join('')}</div><p>${['Drei', 'Vier', 'Fünf'][room - 3]} kommen mit in die Runde. Antippen zum Tauschen.</p></div><h3>Gefunden <small>${have.length} von ${WORLDS.length}</small></h3>${tally(have.length, WORLDS.length)}<div class="grid two2">${cards}</div></section>`, wire);
+    screen('relics', 'Monster', `<section class="frame"><div class="tray"><div class="slots${places.length > 5 ? ' three' : places.length > 4 ? ' five' : places.length < 4 ? ' three' : ''}">${places.join('')}</div><p>${['Drei', 'Vier', 'Fünf'][room - 3]} kommen mit in die Runde. Antippen zum Tauschen.</p></div><h3>Gefunden <small>${have.length} von ${seen.length}</small></h3>${tally(have.length, seen.length)}<div class="grid two2">${cards}</div></section>`, wire);
   },
   // Monsterbuch: was gefunden ist, was fehlt und was der nächste Fund bringt
   album() {
@@ -443,7 +445,7 @@ const pages = {
 };
 const take = id => () => { const g = claim(meta, id); if (g.n) toast([g.gold && `+${short(g.gold)} Gold`, g.shards && `+${g.shards} Splitter`, g.glut && `+${g.glut} Glut`, g.slot && 'Neuer Platz für Relikte'].filter(Boolean).join('  '), 'goal'); };
 // Meldungen des Skeletts, Mächte im Menü (der Knochenregen erst mit seinem Knochen) und ab wie vielen Sternen Hybride gehen
-const SAY = { breath: 'Drachenfeuer!', cage: 'Schatz geschützt!', saved: 'Zweite Chance!', echo: 'Echo! Gleich noch mal', lock: 'Das Schloss hält!', grown: 'Dein Drachling wächst!' };
+const SAY = { breath: 'Drachenfeuer!', cage: 'Schatz geschützt!', saved: 'Zweite Chance!', echo: 'Echo! Gleich noch mal', lock: 'Das Schloss hält!', grown: 'Dein Drachling wächst!', gourd: 'Achtung, Kürbis!', soup: 'Heiße Suppe!' };
 const mights = () => Object.keys(D.POWERS).filter(id => id !== 'hail' || meta.powers.hail);
 const mixFrom = () => (running ? game.s.perk.early : grew(meta, 'early')) ? '★★' : '★★★';
 // Drachengrube: gewählter Körperteil und Knochen, burst/wake = gerade gewachsen oder erwacht

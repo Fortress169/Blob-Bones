@@ -21,7 +21,7 @@ Jeder Schritt ist für sich spielbar. Erst testen, dann der nächste.
 - **Schlichter Look** (fertig, ersetzt Holz): eine glatte steinblaue Fläche, keine Muster, keine Ränder. Grün heißt immer: jetzt möglich, Fortschritt oder ausgewählt. Jede Verbesserung ist eine Zeile: Bild, Name, Jetzt → Danach, Stufe, Preis. Startseite nur Team, Welt, Kämpfen. Roter Punkt statt Hinweiszeile zeigt, wo es Neues gibt.
 6. ✅ Skelett komplett: Schädel (vierte Macht Knochenregen), Rippen, Nest (Drachling kämpft mit).
 7. ✅ Sammlung: Monsterbuch (`src/book.js`, 36 Funde mit Schadensbonus und Belohnungen), schillernde Monster, bis zu zwei weitere Relikt-Plätze
-8. Reich 2: Königsküche
+8. Reich 2: Königsküche. ✅ Welten 11 bis 20 mit Regeln, Relikten und eigener Karte. Offen: Bosse 11 bis 20, zwei neue Monster (Kesselkröte, Gabelgeier)
 9. Entwickelte Hybride und dritte Formen
 10. Reich 3: Blubberkanal
 11. Sternenriss: zweiter Neustart mit Sternbildern

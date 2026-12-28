@@ -110,6 +110,12 @@ export class View {
       case 'boost': for (const c of e.cells) { const p = POS[c]; this.pop(c, 0.35); this.joyA[c] = 0.24; this.shape('beam', p.x, p.y + 22, 24, '#8fd0ff', 0.45); } break;
       case 'gift': { const p = POS[e.cell]; this.pop(e.cell, 0.4); this.joyA[e.cell] = 0.3; this.shape('beam', p.x, p.y + 22, 30, '#ffe07a', 0.7); this.shape('ring', p.x, p.y + 12, 46, '#ffd84a', 0.5); this.burst(p.x, p.y, '#c9d2da', 12, 120, 0.7, 260, 4); break; }
       case 'spore': { const p = posAt(e.d); this.burst(p.x, p.y - 8, '#8dffb0', 6, 55, 0.6, 20, 3); break; }
+      case 'slip': { const p = posAt(e.d); this.burst(p.x, p.y, '#ffd770', 7, 70, 0.5, 200, 3.5); break; }
+      case 'sneeze': { const p = posAt(e.d); this.burst(p.x, p.y - 14, '#d8c9a8', 6, 70, 0.5, 0, 3); this.text('Hatschi!', p.x, p.y - 26, '#fff0c8', 13, 0.8, 18); break; }
+      case 'bubble': { const p = posAt(e.d); this.burst(p.x, p.y - 10, '#c8f4ff', e.pop ? 12 : 3, e.pop ? 110 : 50, 0.45, 0, 3); if (e.pop) this.shape('ring', p.x, p.y - 8, 34, '#c8f4ff', 0.35); break; }
+      case 'squash': { const p = posAt(e.d); this.burst(p.x, p.y - 8, '#ffa63a', 6, 100, 0.5, 200, 4); break; }
+      case 'gourd': this.shake = Math.max(this.shake, 0.2); break;
+      case 'soup': for (let i = 0; i < 11; i++) { const p = posAt(60 + i * 105); this.shape('ring', p.x, p.y + 6, 36, '#ff8a3a', 0.45 + i * 0.05); this.burst(p.x, p.y, i & 1 ? '#ffb04a' : '#e8632a', 6, 80, 0.8, -40, 5); } break;
       case 'wash': for (let i = 0; i < 9; i++) { const p = posAt(120 + i * 105); this.shape('ring', p.x, p.y + 6, 34, '#7fd6ff', 0.4 + i * 0.05); this.burst(p.x, p.y, '#7fd6ff', 5, 90, 0.7, 200, 4); } break;
       case 'claw': for (let i = 0; i < 3; i++) this.shape('claw', 105 + i * 90, 250, 210, '#ff7b5c', 0.5, 0, 0, i * 0.05); this.shake = Math.max(this.shake, 0.25); break;
       case 'breath': for (let i = 0; i < 14; i++) { const p = posAt(PATH_LEN * (1 - i / 14)); this.shape('flame!', p.x, p.y - 10, 34, '#ff7a22', 0.5, p.x, p.y, i * 0.04); this.burst(p.x, p.y - 8, i & 1 ? '#ffd34a' : '#ff7a22', 4, 90, 0.8, -60, 5); } this.shake = Math.max(this.shake, 0.35); break;
@@ -167,18 +173,20 @@ export class View {
     for (let i = 0; i < CELLS; i++) if (s.units[i] && ui.drag?.cell !== i) this.actor('unit', FEET[i].y, s.units[i], i, FEET[i].x, FEET[i].y);
     for (const h of s.heroes) { const p = posAt(h.d); this.actor('hero', p.y + LANE * p.s + (h.k === 'boss' ? 34 : 0), h, p.s, p.x + (h.wob && !this.calm ? 7 * Math.sin(h.wob * 3.1) : 0), p.y + LANE * p.s); }
     for (const m of s.minions) { const p = posAt(m.d); this.actor('minion', p.y + LANE * p.s, m, p.s, p.x, p.y + LANE * p.s); }
+    if (s.gourd > 0) { const p = posAt(s.gourd); this.actor('gourd', p.y + LANE * p.s + 2, null, p.s, p.x, p.y + LANE * p.s); }
     this.order.sort(byDepth);
     for (const a of this.order) { // erst alle Schatten, damit keiner auf einer Figur liegt
       if (a.kind === 'chest') shadow(g, a.x, a.y + 2, 76, 0.6);
       else if (a.kind === 'unit') { const w = (68 + a.o.lv * 2) * BODY * footing(a.o.t) * FEET[a.i].s; shadow(g, a.x + 3, a.y, w * 1.12, 0.55); shadow(g, a.x, a.y - 1, w * 0.76, 0.6); } // weiter Schein und dunkler Kontakt
       else if (a.kind === 'hero' && a.o.k === 'boss') { g.globalAlpha = 0.5 + 0.15 * Math.sin(this.t * 5); g.drawImage(glow('#ff4a2e'), a.x - 38, a.py - 25, 76, 46); g.globalAlpha = 1; shadow(g, a.x, a.py, 60 * a.i, 0.75); }
       else if (a.kind === 'hero') shadow(g, a.x, a.y, D.HEROES[a.o.k].size * 0.92 * a.i, 0.7);
-      else shadow(g, a.x, a.y, 24, 0.6);
+      else shadow(g, a.x, a.y, a.kind === 'gourd' ? 64 : 24, 0.6);
     }
     for (const a of this.order) {
       if (a.kind === 'chest') { this.biteT = Math.max(0, (this.biteT || 0) - dt); this.chest(g, s.lives, a.x, a.py - (this.calm ? 0 : Math.sin(this.biteT / 0.35 * Math.PI) * 14)); if (s.cageT > 0) this.cage(g, a.x, a.py, s.cageT); }
       else if (a.kind === 'unit') this.unit(g, a.o, a.x, a.py, a.i, dt);
       else if (a.kind === 'hero') this.hero(g, a.o, a.x, a.py, dt, a.i);
+      else if (a.kind === 'gourd') this.gourd(g, a.x, a.py, a.i, s.gourd);
       else drawFigure(g, 'minion', a.x, a.py - 12 * a.i - Math.abs(Math.sin(a.o.d * 0.2)) * 4, 28 * a.i);
     }
     // Ebene 3: Anzeigen und Effekte, nie verdeckt
@@ -238,7 +246,11 @@ export class View {
   // Besonderheiten der Welt auf dem Weg: giftige Pilze und Spinnennetze
   spot(g, rule, p) {
     g.save(); g.translate(p.x, p.y + 8); g.lineJoin = g.lineCap = 'round';
-    if (rule === 8) {
+    if (rule === 11) {
+      const blob = (c, grow) => { g.fillStyle = c; g.beginPath(); for (const [x, y, w, h] of [[0, 0, 25, 13], [-15, 5, 13, 7], [15, -5, 13, 7], [19, 9, 6, 3.5], [-22, -6, 5, 3]]) { g.moveTo(x + w + grow, y); g.ellipse(x, y, w + grow, h + grow, 0, 0, 7); } g.fill(); };
+      blob('#5a3a10b0', 2.2); blob('#e2a62ee0', 0); g.fillStyle = '#ffd66a'; g.beginPath(); g.ellipse(1, -1.5, 18, 7.5, 0, 0, 7); g.fill();
+      const w = this.calm ? 0 : Math.sin(this.t * 2) * 1.5; g.fillStyle = '#fffbe6d0'; g.beginPath(); g.ellipse(-8 + w, -4, 6.5, 2, -0.15, 0, 7); g.moveTo(9 + w, 2); g.ellipse(6 + w, 2, 3, 1.1, 0, 0, 7); g.fill();
+    } else if (rule === 8) {
       g.scale(1, 0.72); g.strokeStyle = '#f2f6ffb8'; g.lineWidth = 1.6; const R = 31;
       for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * R, Math.sin(a) * R); g.stroke(); }
       for (const r of [9, 17, 25]) { g.beginPath(); for (let i = 0; i <= 8; i++) { const a = i * Math.PI / 4 + 0.2, b = a - Math.PI / 8; i ? g.quadraticCurveTo(Math.cos(b) * r * 0.78, Math.sin(b) * r * 0.78, Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); }
@@ -269,6 +281,13 @@ export class View {
     const h = D.CELL / 2 - m, c = CELL[i], q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => project(c.x + a * h, c.y + b * h)), mid = (a, b) => [(a.x + b.x) / 2, (a.y + b.y) / 2];
     g.beginPath(); g.moveTo(...mid(q[3], q[0])); for (let n = 0; n < 4; n++) g.arcTo(q[n].x, q[n].y, ...mid(q[n], q[(n + 1) % 4]), 9); g.closePath();
   }
+  // Riesenkürbis im Gemüsekeller, rollt vom Schatz zum Eingang
+  gourd(g, x, y, k, d) {
+    g.save(); g.translate(x, y - 25 * k); g.scale(k, k); g.rotate(-d / 28); g.lineJoin = g.lineCap = 'round'; g.strokeStyle = '#2a1408';
+    g.lineWidth = 5; g.fillStyle = '#4f8a2a'; g.beginPath(); g.roundRect(-4, -37, 8, 14, 3); g.stroke(); g.fill();
+    for (const [w, c] of [[30, '#d8641a'], [21, '#f0822a'], [10, '#ffa63a']]) { g.fillStyle = c; g.lineWidth = w === 30 ? 6 : 2; g.beginPath(); g.ellipse(0, 0, w, 26, 0, 0, 7); g.stroke(); g.fill(); }
+    g.fillStyle = '#ffffff50'; g.beginPath(); g.ellipse(-12, -13, 6, 4, -0.6, 0, 7); g.fill(); g.restore();
+  }
   // Rippen des Drachen um den Schatz, solange sie geschlossen sind
   cage(g, x, y, left) {
     const k = this.calm ? 1 : Math.min(1, (10 - left) * 4) * Math.min(1, left * 3); g.lineCap = 'round';
@@ -288,6 +307,7 @@ export class View {
     const f = m.f / FLASH;
     const walk = h.stunT > 0 || this.calm ? 0 : Math.sin(h.d * 0.16) * 0.09, come = Math.min(1, Math.max(0, (h.d - 4) / 26)); g.save(); g.globalAlpha = come; g.translate(x, y + size * 0.42 - hop); g.rotate(walk); if (h.au) { const w = size * 1.9; g.globalAlpha = come * (0.55 + 0.15 * Math.sin(this.t * 5)); g.drawImage(glow('#fff6b0'), -w / 2, -size * 0.45 - w / 2, w, w); g.globalAlpha = come; } (h.au ? drawGold : drawFigure)(g, h.k === 'boss' ? bossLook(this.depth) : h.k, 0, -size * 0.42, size, f * 0.08, f * 0.9); g.restore();
     if (h.au) for (let i = 0; i < 4; i++) { const a = (this.t * 0.9 + i / 4) % 1, r = 5 * Math.sin(a * Math.PI), X = x + Math.sin(i * 2.4 + 1) * size * 0.42, Y = y + size * 0.2 - ((i * 0.37 + a * 0.3) % 1) * size * 0.8; g.fillStyle = '#fffbe0'; g.beginPath(); g.moveTo(X, Y - r); g.quadraticCurveTo(X, Y, X + r, Y); g.quadraticCurveTo(X, Y, X, Y + r); g.quadraticCurveTo(X, Y, X - r, Y); g.quadraticCurveTo(X, Y, X, Y - r); g.fill(); }
+    if (h.bub > 0) { const r = size * 0.6; g.fillStyle = '#bff0ff38'; g.strokeStyle = '#e4fbffd9'; g.lineWidth = 2; g.beginPath(); g.arc(x, y - size * 0.02, r, 0, 7); g.fill(); g.stroke(); g.fillStyle = '#ffffffd0'; g.beginPath(); g.ellipse(x - r * 0.42, y - r * 0.5, r * 0.2, r * 0.11, -0.7, 0, 7); g.fill(); }
     if (h.slowT > 0) { g.globalAlpha = 0.55; g.fillStyle = '#6fd04a'; g.beginPath(); g.ellipse(x, y + size * 0.4, size * 0.42, 6, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
     if (h.psn?.length) { g.fillStyle = '#b6e05a'; for (let i = 0; i < 3; i++) { const a = (this.t * 1.3 + i / 3) % 1; g.globalAlpha = 1 - a; g.beginPath(); g.arc(x - 12 + i * 12, y + 8 - a * 26, 4, 0, 7); g.fill(); } g.globalAlpha = 1; }
   }

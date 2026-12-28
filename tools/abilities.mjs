@@ -90,7 +90,7 @@ import { WORLDS, wear, owned } from '../src/worlds.js';
 import { waveQueue, PATH_LEN } from '../src/sim.js';
 const inWorld = (n, relics = [], rnd = () => 0.5) => { const g = new Game(newState(n, {}, undefined, {}, {}, {}, relics), undefined, rnd); g.golden = 0; return g; };
 const walk = (n, wave, d, sec, o = {}) => { const g = inWorld(n, o.relics); g.s.wave = wave; g.s.fighting = true; g.s.queue = ['knight']; g.s.spawnT = 1e9; const h = { id: 1, k: 'knight', hp: 1e6, max: 1e6, d, slow: 0, slowT: 0, stunT: 0, immT: 0, ...o.h }; g.s.heroes = [h]; for (let t = 0; t < sec * 30; t++) g.step(1 / 30); return { g, h }; };
-assert.equal(WORLDS.length, 10); assert.equal(newState(11).rule, 0);
+assert.equal(WORLDS.length, 20); assert.equal(newState(21).rule, 0);
 const bossN = (w, r) => waveQueue(w, r, r).filter(k => k === 'boss').length; assert.deepEqual([bossN(5, 3), bossN(5, 4), bossN(4, 3)], [2, 1, 0]);
 { const g = inWorld(3); g.s.wave = 4; g.startWave(); g.s.queue = ['boss', 'boss']; for (let i = 0; i < 90; i++) g.step(1 / 30); assert.equal(g.s.heroes.length, 2); for (const h of [...g.s.heroes]) g.hurt(h, 1e12); assert.equal(g.s.shards, 2, 'Splitter nur einmal'); }
 { const g = inWorld(4); g.s.wave = 2; g.startWave(); assert.equal(g.s.units.filter(Boolean)[0].lv, 2); }
@@ -197,3 +197,31 @@ console.log('Schädel, Rippen und Nest funktionieren');
   const base = new Game(newState(), () => {}), plus = new Game(newState(1, {}, undefined, {}, {}, {}, [], { album: 20 }), () => {}), u = { t: 'fire', lv: 1, cd: 0 }; assert(Math.abs(plus.damage(u) / base.damage(u) - 1.2) < 1e-9);
 }
 console.log('Monsterbuch funktioniert');
+// Reich 2: Königsküche
+{
+  const D = await import('../src/data.js'), { WORLDS, REALMS, realmOf } = await import('../src/worlds.js'), { waveQueue, PATH_LEN, SPOTS } = await import('../src/sim.js');
+  assert(WORLDS.length === D.WORLD_RULES && REALMS.length === 2 && realmOf(10) === 0 && realmOf(11) === 1 && realmOf(99) === 1); assert.equal(newState(20).rule, 20); assert.equal(newState(21).rule, 0);
+  const mk = (rule, ds, o = {}) => { const got = [], g = new Game(newState(o.depth || 1, {}, undefined, o.powers || {}, {}, {}, o.relics || []), (t, e) => got.push([t, e]), o.rnd || (() => 0.5)), s = g.s; s.rule = rule; s.wave = o.wave || 5; s.fighting = true; s.queue = ['knight']; s.spawnT = 999; ds.forEach((d, i) => s.heroes.push({ id: i + 1, k: o.k || 'knight', hp: 1e6, max: 1e6, d, slow: 0, slowT: 0, stunT: 0, immT: 0 })); return { g, s, got, n: t => got.filter(x => x[0] === t).length, wait: t => { for (let i = 0; i < Math.round(t * 30); i++) g.step(1 / 30); return s.heroes[0]?.d; } }; };
+  const run = (rule, o) => mk(rule, [100], o).wait(1) - 100; let a = mk(11, [SPOTS[11][0] - 2]); a.wait(1); assert(a.n('slip') === 1 && a.s.heroes[0].d < SPOTS[11][0] + 5, 'rutscht aus'); a.wait(3); assert(a.n('slip') === 1);
+  a = mk(12, [510, 200], { wave: 6 }); a.wait(5); assert(a.n('gourd') === 1 && a.n('squash') === 2 && a.s.heroes.every(h => h.hp < 1e6)); a.wait(9); assert(a.n('gourd') === 1, 'einmal je Welle'); a = mk(12, [510], { wave: 5 }); a.wait(3); assert(!a.n('gourd'));
+  assert(Math.abs(run(13) / run(0) - 0.85) < 1e-6); assert(Math.abs(run(18) / run(0) - 1.25) < 1e-6);
+  assert.equal(waveQueue(9, 11, 15).length, Math.ceil(waveQueue(9, 11).length / 2)); const loot = r => { const x = mk(r, [100]); x.s.gold = x.s.mana = 0; x.g.hurt(x.s.heroes[0], 1e9); return [x.s.gold, x.s.mana]; }; assert.deepEqual(loot(15), loot(0).map(x => x * 2));
+  a = mk(14, []); a.s.queue = Array(9).fill('knight'); a.s.spawnT = 0; const at = []; for (let i = 0; i < 900 && at.length < 6; i++) { const n = a.s.id; a.g.step(1 / 30); if (a.s.id > n) at.push(i); } assert(at[3] - at[2] > 3 * (at[2] - at[1]) || at[2] - at[1] > 3 * (at[1] - at[0]), 'Dreiergruppen');
+  a = mk(16, [300]); a.wait(7); assert(a.n('sneeze') >= 1 && a.s.heroes[0].d < 300 + 7 * 40 - 40);
+  a = mk(17, []); a.s.queue = Array(8).fill('knight'); a.s.spawnT = 0; a.wait(20); const b = a.s.heroes.filter(h => h.bub); assert.equal(b.length, 2); for (let i = 0; i < 3; i++) a.g.hurt(b[0], 1e9); assert(b[0].hp > 0 && !b[0].bub); a.g.hurt(b[0], 1e9); assert(b[0].hp <= 0, 'Blase platzt');
+  a = mk(18, [100]); a.s.heroes[0].slowT = 2; a.wait(2); assert(Math.abs(a.s.heroes[0].slowT - 1) < 0.05);
+  a = mk(19, [720, 100], { wave: 8 }); a.wait(5); assert(a.n('soup') === 1 && a.s.heroes.every(h => h.hp < 1e6 * 0.62));
+  a = mk(20, [100, 200]); a.s.heroes[1].k = 'boss'; a.wait(1); assert(Math.abs(a.s.heroes[0].d - 100 - run(0) * 1.3) < 1e-6); a.g.hurt(a.s.heroes[1], 1e9); assert.equal(a.s.shards, 2 * D.bossShards(1));
+  // Relikte 11 bis 20
+  const gain = (r, k) => { const x = mk(0, [100], { relics: r, k }); x.s.gold = x.s.mana = 0; x.g.hurt(x.s.heroes[0], 1e9); return x.s; }, near = (x, y) => assert(Math.abs(x - y) < 1e-6, `${x} ${y}`);
+  near(gain([11]).mana / gain([]).mana, 1.1); near(newState(1, {}, undefined, {}, {}, {}, [12]).mana - newState().mana, 20); near(gain([13], 'boss').gold / gain([], 'boss').gold, 2); near(gain([13]).gold, gain([]).gold); near(gain([20]).gold / gain([]).gold, 1.1);
+  const u = { t: 'fire', lv: 1, cd: 0 }; near(mk(0, [], { relics: [20] }).g.damage(u) / mk(0, []).g.damage(u), 1.1);
+  const trap = r => { const x = mk(0, [300], { relics: r }); x.g.trap(40, 280); return 1e6 - x.s.heroes[0].hp; }; near(trap([16]) / trap([]), 1.5);
+  const cd = r => { const x = mk(0, [300], { relics: r, powers: { rush: 1 } }); x.g.power('rush'); return x.s.pcd.rush; }; near(cd([]) / cd([19]), 1.1);
+  const heal = r => { const x = mk(0, [300, 310], { relics: r, k: 'healer' }); x.s.heroes[0].hp = 1; x.s.heroes[1].healT = 0.01; x.s.heroes[0].healT = 99; x.wait(0.1); return x.s.heroes[0].hp - 1; }; near(heal([]) / heal([17]), 2);
+  a = mk(0, [100], { relics: [18] }); a.s.heroes[0].slowT = 2; a.wait(2); assert(Math.abs(a.s.heroes[0].slowT - 0.4) < 0.05);
+  const hits = (r, rnd) => { const x = mk(0, [40], { relics: r, rnd }); x.s.units[0] = { t: 'fire', lv: 1, cd: 0 }; x.s.heroes[0].stunT = 99; x.s.heroes[0].d = 180; x.wait(10); return x.got.filter(q => q[0] === 'shot'); }; assert(hits([15]).length >= hits([]).length); assert(hits([14], () => 0.01).every(q => q[1].big) && hits([14], () => 0.9).every(q => !q[1].big) && hits([]).length > 3);
+  // Jede Küchenwelt läuft im Auto-Modus durch, ohne Fehler und speicherbar
+  for (let d = 11; d <= 20; d++) { const g = new Game(newState(d, { dmg: 60 }, undefined, { hole: 3 }, { auto: 1 }, {}, [d], { dmg: 9000 }), () => {}), s = g.s; s.auto = true; for (let i = 0; i < 30 * 400 && !s.over; i++) { if (s.choosePact) g.pickPact(null); if (s.won) s.endless = true; g.step(1 / 30); } assert(s.wave >= 8, `Welt ${d}: Welle ${s.wave}`); assert(!JSON.stringify(s).includes('null,"hp"') && Number.isFinite(s.gold) && Number.isFinite(s.mana)); }
+}
+console.log('Königsküche funktioniert');
