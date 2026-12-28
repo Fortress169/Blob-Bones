@@ -120,3 +120,5 @@ export function drawGold(g, key, x, y, size, squash = 0, white = 0) {
 // Nachgeladenes Bild ersetzt die Platzhalterfigur
 export function renew(key) { for (const id in cache) if (id.startsWith(key)) delete cache[id]; warm(key); }
 export function warm(key) { const s = spriteOf(key); if (!s?.rows) return void sprite(key, 'idle', 0); for (const [row, list] of Object.entries(s.rows)) for (let i = 0; i < list.length; i++) sprite(key, row, i); }
+// Jede Welt hat ihren eigenen Boss. Ohne Bild kommt der Ritterkönig
+export const bossLook = depth => spriteOf('boss_' + depth) ? 'boss_' + depth : 'boss';

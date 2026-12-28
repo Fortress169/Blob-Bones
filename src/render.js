@@ -1,6 +1,6 @@
 import * as D from './data.js';
 import { posAt as flatAt, cellPos, reaches, waveQueue, SPOTS, nearestOnPath, pathDist, PATH_LEN } from './sim.js';
-import { drawFigure, drawGold, background, footing } from './art.js';
+import { drawFigure, drawGold, background, footing, bossLook } from './art.js';
 import { poses, stills, spriteOf } from './sprites.js';
 import { form, mon } from './brood.js';
 import { VW, VH, project, unproject } from './proj.js';
@@ -89,7 +89,7 @@ export class View {
         const p = posAt(e.d), gold = s.gold - this.gold; this.gold = s.gold;
         this.burst(p.x, p.y, '#ffd84a', e.k === 'boss' ? 18 : 6, e.k === 'boss' ? 130 : 75, 0.5);
         if (e.k === 'boss') { // großer Abgang: Blitz, Ringe, Münzen und Splitter
-          this.shape('fall', p.x, p.y + LANE, D.HEROES.boss.size * p.s * HERO, 'boss', 1.1); this.shape('beam', p.x, p.y + 22, 60, '#fff0a8', 0.8); this.shape('ring', p.x, p.y, 90, '#ffe07a', 0.6); this.shape('ring', p.x, p.y, 130, '#8fe9ff', 0.9);
+          this.shape('fall', p.x, p.y + LANE, D.HEROES.boss.size * p.s * HERO, bossLook(s.depth), 1.1); this.shape('beam', p.x, p.y + 22, 60, '#fff0a8', 0.8); this.shape('ring', p.x, p.y, 90, '#ffe07a', 0.6); this.shape('ring', p.x, p.y, 130, '#8fe9ff', 0.9);
           this.burst(p.x, p.y - 20, '#ffb628', 22, 190, 1.1, 260, 5); this.burst(p.x, p.y - 30, '#7fe2ff', 24, 230, 1.3, 260, 5.5); this.shake = 0.4;
         }
         if (gold > 0) this.number('+' + short(Math.max(1, gold)) + '●', p.x, p.y, '#ffd23f', e.k === 'boss' ? 26 : 17, true);
@@ -135,6 +135,7 @@ export class View {
   // ---------- Bild ----------
   actor(kind, y, o, i, x, py) { const a = this.actors.spawn(); a.kind = kind; a.y = y; a.o = o; a.i = i; a.x = x; a.py = py; this.order.push(a); }
   draw(game, ui, dt) {
+    this.depth = game.s.depth;
     const g = this.g, s = game.s; this.t += dt; this.shake = Math.max(0, this.shake - dt); this.gold = s.gold; this.frame++;
     if (this.stale) { this.stale = false; this.resize(); } // vor dem Zeichnen, sonst wäre ein Bild leer
     if (this.bgDepth !== s.depth) this.paintBackground(s.depth);
@@ -205,7 +206,7 @@ export class View {
     this.show = Math.min(1, this.show + dt * 3); let d = 96;
     for (const k of ['knight', 'thief', 'healer', 'boss']) {
       if (!this.next[k]) continue; const p = posAt(d), size = (k === 'boss' ? 56 : 41) * p.s, y = p.y + 8 - (this.calm ? 0 : Math.abs(Math.sin(this.t * 2.6 + d)) * 2);
-      g.globalAlpha = 0.8 * this.show; shadow(g, p.x - 7, p.y + 8, size * 1.1, 0.6); drawFigure(g, k, p.x - 7, y - size * 0.42, size); g.globalAlpha = this.show; label(g, '×' + this.next[k], p.x + 15, p.y + 9, 15, k === 'boss' ? '#ffc46a' : '#f4f7f8'); d += k === 'healer' ? 74 : 54;
+      g.globalAlpha = 0.8 * this.show; shadow(g, p.x - 7, p.y + 8, size * 1.1, 0.6); drawFigure(g, k === 'boss' ? bossLook(s.depth) : k, p.x - 7, y - size * 0.42, size); g.globalAlpha = this.show; label(g, '×' + this.next[k], p.x + 15, p.y + 9, 15, k === 'boss' ? '#ffc46a' : '#f4f7f8'); d += k === 'healer' ? 74 : 54;
     }
     g.globalAlpha = 1;
   }
@@ -273,13 +274,13 @@ export class View {
     if (h.hp < m.hp - 0.01 && !m.wait) { m.f = FLASH; m.wait = FLASH_GAP; } // Abstand verhindert Dauerflackern
     m.hp = h.hp;
     const f = m.f / FLASH;
-    const walk = h.stunT > 0 || this.calm ? 0 : Math.sin(h.d * 0.16) * 0.09, come = Math.min(1, Math.max(0, (h.d - 4) / 26)); g.save(); g.globalAlpha = come; g.translate(x, y + size * 0.42 - hop); g.rotate(walk); if (h.au) { const w = size * 1.9; g.globalAlpha = come * (0.55 + 0.15 * Math.sin(this.t * 5)); g.drawImage(glow('#fff6b0'), -w / 2, -size * 0.45 - w / 2, w, w); g.globalAlpha = come; } (h.au ? drawGold : drawFigure)(g, h.k, 0, -size * 0.42, size, f * 0.08, f * 0.9); g.restore();
+    const walk = h.stunT > 0 || this.calm ? 0 : Math.sin(h.d * 0.16) * 0.09, come = Math.min(1, Math.max(0, (h.d - 4) / 26)); g.save(); g.globalAlpha = come; g.translate(x, y + size * 0.42 - hop); g.rotate(walk); if (h.au) { const w = size * 1.9; g.globalAlpha = come * (0.55 + 0.15 * Math.sin(this.t * 5)); g.drawImage(glow('#fff6b0'), -w / 2, -size * 0.45 - w / 2, w, w); g.globalAlpha = come; } (h.au ? drawGold : drawFigure)(g, h.k === 'boss' ? bossLook(this.depth) : h.k, 0, -size * 0.42, size, f * 0.08, f * 0.9); g.restore();
     if (h.au) for (let i = 0; i < 4; i++) { const a = (this.t * 0.9 + i / 4) % 1, r = 5 * Math.sin(a * Math.PI), X = x + Math.sin(i * 2.4 + 1) * size * 0.42, Y = y + size * 0.2 - ((i * 0.37 + a * 0.3) % 1) * size * 0.8; g.fillStyle = '#fffbe0'; g.beginPath(); g.moveTo(X, Y - r); g.quadraticCurveTo(X, Y, X + r, Y); g.quadraticCurveTo(X, Y, X, Y + r); g.quadraticCurveTo(X, Y, X - r, Y); g.quadraticCurveTo(X, Y, X, Y - r); g.fill(); }
     if (h.slowT > 0) { g.globalAlpha = 0.55; g.fillStyle = '#6fd04a'; g.beginPath(); g.ellipse(x, y + size * 0.4, size * 0.42, 6, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
     if (h.psn?.length) { g.fillStyle = '#b6e05a'; for (let i = 0; i < 3; i++) { const a = (this.t * 1.3 + i / 3) % 1; g.globalAlpha = 1 - a; g.beginPath(); g.arc(x - 12 + i * 12, y + 8 - a * 26, 4, 0, 7); g.fill(); } g.globalAlpha = 1; }
   }
   heroBar(g, h, x, y, s) {
-    const boss = h.k === 'boss', size = D.HEROES[h.k].size * s * HERO, y0 = y; y -= size * 0.42; const w = boss ? 46 : 27, top = y - size * 0.62 - 6, q = Math.max(0, h.hp / h.max);
+    const boss = h.k === 'boss', size = D.HEROES[h.k].size * s * HERO, y0 = y; y -= size * 0.42; const w = boss ? 46 : 27, top = y - size * (boss && bossLook(this.depth) !== 'boss' ? 0.92 : 0.62) - 6, q = Math.max(0, h.hp / h.max);
     if (h.sh > 0 && top > 0) { g.lineWidth = 2; g.strokeStyle = '#0b0a0c'; g.fillStyle = '#7cc4ff'; const X = x + w / 2 + 7, Y = top + 2; g.beginPath(); g.moveTo(X, Y - 7); g.quadraticCurveTo(X + 4, Y - 5, X + 6, Y - 5); g.quadraticCurveTo(X + 6, Y + 4, X, Y + 8); g.quadraticCurveTo(X - 6, Y + 4, X - 6, Y - 5); g.quadraticCurveTo(X - 4, Y - 5, X, Y - 7); g.fill(); g.stroke(); }
     if ((q < 1 || boss || h.sh > 0) && top > 0) { // unverletzte Helden brauchen keinen Balken, das hält den Eingang übersichtlich
       const t = boss ? 8 : 6; g.fillStyle = '#0b0a0c'; g.beginPath(); g.roundRect(x - w / 2 - 2, top - 2, w + 4, t + 4, t); g.fill(); g.fillStyle = '#4a4449'; g.beginPath(); g.roundRect(x - w / 2, top, w, t, t / 2); g.fill();

@@ -16,9 +16,17 @@ export const PARTS = {
     wake: 'Jede 5. Beutetruhe ist garantiert eine Goldtruhe', key: 'vault',
     at: [[680, 1120], [598, 1168], [502, 1112], [507, 1212], [472, 1298], [452, 1234], [394, 1222], [338, 1240], [330, 1302], [398, 1342], [548, 1336]],
     bones: [['Klimpern', 'k', 'gold', 5, '+# % Gold'], ['Goldene Spur', 'k', 'golden', 6, 'Goldene Helden kommen # % öfter'], ['Doppelter Boden', 'G', 'double', 1, '15 % Chance, dass eine Beutetruhe doppelt so viel enthält'], ['Tiefe Taschen', 'k', 'deep', 1, '+# % Gold, mal Nummer der Welt'], ['Schatzkarte', 'k', 'chest', 2, '+# % Chance auf eine bessere Truhe'], ['Regen oder Klumpen', 'H', 'rain', 1, '+30 % Gold', 'Selten lässt ein Held zehnfaches Gold fallen'], ['Händlerblick', 'k', 'cheap', 1, 'Ausbau kostet # % weniger'], ['Goldsieger', 'G', 'glow', 1, 'Goldene Helden geben 2 Glut statt 1'], ['Splitterpfote', 'k', 'shard', 3, '# % Chance auf einen Splitter mehr je Boss'], ['Startkapital', 'G', 'keep', 1, 'Beim Neugraben behältst du 10 % deines Goldes'], ['Sammler oder Gräber', 'H', 'book', 1, '+2 % Gold je entdecktem Hybrid und entwickeltem Monster', '+20 % Urknochen beim Neugraben']] },
+  schwanz: { name: 'Schwanz', topic: 'Bequemlichkeit', color: '#8fe39a', sign: [330, 1500], zoom: 1.9, up: CHAIN,
+    wake: 'Tour: Das Spiel spielt Welt für Welt, bis du stoppst', key: 'tour',
+    at: [[700, 1395], [618, 1438], [535, 1458], [452, 1474], [370, 1500], [298, 1550], [256, 1632], [258, 1716], [315, 1782], [398, 1830], [495, 1864]],
+    bones: [['Flinke Diener', 'k', 'quick', 5, 'Der Auto-Modus arbeitet # % schneller'], ['Kurzer Atem', 'k', 'short', 6, 'Pausen zwischen den Wellen sind # % kürzer'], ['Nächste Runde', 'G', 'next', 1, 'Nach einer Runde startet auf Wunsch von selbst die nächste'], ['Sparfuchs', 'k', 'thrift', 2, 'Im Auto-Modus kostet Beschwören # % weniger'], ['Vorspulen', 'k', 'haste', 0.25, '+#× Höchsttempo'], ['Hybrid-Automatik', 'H', 'mixer', 1, 'Auto baut selbst Hybride, den stärksten zuerst', 'Auto baut selbst Hybride, neue fürs Buch zuerst'], ['Vorsprung', 'k', 'ahead', 1, 'Du startest # Wellen weiter, samt Mana. Gold und Splitter dafür bringt der nächste Boss'], ['Überrennen', 'G', 'sprint', 1, 'Welten bis zur Hälfte deiner tiefsten Welt laufen dreimal so schnell'], ['Gute Gewohnheit', 'k', 'habit', 2, '+# % Gold im Auto-Modus'], ['Fallensteller', 'G', 'trapper', 1, 'Der Auto-Modus löst auch die Falle aus'], ['Fließband oder Feinschliff', 'H', 'style', 1, 'Mit Auto-Modus: +40 % Gold', 'Ohne Auto-Modus: +25 % Schaden']] },
+  fluegel: { name: 'Flügel', topic: 'Weiter ohne dich', color: '#7fd0ff', sign: [130, 720], zoom: 1.9, up: [-1, 0, 1, 2, 3, 4, 3, 6, 7, 3, 9],
+    wake: 'Warst du über eine Stunde weg, bringen deine Räuber bis zu drei Truhen mit', key: 'dream',
+    at: [[400, 740], [285, 795], [305, 665], [290, 562], [95, 635], [34, 716], [110, 722], [50, 905], [85, 1072], [188, 790], [190, 1008]],
+    bones: [['Weite Schwingen', 'k', 'far', 1, 'Raubzüge dauern # Std. länger'], ['Schwere Beute', 'k', 'haul', 5, '+# % Raubzug-Gold'], ['Vierter Räuber', 'G', 'fourth', 1, 'Ein Monster mehr geht auf Raubzug'], ['Eingespieltes Rudel', 'k', 'bond', 3, '+# % Raubzug-Gold je entwickeltem Räuber'], ['Spürnase', 'k', 'nose', 1, '# % Chance auf eine Truhe je Raubzug-Stunde'], ['Oft oder lang', 'H', 'trip', 1, 'Die ersten 2 Stunden bringen dreifaches Gold', 'Raubzüge dauern 12 Std. länger'], ['Rückenwind', 'k', 'wind', 3, 'Das Labor forscht # % schneller'], ['Traumkampf', 'G', 'school', 1, 'Räuber sammeln unterwegs Erfahrung, 1 je Stunde'], ['Fernblick', 'k', 'scout', 1, '# % Chance auf einen Splitter je Raubzug-Stunde'], ['Extra-Kessel', 'G', 'bench', 1, 'Das Labor forscht an einer Sache mehr gleichzeitig'], ['Schatzflug oder Knochenflug', 'H', 'cargo', 1, 'Alle 8 Raubzug-Stunden 1 Glut', 'Alle 8 Raubzug-Stunden Urknochen, tiefere Welten bringen mehr']] },
 };
 // Teile, die noch schlafen
-export const ASLEEP = { Schädel: [430, 330], Flügel: [130, 720], Rippen: [600, 960], Schwanz: [330, 1500], Nest: [580, 1790] };
+export const ASLEEP = { Schädel: [430, 330], Rippen: [600, 960], Nest: [580, 1790] };
 export const HEART = [640, 860];
 
 export const newDig = () => ({ n: 0, bones: 0, lv: {}, side: {} }); // n = wie oft neu gegraben
@@ -37,6 +45,9 @@ export function grow(meta, p, i) {
 }
 export const sideOf = (meta, p, i) => level(meta, p, i) ? meta.dig.side[`${p}-${i}`] || 'A' : '';
 
+// Wert eines einzelnen Knochens über seinen Schlüssel, 0 = nicht gewachsen
+const WHERE = {}; for (const p in PARTS) PARTS[p].bones.forEach((b, i) => { WHERE[b[2]] = [p, i]; });
+export function bone(meta, key) { if (!meta.dig) return 0; const [p, i] = WHERE[key], b = PARTS[p].bones[i]; return b[1] === 'H' ? sideOf(meta, p, i) : b[3] * level(meta, p, i); }
 // Alles, was das Skelett bewirkt, als flaches Objekt für eine Runde
 export function perks(meta, depth = 0) {
   const out = {};
@@ -46,6 +57,7 @@ export function perks(meta, depth = 0) {
   }
   if (meta.dig.n) out.paths = PATHS * (deepest(meta) - 1); // Alte Pfade
   if (out.book === 'A') out.pages = meta.found.length + Object.keys(meta.brood.lv).length;
+  if (out.mixer === 'B') out.known = [...meta.found];
   if (depth && depth === meta.depth && depth < (meta.top || 0)) out.goal = SHORT; // Rückweg nach dem Graben: Abkürzung
   return out;
 }

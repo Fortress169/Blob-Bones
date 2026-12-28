@@ -1,7 +1,7 @@
 // Prüft jede Fähigkeit einzeln: npm test
 import assert from 'node:assert/strict';
-import { settleLab, startJob, raidHours } from '../src/lab.js';
-import { settleRaid, collectRaid } from '../src/raid.js';
+import { settleLab, startJob, raidHours, labTime } from '../src/lab.js';
+import { settleRaid, collectRaid, raidRate, raidSlots, raidFinds, dreamChests } from '../src/raid.js';
 import { newBrood, startBrood, settleBrood, broodStop, earnXp } from '../src/brood.js';
 import { training } from '../src/data.js';
 import { rollChest, openChest, hurry } from '../src/loot.js';
@@ -110,7 +110,7 @@ const den = o => ({ gold: 5000, shards: 7, glut: 2, depth: 8, top: 8, reach: 10,
   assert.equal(digGain(den({ depth: 6 })), 0); assert.equal(digGain(den({ depth: 7, reach: 0 })), 10); assert(digGain(den({ depth: 12 })) > 3 * digGain(den()));
   const m = den(), gain = digGain(m); assert(!canGrow(m, 'krallen', 0)); assert.equal(dig(m, 9), gain); assert.deepEqual([m.gold, m.depth, m.top, m.shards, m.glut, m.relics.length, m.brood.lv.fire, m.lab.lv.auto, m.raid.gold, m.bests[1]], [0, 1, 8, 7, 2, 1, 2, 1, 0, 20]); assert.deepEqual(m.up, {}); assert.deepEqual(owned(m), [1, 2, 3, 4, 5, 6, 7]); assert.equal(dig(m), 0);
   assert.equal(perks(m, 1).goal, 10); assert.equal(perks({ ...m, depth: 8 }, 8).goal, undefined); assert.equal(perks({ ...m, depth: 5 }, 2).goal, undefined, 'alte Welt normal'); near(perks(m).paths, 1.05); assert(!isOpen(m, 'beine', 1)); assert(grow(m, 'beine', 0) && isOpen(m, 'beine', 1)); assert.equal(m.dig.bones, gain - 1);
-  m.dig.bones = 1e9; for (const p in PARTS) for (let i = 0; i < 11; i++) while (grow(m, p, i)); assert(awake(m, 'krallen') && awake(m, 'ruecken') && awake(m, 'beine')); const k = perks(m, 1); for (const p in PARTS) { for (const b of PARTS[p].bones) assert(k[b[2]], b[0]); assert.equal(k[PARTS[p].key], 1); } m.gold = 1000; m.depth = 9; dig(m); assert.equal(m.gold, 100); }
+  m.dig.bones = 1e9; for (const p in PARTS) for (let i = 0; i < 11; i++) while (grow(m, p, i)); assert(Object.keys(PARTS).every(p => awake(m, p))); const k = perks(m, 1); for (const p in PARTS) { for (const b of PARTS[p].bones) assert(k[b[2]], b[0]); assert.equal(k[PARTS[p].key], 1); } m.gold = 1000; m.depth = 9; dig(m); assert.equal(m.gold, 100); }
 const bone = (perk, rnd = () => 0.5) => { const g = new Game(newState(1, {}, undefined, {}, {}, {}, [], perk), undefined, rnd); g.golden = 0; return g; };
 const foe = (k = 'knight', o = {}) => ({ id: 1, k, hp: 1000, max: 1000, d: 300, slow: 0, slowT: 0, stunT: 0, immT: 0, ...o });
 { const one = { t: 'slime', lv: 1 }, base = bone({}).damage(one); near(bone({ dmg: 80, paths: 0.5 }).damage(one) / base, 2.7); near(bone({ five: 'A' }).damage({ t: 'slime', lv: 5 }) / bone({}).damage({ t: 'slime', lv: 5 }), 2); near(bone({ five: 'B' }).damage(one) / base, 1.35);
@@ -123,4 +123,22 @@ const foe = (k = 'knight', o = {}) => ({ id: 1, k, hp: 1000, max: 1000, d: 300, 
   { const g = bone({ tide: 30, bank: 10, gift: 1, goal: 2 }); g.s.wave = 2; g.s.fighting = true; g.s.mana = 100; g.step(1 / 30); assert.equal(g.s.mana, 100 + 18 + 30 + 10); assert(g.s.won && g.s.units.some(Boolean)); }
   near(bone({ gold: 50, deep: 10 }).purse(), 1.65); near(bone({ book: 'A', pages: 5, rain: 'A' }).purse(), 1.43); near(bone({ rain: 'B' }, () => 0.01).purse(), 10);
   assert.equal(rollChest({ gold: 100, waves: 6, depth: 1, sure: true }, () => 0.5).tier, 2); assert.equal(rollChest({ gold: 100, waves: 6, depth: 1, perk: { chest: 20 } }, () => 0.25).tier, 1); }
+// Schwanz: Bequemlichkeit im Kampf
+{ const auto = perk => { const g = bone(perk); g.s.auto = true; return g; }; near(auto({ thrift: 20 }).cost, Math.round(bone({}).cost * 0.8)); near(auto({ habit: 20, style: 'A' }).purse(), 1.68); near(bone({ habit: 20, style: 'A' }).purse(), 1);
+  const u = { t: 'slime', lv: 1 }; near(bone({ style: 'B' }).damage(u) / bone({}).damage(u), 1.25); near(auto({ style: 'B' }).damage(u) / bone({}).damage(u), 1);
+  const lab = perk => { const g = auto(perk); g.s.units[0] = { t: 'slime', lv: 3 }; g.s.units[1] = { t: 'fire', lv: 3 }; g.s.units[2] = { t: 'skeleton', lv: 3 }; g.s.mana = 0; g.autoPlay(); return g.s.units.filter(Boolean).map(x => x.t); };
+  assert.equal(lab({}).length, 3, 'ohne Knochen bleiben Hybride dem Spieler'); assert.equal(lab({ mixer: 'A' }).length, 2); assert(lab({ mixer: 'B', known: ['slime_skeleton', 'fire_skeleton'] }).includes('slime_fire')); assert(lab({ mixer: 'B', known: ['slime_fire', 'fire_skeleton'] }).includes('slime_skeleton'));
+  { const g = auto({ trapper: 1 }); let n = 0; g.emit = t => { if (t === 'trap') n++; }; g.s.fighting = true; g.s.heroes = [foe()]; g.autoTrap(); assert.equal(n, 0); g.s.heroes = [foe('boss')]; g.autoTrap(); assert.equal(n, 1); n = g.s.trapCd = 0; g.s.heroes = [foe(), foe('knight', { d: 305 }), foe('knight', { d: 295 })]; g.autoTrap(); g.autoTrap(); assert.equal(n, 1); }
+  { const g = bone({ short: 60 }); g.s.wave = 1; g.s.fighting = true; g.step(1 / 30); near(g.s.breakT, 2.4); }
+  { const g = bone({ ahead: 10, trio: 1 }), s = g.s; assert.deepEqual([s.wave, s.ahead, s.due, s.choosePact, s.gold], [10, 10, 1, true, 0]); assert(s.mana > 500 && s.owed.gold > 0 && s.owed.shards === 2); g.pickPact('greed'); assert(s.choosePact); g.pickPact(null); assert(!s.choosePact); g.startWave(); assert.equal(s.wave, 11); assert.equal(s.units.filter(Boolean).length, 3); const o = s.owed.gold, b = foe('boss'); s.heroes = [b]; g.hurt(b, 1e9); assert(s.gold > o && s.shards === 3 && s.owed === null); }
+  assert.equal(bone({ ahead: 10, goal: 10 }).s.wave, 5, 'Abkürzung wird nicht übersprungen'); assert.equal(bone({}).s.choosePact, false); }
+// Flügel: Raubzug und Labor
+{ const w = (lv, side = {}) => den({ dig: { n: 1, bones: 0, lv: { fluegel: lv }, side } }), up = o => ({ ...w(o), lab: { lv: {}, jobs: [], slots: 1, news: [] } });
+  assert.equal(raidHours(w({ 0: 10 })) - raidHours(w({})), 10); assert.equal(raidHours(w({ 5: 1 }, { 'fluegel-5': 'B' })) - raidHours(w({})), 12); near(raidRate(w({ 1: 10 })) / raidRate(w({})), 1.5); assert.equal(raidSlots(w({ 2: 1 })), 4);
+  { const m = w({ 3: 10 }); m.raid.team = ['fire', 'bat']; near(raidRate(m) / raidRate({ ...m, dig: newDig() }), 1.3); }
+  { const m = w({ 5: 1 }, {}); m.raid = { team: ['bat'], gold: 0, hours: 0, since: 0 }; settleRaid(m, 1 * H); settleRaid(m, 5 * H); near(m.raid.gold / raidRate(m), 9); }
+  near(labTime('speed', 0, w({ 6: 10 })) / labTime('speed', 0), 1 / 1.3, 0.01); { const m = up({ 9: 1 }); m.gold = 1e5; assert(startJob(m, 'raid', 0) && startJob(m, 'auto', 0) && !startJob(m, 'trap', 0)); }
+  { const m = w({ 0: 1, 4: 10, 7: 1, 8: 10, 10: 1 }); m.raid = { team: ['bat', 'slime_fire'], gold: 0, hours: 0, since: 0 }; const x = raidFinds(m, 8.5 * H, () => 0.05); assert.deepEqual([x.shards, x.glut, x.bones, x.xp, x.chest.n, m.brood.xp.bat, m.brood.xp.slime_fire], [8, 1, 0, 8, 8, 8, undefined]); near(m.raid.miles, 0.5); assert.equal(raidFinds(m, 8.6 * H, () => 0.05).chest, null, 'nichts doppelt'); }
+  { const m = w({ 10: 1 }, { 'fluegel-10': 'B' }); m.raid = { team: ['bat'], gold: 0, hours: 0, since: 0 }; assert.equal(raidFinds(m, 8 * H).bones, 1); assert.equal(m.dig.bones, 1); }
+  const all = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [i, 1])), d = w(all); assert.equal(dreamChests(d, 0.9), null); assert.equal(dreamChests(d, 9).n, 3); assert.equal(dreamChests(w({}), 9), null); }
 console.log('Alle Fähigkeiten funktionieren');
