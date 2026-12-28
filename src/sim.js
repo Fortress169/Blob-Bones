@@ -97,7 +97,7 @@ export class Game {
   }
   damage(u) {
     return D.MONSTERS[u.t].dmg * Math.pow(D.LEVEL_MULT, u.lv - 1) * Math.pow(1.4, this.s.pacts.blood) * Math.pow(1.1, this.s.dmgUp) * D.training(u.t, this.s.evo) * D.boosted(u.t, this.s.boost) * (this.has(6) ? 1.08 : 1) * (this.has(20) ? 1.1 : 1) * this.bones(u)
-      * (1 + (D.MONSTERS[u.t].grow || 0) * Math.min(D.GROW_MAX, u.kills || 0));
+      * (1 + (D.MONSTERS[u.t].grow || 0) * Math.min(D.GROW_MAX, u.kills || 0)) * D.mastery(u.t, u.lv);
   }
 
   // Schaden durch das Skelett
@@ -233,11 +233,11 @@ export class Game {
     const s = this.s, full = !s.units.includes(null);
     let best = null;
     s.units.forEach((u, a) => s.units.forEach((_, b) => {
-      if (this.mergeKind(a, b) !== 'level' || (u.lv >= D.HYBRID_FROM && !full)) return;
+      if (this.mergeKind(a, b) !== 'level' || (u.lv >= D.HYBRID_FROM && !full && !D.MONSTERS[u.t].solo)) return;
       const v = (reaches(u.t, b) ? 10 : 0) - u.lv;
       if (!best || v > best.v) best = { a, b, v };
     }));
-    const mix = s.perk.mixer && !(best && s.units[best.a].lv < D.HYBRID_FROM) && this.bestMix(); if (mix) best = mix;
+    const mix = s.perk.mixer && !(best && (s.units[best.a].lv < D.HYBRID_FROM || D.MONSTERS[s.units[best.a].t].solo)) && this.bestMix(); if (mix) best = mix;
     if (best) this.move(best.a, best.b);
     else if (!full) { if (s.mana >= this.cost) this.summon(); }
     else { const t = [...s.team].sort((a, b) => (s.boost[a] || 0) - (s.boost[b] || 0))[0]; if (s.mana >= D.boostCost(s.boost[t] || 0)) this.strengthen(t); }
@@ -454,6 +454,7 @@ export class Game {
         const h = near(p, m.range).filter(h => h !== target).sort((a, b) => b.d - a.d)[0];
         if (h) { this.emit('shot', { cell, ...posAt(h.d), t: u.t, splash: 0 }); this.hurt(h, dmg * m.second, m.color); }
       }
+      if (m.fork) { const h = near(tp, m.fork).filter(h => h !== target).sort((a, b) => Math.abs(a.d - target.d) - Math.abs(b.d - target.d))[0]; if (h) { hit.push(h); this.emit('shot', { cell, ...posAt(h.d), t: u.t, splash: 0 }); } }
       for (let n = 0, from = tp; n < (m.chain || 0); n++) {
         const next = near(from, 85).find(h => !hit.includes(h));
         if (!next) break;
@@ -472,7 +473,7 @@ export class Game {
           if (pk.over && left > 0) { const q = posAt(h.d), o = near(q, 85)[0]; if (o) this.hurt(o, left, m.color); }
         }
       }
-      if (m.pool) s.pools.push({ x: tp.x, y: tp.y, r: m.pool, t: m.poolT, tick: 0.5, dps: m.poolDps * power, slow: m.poolSlow || 0 });
+      if (m.pool) s.pools.push({ x: tp.x, y: tp.y, r: m.pool, t: m.poolT, tick: 0.5, dps: m.poolDps * power, slow: m.poolSlow || 0, ...(m.solo && { soup: 1 }) });
     });
     if (s.fighting && !s.queue.length && !s.heroes.length) {
       s.fighting = false; s.breakT = 6 * (1 - (s.perk.short || 0) / 100); s.mana += 12 + s.wave * 3 + (s.perk.tide || 0) + Math.min(50, s.mana * (s.perk.bank || 0) / 100); if (s.perk.gift && s.wave % 2 === 0) this.gift(1);

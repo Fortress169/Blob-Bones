@@ -21,7 +21,7 @@ const LANE = 8; // Helden laufen in der Wegmitte, ihr Bild ist auf die Füße be
 const byDepth = (a, b) => a.y - b.y;
 
 // Angriffsart je Monster: Schleimklecks, Feuerball, Hieb, Schallwelle oder Sporenwolke
-const STYLE = { slime: 'goo', slime_skeleton: 'goo', slime_bat: 'goo', slime_mushroom: 'goo', fire: 'flame', slime_fire: 'flame', fire_bat: 'flame', skeleton: 'slash', fire_skeleton: 'slash', skeleton_bat: 'slash', bat: 'wave', bat_mushroom: 'wave', mushroom: 'spore', fire_mushroom: 'spore', dragon: 'flame' };
+const STYLE = { slime: 'goo', slime_skeleton: 'goo', slime_bat: 'goo', slime_mushroom: 'goo', fire: 'flame', slime_fire: 'flame', fire_bat: 'flame', skeleton: 'slash', fire_skeleton: 'slash', skeleton_bat: 'slash', bat: 'wave', bat_mushroom: 'wave', mushroom: 'spore', fire_mushroom: 'spore', dragon: 'flame', toad: 'goo', vulture: 'slash' };
 const SUM = 0.3; // so lange werden Treffer auf denselben Helden zu einer Zahl zusammengezählt
 
 export class View {
@@ -265,8 +265,8 @@ export class View {
   }
   puddle(g, o) {
     const q = project(o.x, o.y), p = { ...o, x: Math.max(o.r, Math.min(VW - o.r, q.x)), y: q.y - 4, r: o.r };
-    g.globalAlpha = Math.min(1, p.t) * 0.7; g.fillStyle = p.slow ? '#5d7a2a' : '#e04f22'; g.beginPath(); g.ellipse(p.x, p.y + 8, p.r, p.r * 0.55, 0, 0, 7); g.fill();
-    g.fillStyle = p.slow ? '#a8d04a' : '#ffb83d'; g.beginPath(); g.ellipse(p.x, p.y + 8, p.r * (0.5 + 0.08 * Math.sin(this.t * 8 + p.x)), p.r * 0.28, 0, 0, 7); g.fill(); g.globalAlpha = 1;
+    g.globalAlpha = Math.min(1, p.t) * 0.7; g.fillStyle = p.soup ? '#b8521a' : p.slow ? '#5d7a2a' : '#e04f22'; g.beginPath(); g.ellipse(p.x, p.y + 8, p.r, p.r * 0.55, 0, 0, 7); g.fill();
+    g.fillStyle = p.soup ? '#f59a3a' : p.slow ? '#a8d04a' : '#ffb83d'; g.beginPath(); g.ellipse(p.x, p.y + 8, p.r * (0.5 + 0.08 * Math.sin(this.t * 8 + p.x)), p.r * 0.28, 0, 0, 7); g.fill(); g.globalAlpha = 1;
   }
   hole(g, o) {
     const q = project(o.x, o.y); g.save(); g.translate(q.x, q.y); g.scale(q.s, q.s * 0.72); g.globalAlpha = Math.min(1, o.t * 2); g.fillStyle = '#050304'; g.beginPath(); g.arc(0, 0, 36 + 3 * Math.sin(this.t * 9), 0, 7); g.fill(); g.lineCap = 'round'; g.lineWidth = 5;

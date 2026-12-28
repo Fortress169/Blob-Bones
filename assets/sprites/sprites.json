@@ -38,7 +38,9 @@
     "evo_skeleton",
     "evo_bat",
     "evo_mushroom",
-    "dragon_baby"
+    "dragon_baby",
+    "toad",
+    "vulture"
   ],
   "tune": {
     "bat": {
@@ -138,6 +140,13 @@
     },
     "boss_20": {
       "size": 1.45
+    },
+    "toad": {
+      "size": 1.12
+    },
+    "vulture": {
+      "size": 1.2,
+      "shadow": 0.8
     }
   }
 }

@@ -81,7 +81,7 @@ function overlay(name, html, wire = {}, kind = 'modal') {
 }
 function paintPics(box) {
   for (const c of box.querySelectorAll('canvas[data-m]')) {
-    c.width = c.height = 320; const g = c.getContext('2d'); g.scale(320 / 108, 320 / 108); const tall = /^(evo_(?!bat)|boss_|dragon)/.test(c.dataset.m); glossy(c.dataset.shiny); drawFigure(g, c.dataset.m, 54, tall ? 60 : 54, tall ? 78 : 90); glossy(false); // die entwickelten Formen sind höher
+    c.width = c.height = 320; const g = c.getContext('2d'); g.scale(320 / 108, 320 / 108); const tall = /^(evo_(?!bat)|boss_|dragon|toad|vulture)/.test(c.dataset.m); glossy(c.dataset.shiny); drawFigure(g, c.dataset.m, 54, tall ? 60 : 54, tall ? 78 : 90); glossy(false); // die entwickelten Formen sind höher
     if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#6b5338'; g.fillRect(0, 0, 108, 108); }
   }
 }
@@ -170,7 +170,8 @@ const toMenu = () => { unpack(); game.s = newState(pick); page = null; };
 const open = p => () => { page = p; };
 
 // Monster, das jetzt in die Brutkammer kann, neue Formen zuerst
-const readyMon = () => D.BASE.filter(k => !broodStop(meta, k)).sort((a, b) => !!meta.brood.lv[a] - !!meta.brood.lv[b])[0];
+const crew = () => [...D.BASE, ...D.SOLO.filter(k => meta.own.includes(k))]; // alles, was in die Brutkammer darf
+const readyMon = () => crew().filter(k => !broodStop(meta, k)).sort((a, b) => !!meta.brood.lv[a] - !!meta.brood.lv[b])[0];
 const labDue = () => meta.lab.news.length > 0 || (meta.lab.jobs.length < labSlots(meta) && Object.keys(D.LAB).some(k => (meta.lab.lv[k] || 0) < D.LAB[k].max && !meta.lab.jobs.some(j => j.id === k) && meta.gold >= labCost(k, meta.lab.lv[k] || 0)));
 const raidDue = () => !meta.raid.team.length || (settleRaid(meta), meta.raid.hours >= raidHours(meta));
 // Vier Bereiche, jeder mit höchstens vier Seiten
@@ -202,7 +203,7 @@ function advice() {
   if (!isShut('raid') && raidDue()) return { ic: 'sack', text: meta.raid.team.length ? 'Volle Beutesäcke leeren' : 'Monster auf Raubzug schicken', to: 'raid' };
   if (!isShut('dig') && (anyGrow(meta) || (!meta.dig.n && digGain(meta) > 0))) return { ic: 'ur', text: anyGrow(meta) ? 'Knochen wachsen lassen' : 'Zum ersten Mal graben', to: 'dig' };
   if (!isShut('brood') && find) return { ic: 'egg', text: `${mon(find).name} entdecken`, to: 'brood' };
-  if (!isShut('brood') && evo) return { ic: 'egg', text: meta.brood.lv[evo] ? `${D.EVO[evo].name} verstärken` : `${mon(evo).name} verwandeln`, to: 'brood' };
+  if (!isShut('brood') && evo) return { ic: 'egg', text: meta.brood.lv[evo] || !D.EVO[evo] ? `${(D.EVO[evo] || D.MONSTERS[evo]).name} verstärken` : `${mon(evo).name} verwandeln`, to: 'brood' };
   if (!isShut('powers') && might) return { ic: might, text: `${D.POWERS[might].name} ${meta.powers[might] ? 'verbessern' : 'freischalten'}`, to: 'powers', id: might };
   if (!isShut('lab') && labDue()) return { ic: 'flask', text: meta.lab.news.length ? 'Forschung ist fertig' : 'Im Labor forschen', to: 'lab' };
   if (buyable) return { ic: buyable, text: `${D.UPGRADES[buyable].name} verbessern`, to: 'up', id: buyable };
@@ -248,14 +249,14 @@ const bookHtml = () => `<h3>Hybride <small>${meta.found.length} von ${D.HYBRIDS.
 // Monsterkarte: Werte auf einen Blick. u = Monster auf dem Brett, sonst gelten die Werte aus dem Menü
 const num = (n, d = 1) => n < 100 ? n.toFixed(d).replace(/\.?0+$/, '').replace('.', ',') : short(Math.round(n));
 function monsterCard(k, u) {
-  const m = mon(k), lv = u?.lv || 1, base = u ? game.damage(u) / Math.pow(D.LEVEL_MULT, lv - 1) : m.dmg * Math.pow(1.1, meta.up.dmg || 0) * trained(k), at = n => base * Math.pow(D.LEVEL_MULT, n - 1), power = at(lv) / m.dmg, fields = r => num(r / D.CELL);
+  const m = mon(k), lv = u?.lv || 1, base = u ? game.damage(u) / Math.pow(D.LEVEL_MULT, lv - 1) / D.mastery(k, lv) : m.dmg * Math.pow(1.1, meta.up.dmg || 0) * trained(k), at = n => base * Math.pow(D.LEVEL_MULT, n - 1) * D.mastery(k, n), power = at(lv) / m.dmg, fields = r => num(r / D.CELL);
   const extra = [
     m.slow && `Bremst um ${Math.round(m.slow * 100)} % für ${num(m.slowT)} Sek.`, m.splash && `Trifft alle im Umkreis von ${fields(m.splash)} Feldern`, m.multi && `Trifft bis zu ${m.multi} Helden zugleich`, m.chain && `Springt auf ${m.chain} weitere Helden über`, m.stun && `Hält ${num(m.stun)} Sek. fest, Bosse kürzer`, m.fear && `Lässt ${num(m.fear)} Sek. rückwärts laufen`,
     m.poison && `Gift: ${num(m.poison * power)} Schaden pro Sek., ${m.poisonT} Sek. lang, stapelt sich`, m.boom && `Vergiftete explodieren beim Tod: ${num(m.boom * power)} Schaden`, m.pool && `Pfütze: ${num(m.poolDps * power)} Schaden pro Sek., ${m.poolT} Sek. lang${m.poolSlow ? `, bremst um ${m.poolSlow * 100} %` : ''}`,
     m.grow && `+${m.grow * 100} % Schaden je Kill, höchstens +${m.grow * 100 * D.GROW_MAX} %${u ? ` (jetzt +${Math.round(m.grow * 100 * Math.min(D.GROW_MAX, u.kills || 0))} %)` : ''}`, m.crit && `Jeder ${m.crit}. Schlag trifft doppelt`, m.second && `Trifft einen zweiten Helden mit ${m.second * 100} % Schaden`, trained(k) > 1 && `Brutkammer: +${Math.round(trained(k) * 100 - 100)} % Schaden, oben schon eingerechnet`,
-    m.minion && 'Schickt statt Schüssen Skelette auf den Weg', m.pet && 'Bekommt mit jedem besiegten Boss einen Stern', m.pet && `Skelett: +${2 * (game.s.perk.baby || 0)} % Schaden, oben schon eingerechnet`].filter(Boolean);
+    m.fork && 'Trifft den nächsten Helden daneben mit vollem Schaden', m.master && `Wird auf ★${D.MAX_LEVEL} zum Küchenmeister: ${num(m.master)}-facher Schaden. Dafür keine Hybride`, m.minion && 'Schickt statt Schüssen Skelette auf den Weg', m.pet && 'Bekommt mit jedem besiegten Boss einen Stern', m.pet && `Skelett: +${2 * (game.s.perk.baby || 0)} % Schaden, oben schon eingerechnet`].filter(Boolean);
   const half = (x, dark) => `<span style="--t:${mon(x).color}">${pic(x, dark)}</span>`;
-  const mix = m.hybrid || m.pet ? '' : `<div class="mixes">${D.BASE.filter(b => b !== k).map(b => { const h = D.hybridOf(k, b), known = meta.found.includes(h); return `<div><div class="recipe">+${half(b)}</div><div class="big">${pic(h, !known)}</div><small>${known ? mon(h).name : '???'}</small></div>`; }).join('')}</div>`;
+  const mix = m.hybrid || m.pet || m.solo ? '' : `<div class="mixes">${D.BASE.filter(b => b !== k).map(b => { const h = D.hybridOf(k, b), known = meta.found.includes(h); return `<div><div class="recipe">+${half(b)}</div><div class="big">${pic(h, !known)}</div><small>${known ? mon(h).name : '???'}</small></div>`; }).join('')}</div>`;
   ask(`<h2>${m.name}</h2><div class="about"><div class="pic" style="--t:${m.color}">${pic(k)}</div><div><span class="stars">${'★'.repeat(lv)}<s>${'★'.repeat(D.MAX_LEVEL - lv)}</s></span><p>${m.desc}</p>${m.hybrid ? recipe(k) : ''}</div></div>
     <div class="loot"><div>Schaden<b>${num(at(lv))}</b></div><div>Angriffe/Sek.<b>${num(m.rate, 2)}</b></div><div>Reichweite<b>${fields(m.range)}<small>Felder</small></b></div></div>${extra.length ? `<ul>${extra.map(t => `<li>${nb(t)}</li>`).join('')}</ul>` : ''}
     <h4>Schaden pro Sekunde je Stufe</h4><div class="steps">${[1, 2, 3, 4, 5].map(n => `<div${n === lv ? ' class="on"' : ''}><small>★${n}</small>${num(at(n) * m.rate)}</div>`).join('')}</div>${mix ? `<h4>Hybride ab ${mixFrom()}</h4>${mix}` : ''}${btn('ok', 'Schließen')}`, { ok: () => {} });
@@ -318,34 +319,35 @@ const pages = {
   },
   team() {
     const wire = {};
-    const cells = D.BASE.map(k => {
+    const cells = [...D.BASE, ...D.SOLO].map(k => {
       const m = mon(k), own = meta.own.includes(k), on = meta.team.includes(k);
+      if (m.solo && !own) return meta.top < 5 ? '' : `<div class="mon un"><div class="pic">${pic(k, true)}</div><b>???</b><small>Ab Welt ${m.from}</small></div>`;
       wire[k] = () => {
         if (!own) { page = 'brood'; return; }
         if (!on) meta.team = [...meta.team.slice(1), k];
       };
       return monster(k, on, k, `${own ? '' : `<span class="cost${meta.gold < m.price ? ' no' : ''}">${icon('coin', 17)}${m.price}</span>`}${own && !isShut('brood') ? `<small class="rank">Stufe ${meta.brood.lv[k] || 0}/${D.EVO_MAX}</small>` : ''}`);
     }).join('');
-    const pairs = meta.team.flatMap((a, i) => meta.team.slice(i + 1).map(b => D.hybridOf(a, b)));
-    screen('team', 'Monster', `<h3>Dein Team <small>${D.TEAM} kommen mit</small></h3><div class="grid">${cells}</div><h3>Mögliche Hybride</h3><div class="grid">${pairs.map(k => meta.found.includes(k) ? monster(k, false, '', recipe(k)) : unknown(k, recipe(k))).join('')}</div>`, wire);
+    const pairs = meta.team.flatMap((a, i) => meta.team.slice(i + 1).map(b => D.hybridOf(a, b))).filter(Boolean);
+    screen('team', 'Monster', `<h3>Dein Team <small>${D.TEAM} kommen mit</small></h3><div class="grid">${cells}</div>${pairs.length ? `<h3>Mögliche Hybride</h3><div class="grid">${pairs.map(k => meta.found.includes(k) ? monster(k, false, '', recipe(k)) : unknown(k, recipe(k))).join('')}</div>` : ''}`, wire);
   },
   brood() {
     const b = meta.brood, wire = {}, jobs = jobsOf(meta), room = grew(meta, 'twoeggs') ? 2 : 1; const list = [];
-    for (const k of D.BASE) {
-      const own = meta.own.includes(k), n = b.lv[k] || 0, m = mon(k), e = D.EVO[k], full = n >= D.EVO_MAX, stop = broodStop(meta, k), cost = broodCost(k, n, meta), need = broodNeed(k, n), xp = Math.min(need, b.xp[k] || 0), dmg = x => `+${Math.round(D.training(k, { [k]: x }) * 100 - 100)} % Schaden`;
+    for (const k of crew()) {
+      const own = meta.own.includes(k), n = b.lv[k] || 0, m = mon(k), e = D.EVO[k] || { name: m.name, gain: m.desc, color: m.color }, full = n >= D.EVO_MAX, stop = broodStop(meta, k), cost = broodCost(k, n, meta), need = broodNeed(k, n), xp = Math.min(need, b.xp[k] || 0), dmg = x => `+${Math.round(D.training(k, { [k]: x }) * 100 - 100)} % Schaden`;
       const box = (id, dark) => `<div class="pic" style="--t:${id === k ? D.MONSTERS[k].color : e.color}">${figure(id, dark)}</div>`;
       if (!own) {
         wire['get-' + k] = () => { if (meta.gold < m.price) return toast('Zu wenig Gold'); meta.gold -= m.price; meta.own.push(k); meta.team = [...meta.team.slice(1), k]; toast(`${m.name} ist jetzt in deinem Team`, 'goal'); };
         list.push(`<div class="card brut new1"><div class="more">${box(k, true)}<span><b>${m.name}</b><small>${m.desc}</small></span></div>${pay('get-' + k, 'coin', m.price, meta.gold >= m.price)}</div>`); continue;
       }
       wire['evo-' + k] = () => { const why = broodStop(meta, k); if (startBrood(meta, k)) return; toast({ busy: 'Die Brutkammer ist belegt', xp: `Noch ${need - xp} Erfahrung nötig`, gold: 'Zu wenig Gold', shards: 'Zu wenig Splitter' }[why]); };
-      const pics = n ? box('evo_' + k) : `<div class="turn">${box(k)}<i>›</i>${box('evo_' + k, true)}</div>`;
-      const text = x => dmg(x), desc = n ? e.gain : `Wird zu ${e.name}: ${e.gain}`;
-      wire['about-' + k] = about(k, n ? e.name : m.name, n, D.EVO_MAX, desc, text, `<div class="crew">${figure(n ? 'evo_' + k : k)}</div>`);
+      const pics = m.solo ? box(k) : n ? box('evo_' + k) : `<div class="turn">${box(k)}<i>›</i>${box('evo_' + k, true)}</div>`;
+      const text = x => dmg(x), desc = n || m.solo ? e.gain : `Wird zu ${e.name}: ${e.gain}`;
+      wire['about-' + k] = about(k, n ? e.name : m.name, n, D.EVO_MAX, desc, text, `<div class="crew">${figure(n && !m.solo ? 'evo_' + k : k)}</div>`);
       const j = jobs.find(x => x.k === k), right = full ? DONE : j ? busyTill(j.end) : stop === 'xp' || xp < need ? btn('evo-' + k, `<span>${xp}/${need}</span><small>Erfahrung</small>`, 'pay off') : btn('evo-' + k, `<span>${icon('coin', 18)}${short(cost.gold)}</span><span>${icon('shard', 18)}${cost.shards}</span><small>${span(broodTime(k, n, meta))}</small>`, 'pay cost2 ' + (stop ? 'off' : 'gold'));
-      list.push(card(k, { cls: 'brut', name: n ? e.name : m.name, n, max: D.EVO_MAX, say: n ? '' : `Wird zu ${e.name}`, pic: pics, now: text(n), next: full ? '' : text(n + 1), right }));
+      list.push(card(k, { cls: 'brut', name: n ? e.name : m.name, n, max: D.EVO_MAX, say: n || m.solo ? '' : `Wird zu ${e.name}`, pic: pics, now: text(n), next: full ? '' : text(n + 1), right }));
     }
-    const nests = jobs.map((j, i) => { const up = b.lv[j.k]; wire['hurry' + i] = () => { hurry(meta, j); }; return `<div class="nest on">${figure('evo_' + j.k, !up)}</div><h3>${up ? `${D.EVO[j.k].name} wird stärker` : `${D.MONSTERS[j.k].name} verwandelt sich`}</h3><div class="bar"><u data-start="${j.start}" data-stop="${j.end}"></u></div><p>Fertig in <b data-end="${j.end}"></b></p>${meta.glut > 0 ? btn('hurry' + i, `${icon('glut', 22)}1 Glut: −${D.GLOW_MIN} Min.`, 'gold') : `<p>${glutNote(true)}</p>`}`; }), nest = [...nests, ...(jobs.length < room ? [`<div class="nest">${icon('egg', 74)}</div><p>${jobs.length ? 'Das zweite Nest ist frei' : 'Die Brutkammer ist frei'}. Such dir unten ein Monster aus.</p>`] : [])].join('</div><div class="tray">');
+    const nests = jobs.map((j, i) => { const up = b.lv[j.k], one = !D.EVO[j.k]; wire['hurry' + i] = () => { hurry(meta, j); }; return `<div class="nest on">${one ? figure(j.k) : figure('evo_' + j.k, !up)}</div><h3>${up || one ? `${(D.EVO[j.k] || D.MONSTERS[j.k]).name} wird stärker` : `${D.MONSTERS[j.k].name} verwandelt sich`}</h3><div class="bar"><u data-start="${j.start}" data-stop="${j.end}"></u></div><p>Fertig in <b data-end="${j.end}"></b></p>${meta.glut > 0 ? btn('hurry' + i, `${icon('glut', 22)}1 Glut: −${D.GLOW_MIN} Min.`, 'gold') : `<p>${glutNote(true)}</p>`}`; }), nest = [...nests, ...(jobs.length < room ? [`<div class="nest">${icon('egg', 74)}</div><p>${jobs.length ? 'Das zweite Nest ist frei' : 'Die Brutkammer ist frei'}. Such dir unten ein Monster aus.</p>`] : [])].join('</div><div class="tray">');
     screen('brood', 'Monster', `<section class="frame"><div class="tray">${nest}</div>${sorted(list)}</section><p>Dein Team bekommt 1 Erfahrung je geschaffter Welle. Hybride erben den Schaden ihrer Eltern.</p>`, wire);
     labTick();
   },
@@ -430,9 +432,9 @@ const pages = {
   album() {
     const n = count(meta), wire = {}, steps = listGoals(meta, 'book'), g = steps.find(x => x.state === 'ready') || steps.find(x => x.state === 'open'); if (g?.state === 'ready') wire[g.id] = take(g.id);
     const cell = id => {
-      const own = inBook(meta, id), base = id.replace('evo_', ''), evo = id !== base, name = evo ? D.EVO[base].name : D.MONSTERS[id].name, sh = shines(meta, id), known = own || (!D.MONSTERS[base].hybrid && id !== 'dragon');
+      const own = inBook(meta, id), base = id.replace('evo_', ''), evo = id !== base, name = evo ? D.EVO[base].name : D.MONSTERS[id].name, sh = shines(meta, id), known = own || D.BASE.includes(base);
       wire['see-' + id] = () => {
-        const how = evo ? `${D.MONSTERS[base].name} in der Brutkammer verwandeln` : id === 'dragon' ? 'Alle 11 Knochen im Nest wachsen lassen' : D.MONSTERS[id].hybrid ? `${id.split('_').map(k => D.MONSTERS[k].name).join(' und ')} ab ${mixFrom()} verschmelzen` : 'In der Brutkammer entdecken';
+        const how = evo ? `${D.MONSTERS[base].name} in der Brutkammer verwandeln` : id === 'dragon' ? 'Alle 11 Knochen im Nest wachsen lassen' : D.MONSTERS[id].hybrid ? `${id.split('_').map(k => D.MONSTERS[k].name).join(' und ')} ab ${mixFrom()} verschmelzen` : D.MONSTERS[id].solo ? `Welt ${D.MONSTERS[id].from} erreichen` : 'In der Brutkammer entdecken';
         const line = (pic, ok, title, text) => `<div class="card goalrow"><div class="pic" style="--t:var(--bg)">${pic}</div><div><b>${title}</b><p>${nb(text)}</p></div>${ok ? icon('check', 20) : ''}</div>`;
         ask(`<h2>${known ? name : '???'}</h2>${line(figure(id, !own), own, `+${FIND}\u00a0% Schaden`, own ? 'Gefunden' : how)}${canShine(id) ? line(shiny(id, !sh), sh, `Schillernd: +${SHINE}\u00a0% Schaden`, sh ? 'Gefunden' : D.MONSTERS[id].hybrid ? 'Verschmilz ein schillerndes Monster dazu' : 'Taucht selten beim Beschwören auf') : ''}${own && !evo ? btn('more', 'Werte ansehen', '') : ''}${btn('ok', 'Schließen')}`, { ok: () => {}, more: () => monsterCard(id) });
       };
@@ -475,8 +477,10 @@ function labTick() {
   const done = settleLab(meta);
   if (done.length) { toast(`Erforscht: ${done.map(id => D.LAB[id].name).join(', ')}`, 'goal'); if (shown === 'lab') shown = undefined; save(); }
   const grown = settleBrood(meta);
-  if (grown) { toast(meta.brood.lv[grown] > 1 ? `${D.EVO[grown].name} ist jetzt Stufe ${meta.brood.lv[grown]}` : 'Die Brutkammer ist fertig!', 'goal'); if (['brood', 'team', 'home'].includes(shown)) shown = undefined; save(); }
+  if (grown) { toast(meta.brood.lv[grown] > 1 || !D.EVO[grown] ? `${(D.EVO[grown] || D.MONSTERS[grown]).name} ist jetzt Stufe ${meta.brood.lv[grown]}` : 'Die Brutkammer ist fertig!', 'goal'); if (['brood', 'team', 'home'].includes(shown)) shown = undefined; save(); }
   if (meta.brood.news.length && ready && !running && !popped) { const k = meta.brood.news.shift(), e = D.EVO[k]; save(); ask(`<h2>${e.name}!</h2><div class="rays grow">${figure(k)}${figure('evo_' + k)}</div><p>${D.MONSTERS[k].name} hat sich entwickelt.</p><p class="fresh">${nb(`${e.gain}, +${Math.round(D.EVO_FIRST * 100 - 100)} % Schaden`)}</p>${btn('ok', 'Stark!', 'go xl')}`, { ok: refresh }); }
+  const guest = ready && !running && !popped && D.SOLO.find(k => !meta.own.includes(k) && meta.top >= D.MONSTERS[k].from);
+  if (guest) { const m = D.MONSTERS[guest]; meta.own.push(guest); save(); ask(`<h2>${m.name}!</h2><div class="rays">${figure(guest)}</div><p>Neu aus der Königsküche: ${m.desc}.</p><p class="fresh">${nb(`Auf ★${D.MAX_LEVEL} wird daraus ein Küchenmeister: ${num(m.master)}-facher Schaden`)}</p>${btn('ok', 'Ins Team', 'go xl')}${btn('later', 'Später')}`, { ok: () => { meta.team = [...meta.team.slice(1), guest]; page = 'team'; refresh(); }, later: refresh }); }
   if (meta.relicNews && ready && !running && !popped) { meta.relicNews = false; save(); const l = owned(meta); ask(`<h2>${l.length > 1 ? `${l.length} Relikte` : 'Ein Relikt'} für dich!</h2><div class="rays">${icon('relic' + l.at(-1), 110)}</div><p>Jede geschaffte Welt gibt jetzt ein Relikt mit Bonus. Deine bisherigen Siege zählen schon mit.</p>${btn('ok', 'Ansehen', 'go xl')}`, { ok: () => { page = 'relics'; refresh(); } }); }
   for (const e of $('card').querySelectorAll('[data-end]')) e.textContent = span(e.dataset.end - Date.now());
   for (const e of $('card').querySelectorAll('[data-stop]')) e.style.width = Math.min(100, (Date.now() - e.dataset.start) / (e.dataset.stop - e.dataset.start) * 100) + '%';
@@ -496,7 +500,7 @@ function nextBuy() {
 // Die nächsten Ziele, denen am wenigsten fehlt
 function nearly(depth) {
   const list = [], add = (name, have, need, left, pics) => { if (have < need && have / need >= 0.3) list.push({ name, q: have / need, left, pics }); };
-  for (const k of meta.own) { const n = meta.brood.lv[k] || 0, need = broodNeed(k, n), have = meta.brood.xp[k] || 0; if (n < D.EVO_MAX && !jobsOf(meta).some(j => j.k === k) && meta.team.includes(k)) add(n ? `${mon(k).name} Stufe ${n + 1}` : D.EVO[k].name, have, need, `noch ${need - have} ${need - have > 1 ? 'Wellen' : 'Welle'}`, pic(k)); }
+  for (const k of meta.own) { const n = meta.brood.lv[k] || 0, need = broodNeed(k, n), have = meta.brood.xp[k] || 0; if (n < D.EVO_MAX && !jobsOf(meta).some(j => j.k === k) && meta.team.includes(k)) add(n || !D.EVO[k] ? `${mon(k).name} Stufe ${n + 1}` : D.EVO[k].name, have, need, `noch ${need - have} ${need - have > 1 ? 'Wellen' : 'Welle'}`, pic(k)); }
   const w = waveGoals(meta, depth).find(g => g.state === 'open'); if (w) add(`Ziel: Welle ${w.need}`, meta.bests[depth] || 0, w.need, prize(w), icon('trophy', 26));
   for (const [k, v] of Object.entries(D.GOALS)) { const g = listGoals(meta, k).find(g => g.state === 'open'); if (g) add(v.name, g.have, g.need, `${short(g.have)}/${short(g.need)}`, icon(k, 26)); }
   return list.sort((a, b) => b.q - a.q).slice(0, 2);

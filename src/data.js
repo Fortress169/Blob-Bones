@@ -25,6 +25,9 @@ export const MONSTERS = {
   skeleton_mushroom: { name: 'Moderkönig', desc: 'Schickt kleine Skelette auf den Weg', color: '#9db06a', hybrid: true, dmg: 330, rate: 0.65, range: 130, minion: true },
   bat_mushroom:   { name: 'Traumfalter', desc: 'Lässt Helden rückwärts laufen', color: '#c79bff', hybrid: true, dmg: 105, rate: 0.9, range: 150, fear: 1.1 },
   dragon:         { name: 'Drachling', desc: 'Spuckt Feuer und wächst mit jedem Boss', color: '#ff8a3a', pet: true, dmg: 70, rate: 0.9, range: 170, splash: 46 }, // schlüpft, wenn das Nest erwacht
+  // Einzelgänger aus der Königsküche: ab Welt from im Team, keine Hybride, keine zweite Form, dafür auf der höchsten Stufe master-facher Schaden
+  toad:    { name: 'Kesselkröte', desc: 'Kocht heiße Suppenpfützen, die bremsen', color: '#e8893a', solo: true, from: 11, cost: 6000, master: 2.5, dmg: 6, rate: 0.5, range: 165, pool: 46, poolT: 4, poolDps: 5, poolSlow: 0.25 },
+  vulture: { name: 'Gabelgeier', desc: 'Spießt zwei Helden auf einmal auf', color: '#d8b48a', solo: true, from: 15, cost: 12000, master: 2.5, dmg: 11, rate: 0.9, range: 128, fork: 90 },
 };
 // Brutkammer: entwickelte Formen. Alles, was hier nicht steht, bleibt wie bei der Grundform
 export const EVO_XP = 60, EVO_SHARDS = 5, EVO_MAX = 10, EVO_DMG = 1.06, EVO_FIRST = 1.2;
@@ -36,7 +39,7 @@ export const EVO = {
   mushroom: { name: 'Flaschenspinne', desc: 'Starkes Gift, stapelt sich', color: '#93d62c', poisonT: 4, cost: 3000, gain: 'Gift hält 4 statt 3 Sekunden' },
 };
 const EVOLVED = Object.fromEntries(Object.entries(EVO).map(([k, e]) => [k, { ...MONSTERS[k], ...e }]));
-export const kind = (k, lv) => lv?.[k] ? EVOLVED[k] : MONSTERS[k];
+export const kind = (k, lv) => lv?.[k] && EVOLVED[k] || MONSTERS[k];
 // Schaden aus der Brutkammer. Hybride erben den Durchschnitt ihrer Eltern
 export const training = (k, lv) => k.includes('_') ? k.split('_').reduce((n, x) => n + training(x, lv) / 2, 0) : lv?.[k] ? EVO_FIRST * Math.pow(EVO_DMG, lv[k] - 1) : 1;
 // Goldene Helden: selten, zäher, stehlen nichts. Beute = Vielfaches eines normalen Helden und 1 Glut
@@ -48,6 +51,9 @@ export const BOOST = 0.2;
 export const boostCost = n => Math.round(60 * Math.pow(1.6, n));
 export const boosted = (k, b) => k.includes('_') ? k.split('_').reduce((n, x) => n + boosted(x, b) / 2, 0) : 1 + BOOST * (b?.[k] || 0);
 export const BASE = ['slime', 'fire', 'skeleton', 'bat', 'mushroom'];
+export const SOLO = Object.keys(MONSTERS).filter(k => MONSTERS[k].solo);
+// Zusätzlicher Schaden der Einzelgänger auf der höchsten Stufe
+export const mastery = (k, lv) => MONSTERS[k].master && lv >= MAX_LEVEL ? MONSTERS[k].master : 1;
 export const TEAM = 3, MINION_SPEED = 62, BOOM_R = 60, GROW_MAX = 50;
 export const HYBRIDS = Object.keys(MONSTERS).filter(k => MONSTERS[k].hybrid);
 export const hybridOf = (a, b) => HYBRIDS.find(h => h === `${a}_${b}` || h === `${b}_${a}`);
@@ -105,7 +111,7 @@ export const WAVE_GOALS = [
 // Schillernde Monster: selten beim Beschwören, stärker, und beim Verschmelzen bleibt der Glanz erhalten
 export const SHINE_CHANCE = 0.015, SHINE_DMG = 1.5;
 export const GOALS = {
-  book:    { name: 'Funde im Buch', steps: [{ n: 6, shards: 3 }, { n: 10, glut: 2 }, { n: 14, slot: 1 }, { n: 18, shards: 8 }, { n: 22, glut: 5 }, { n: 26, slot: 1 }, { n: 31, shards: 25 }, { n: 36, shards: 60, glut: 10 }] },
+  book:    { name: 'Funde im Buch', steps: [{ n: 6, shards: 3 }, { n: 10, glut: 2 }, { n: 14, slot: 1 }, { n: 18, shards: 8 }, { n: 22, glut: 5 }, { n: 26, slot: 1 }, { n: 31, shards: 25 }, { n: 36, shards: 60, glut: 10 }, { n: 40, shards: 80, glut: 12 }] },
   hybrids: { name: 'Hybride entdeckt', steps: [{ n: 1, shards: 1 }, { n: 3, shards: 2 }, { n: 6, shards: 4 }, { n: 10, shards: 8 }] },
   kills:   { name: 'Helden besiegt', steps: [{ n: 500, gold: 200 }, { n: 2500, gold: 800, shards: 1 }, { n: 10000, gold: 3000, shards: 3 }, { n: 50000, gold: 15000, shards: 8 }] },
 };

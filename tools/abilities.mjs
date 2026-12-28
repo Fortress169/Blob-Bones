@@ -185,7 +185,7 @@ console.log('Schädel, Rippen und Nest funktionieren');
 // Monsterbuch und schillernde Monster
 {
   const D = await import('../src/data.js'), B = await import('../src/book.js'), { slots, wear } = await import('../src/worlds.js'), { newDig, PARTS } = await import('../src/dig.js'), { claim, readyGoals } = await import('../src/goals.js');
-  assert.equal(B.FULL, 36); const m = { own: ['slime', 'fire', 'skeleton'], found: ['slime_fire'], shiny: ['slime'], brood: { lv: { fire: 1 } }, dig: newDig(), depth: 9, top: 9, claimed: {}, bests: {}, gold: 0, shards: 0, relics: [1, 2, 3], kills: 0 };
+  assert.equal(B.FULL, 40); const m = { own: ['slime', 'fire', 'skeleton'], found: ['slime_fire'], shiny: ['slime'], brood: { lv: { fire: 1 } }, dig: newDig(), depth: 9, top: 9, claimed: {}, bests: {}, gold: 0, shards: 0, relics: [1, 2, 3], kills: 0 };
   assert.equal(B.count(m), 6); assert.equal(B.bonus(m), 7); assert.equal(slots(m), 3); assert(!wear(m, 4), 'drei Plätze');
   Object.assign(m, { own: [...D.BASE], found: [...D.HYBRIDS] }); claim(m); assert(slots(m) === 4 && m.glut === 2 && wear(m, 4) && !wear(m, 5), 'vierter Platz');
   m.shiny = [...D.BASE, ...D.HYBRIDS]; m.brood.lv = Object.fromEntries(D.BASE.map(k => [k, 1])); m.dig.lv.nest = Object.fromEntries(PARTS.nest.bones.map((_, i) => [i, 1])); assert.equal(B.count(m), 36); claim(m); assert.equal(slots(m), 5); assert(!readyGoals(m).some(g => g.id.startsWith('book')));
@@ -223,5 +223,15 @@ console.log('Monsterbuch funktioniert');
   const hits = (r, rnd) => { const x = mk(0, [40], { relics: r, rnd }); x.s.units[0] = { t: 'fire', lv: 1, cd: 0 }; x.s.heroes[0].stunT = 99; x.s.heroes[0].d = 180; x.wait(10); return x.got.filter(q => q[0] === 'shot'); }; assert(hits([15]).length >= hits([]).length); assert(hits([14], () => 0.01).every(q => q[1].big) && hits([14], () => 0.9).every(q => !q[1].big) && hits([]).length > 3);
   // Jede Küchenwelt läuft im Auto-Modus durch, ohne Fehler und speicherbar
   for (let d = 11; d <= 20; d++) { const g = new Game(newState(d, { dmg: 60 }, undefined, { hole: 3 }, { auto: 1 }, {}, [d], { dmg: 9000 }), () => {}), s = g.s; s.auto = true; for (let i = 0; i < 30 * 400 && !s.over; i++) { if (s.choosePact) g.pickPact(null); if (s.won) s.endless = true; g.step(1 / 30); } assert(s.wave >= 8, `Welt ${d}: Welle ${s.wave}`); assert(!JSON.stringify(s).includes('null,"hp"') && Number.isFinite(s.gold) && Number.isFinite(s.mana)); }
+}
+// Einzelgänger: Kesselkröte und Gabelgeier
+{
+  const D = await import('../src/data.js'), { posAt } = await import('../src/sim.js'), R = await import('../src/brood.js');
+  const mk = (t, lv, ds) => { const s = newState(1, {}, [t, 'slime', 'fire']), got = []; s.wave = 3; s.fighting = true; s.queue = ['knight']; s.spawnT = 999; s.units = s.units.map(() => null); s.units[3] = { t, lv, cd: 0 }; ds.forEach((d, i) => s.heroes.push({ id: i + 1, k: 'knight', hp: 1e6, max: 1e6, d, slow: 0, slowT: 0, stunT: 99, immT: 0 })); return { s, got, g: new Game(s, (a, e) => got.push([a, e]), () => 0.5) }; };
+  let a = mk('vulture', 1, [180, 210, 230]); a.g.step(1 / 30); const hurt = a.s.heroes.map(h => 1e6 - h.hp); assert(hurt.filter(x => x > 0).length === 2 && hurt[2] > 0 && hurt[1] === hurt[2] && !hurt[0], 'spießt zwei');
+  a = mk('toad', 1, [180]); a.g.step(1 / 30); assert(a.s.pools.length === 1 && a.s.pools[0].soup && a.s.pools[0].slow === 0.25); for (let i = 0; i < 60; i++) a.g.step(1 / 30); assert(a.s.heroes[0].hp < 1e6 - 12);
+  for (const t of D.SOLO) { const u = lv => a.g.damage({ t, lv }); assert(Math.abs(u(5) / u(4) - D.LEVEL_MULT * 2.5) < 1e-6 && Math.abs(u(4) / u(3) - D.LEVEL_MULT) < 1e-6); assert(!D.BASE.some(b => D.hybridOf(t, b))); assert.equal(R.form(t), t); assert.equal(D.kind(t, { [t]: 3 }), D.MONSTERS[t]); assert(D.training(t, { [t]: 1 }) === D.EVO_FIRST); }
+  const m = { own: ['toad'], gold: 1e6, shards: 99, brood: R.newBrood(), dig: null }; m.brood.xp.toad = 999; assert(R.startBrood(m, 'toad', 0)); assert.equal(m.gold, 1e6 - 6000); assert.equal(R.settleBrood(m, 1e12), 'toad'); assert(m.brood.lv.toad === 1 && !m.brood.news.length);
+  const g = new Game(newState(11, { dmg: 60 }, D.SOLO.concat('bat'), {}, { auto: 1 }), () => {}); g.s.auto = true; for (let i = 0; i < 30 * 300 && !g.s.over; i++) { if (g.s.choosePact) g.pickPact(null); if (g.s.won) g.s.endless = true; g.step(1 / 30); } assert(g.s.wave >= 5 && JSON.stringify(g.s).indexOf('NaN') < 0);
 }
 console.log('Königsküche funktioniert');
