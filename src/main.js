@@ -81,7 +81,7 @@ function overlay(name, html, wire = {}, kind = 'modal') {
 }
 function paintPics(box) {
   for (const c of box.querySelectorAll('canvas[data-m]')) {
-    c.width = c.height = 320; const g = c.getContext('2d'); g.scale(320 / 108, 320 / 108); const tall = /^(evo_(?!bat)|boss_|dragon|toad|vulture)/.test(c.dataset.m); glossy(c.dataset.shiny); drawFigure(g, c.dataset.m, 54, tall ? 60 : 54, tall ? 78 : 90); glossy(false); // die entwickelten Formen sind höher
+    c.width = c.height = 320; const g = c.getContext('2d'); g.scale(320 / 108, 320 / 108); const tall = /^(evo_(?!bat)|boss_|dragon|toad|vulture|skeleton$|fire$)/.test(c.dataset.m) || !!D.MONSTERS[c.dataset.m]?.hybrid; glossy(c.dataset.shiny); drawFigure(g, c.dataset.m, 54, tall ? 60 : 54, tall ? 78 : 90); glossy(false); // die entwickelten Formen sind höher
     if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#6b5338'; g.fillRect(0, 0, 108, 108); }
   }
 }
