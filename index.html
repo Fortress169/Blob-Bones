@@ -19,23 +19,23 @@
     <div class="chip" id="lifeChip" aria-label="Schatz-Leben"><i data-i="chest"></i><span id="lives">10</span></div>
     <div class="chip" aria-label="Gold dieser Runde"><i data-i="coin"></i><span id="gold">0</span></div>
   </div>
-  <div class="wave" id="waveBox"><div class="line"><small id="depth">Welt 1</small><span id="foeBox" aria-label="Helden übrig"><i data-i="skull"></i><span id="foes">0</span></span></div><span class="big out">Welle <span id="wave">0</span></span><div class="bar"><i id="waveBar"></i><b style="left:25%"></b><b style="left:50%"></b><b style="left:75%"></b></div><div id="bossBar" aria-label="Leben des Bosses"><i></i><span>Ritterkönig</span></div></div>
   <div class="tools">
-    <button class="btn" id="auto" aria-label="Auto-Modus" hidden>Auto</button>
-    <button class="btn" id="speed" aria-label="Spieltempo">1×</button>
-    <button class="btn" id="pause" aria-label="Pause"><i data-i="pause"></i></button>
+    <button class="btn round" id="auto" aria-label="Auto-Modus" hidden>Auto</button>
+    <button class="btn round" id="speed" aria-label="Spieltempo">1×</button>
+    <button class="btn round" id="pause" aria-label="Pause"><i data-i="pause"></i></button>
   </div>
+  <div class="wave" id="waveBox"><small id="depth">Welt 1</small><b class="count">Welle <span id="wave">0</span></b><div class="bar"><i id="waveBar"></i></div><div id="bossBar" aria-label="Leben des Bosses"><i></i><span>Ritterkönig</span></div><span id="foeBox" aria-label="Helden übrig"><i data-i="skull"></i><span id="foes">0</span></span></div>
 </header>
 <main><canvas id="game"></canvas><div id="powers"></div><div id="danger"></div><div id="warn" aria-hidden="true"><b>Ritterkönig</b><span>Der Boss greift an!</span></div></main>
 <div id="dock">
   <div id="hint"></div>
   <footer>
-    <button class="btn red" id="trap"><i data-i="trap"></i><span>Falle</span><small id="trapT">bereit</small></button>
-    <div id="desk">
+    <button class="btn orb" id="trap"><i data-i="trap"></i><span>Falle</span><small id="trapT">bereit</small></button>
+    <div id="desk" class="ring">
       <div id="manaRow" aria-label="Mana"><i data-i="mana"></i><span id="mana">0</span></div>
-      <button class="btn pay" id="summon"><span>Beschwören</span><span class="price" id="price"><i data-i="mana"></i><span id="cost">10</span></span><small id="why" hidden></small></button>
+      <button class="btn go orb big" id="summon"><span>Beschwören</span><span class="price" id="price"><i data-i="mana"></i><span id="cost">10</span></span><small id="why" hidden></small></button>
     </div>
-    <button class="btn go" id="next"><i data-i="fight"></i><span>Welle</span><small id="nextT">starten</small></button>
+    <button class="btn orb" id="next"><i data-i="fight"></i><span>Welle</span><small id="nextT">starten</small></button>
   </footer>
 </div>
 <div id="overlay" hidden><section id="card" class="win" role="dialog" aria-modal="true"></section></div>

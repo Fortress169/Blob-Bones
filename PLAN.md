@@ -15,6 +15,7 @@ Jeder Schritt ist für sich spielbar. Erst testen, dann der nächste.
 4. ✅ Neu graben ab Welt 7: Urknochen und Drachenskelett (Krallen, Rückgrat, Hinterbeine). Das Labor bleibt beim Neugraben erhalten
 5. ✅ Bequemlichkeit: Schwanz und Flügel, Wunschliste für Pakte. Dazu eigene Bosse für Welt 1 bis 10
    ✅ Zwischenschritt: neue Oberfläche in allen Bildschirmen (dunkel, Papierkarten, rote Wachssiegel, runde Knöpfe, Mana und Ziel als Ring)
+   ✅ Oberfläche vereinheitlicht: ein Design-System ganz oben in `style.css` (Farben, Abstände, Schriftgrößen, Rundungen, Schatten, Knöpfe). Neue Bildschirme benutzen nur diese Werte
 6. Skelett komplett: Schädel, Rippen, Nest, Körperteile erwachen
 7. Sammlung: Monsterbuch mit Boni, Relikte ausrüsten, schillernde Monster
 8. Reich 2: Königsküche
