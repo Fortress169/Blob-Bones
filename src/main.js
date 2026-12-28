@@ -114,7 +114,7 @@ const TINT = { dmg: '#e2504a', mana: '#3f8df0', lives: '#e29a3a', raid: '#e29a3a
 const RELIC = ['#8a6a4a', '#a8481e', '#5c6b8c', '#7a5a1c', '#2f6b45', '#2c6f78', '#7a3030', '#5d4a78', '#2a5f92', '#8c6a10'];
 const tile = (id, lv) => `<div class="tile" style="--t:${TINT[id]}">${icon(id, 36)}${lv === undefined ? '' : `<span class="lv">Stufe ${lv}</span>`}</div>`;
 // Kachel im Ausbau: Bild und Stufe oben, darunter Name, Wirkung und Knopf
-const cell = (id, name, n, desc, now, next, right) => `<div class="card cell"><div class="head">${icon(id, 40)}<span>Stufe ${n}</span></div><b>${name}</b>${desc ? `<p>${desc}</p>` : ''}<p class="now">${change(now, next)}</p>${right}</div>`;
+
 // Seitenkopf: überall gleich, links zurück und Titel, rechts die Währung
 const head = (room, title, chips, back) => `<div class="top r-${room}">${back ? `<button data-a="${back}" class="btn round" aria-label="Zurück"><i class="arrow"></i></button>` : ''}<h2>${title}</h2>${chips}</div>`;
 const nb = t => t.replace(/ %/g, '\u00a0%'); // Zahl und Prozent bleiben zusammen
@@ -166,22 +166,56 @@ const open = p => () => { page = p; };
 
 // Monster, das jetzt in die Brutkammer kann, neue Formen zuerst
 const readyMon = () => D.BASE.filter(k => !broodStop(meta, k)).sort((a, b) => !!meta.brood.lv[a] - !!meta.brood.lv[b])[0];
-// Hinweise an der Leiste unten
-const canBuy = {
-  team: () => D.BASE.some(k => !meta.own.includes(k) && meta.gold >= mon(k).price) || !!readyMon(),
-  up: () => Object.keys(D.UPGRADES).some(k => (meta.up[k] || 0) < D.UPGRADES[k].max && meta.gold >= upCost(k, meta.up[k] || 0)) || Object.keys(D.POWERS).some(k => (meta.powers[k] || 0) < D.POWER_MAX && meta.shards >= D.powerCost(k, meta.powers[k] || 0)),
-  lab: () => meta.lab.news.length > 0 || (meta.lab.jobs.length < labSlots(meta) && Object.keys(D.LAB).some(k => (meta.lab.lv[k] || 0) < D.LAB[k].max && !meta.lab.jobs.some(j => j.id === k) && meta.gold >= labCost(k, meta.lab.lv[k] || 0))),
-  raid: () => !meta.raid.team.length || (settleRaid(meta), meta.raid.hours >= raidHours(meta)),
+const labDue = () => meta.lab.news.length > 0 || (meta.lab.jobs.length < labSlots(meta) && Object.keys(D.LAB).some(k => (meta.lab.lv[k] || 0) < D.LAB[k].max && !meta.lab.jobs.some(j => j.id === k) && meta.gold >= labCost(k, meta.lab.lv[k] || 0)));
+const raidDue = () => !meta.raid.team.length || (settleRaid(meta), meta.raid.hours >= raidHours(meta));
+// Vier Bereiche, jeder mit höchstens drei Seiten
+const TABS = [['home', 'gate', 'Dungeon'], ['team', 'blob', 'Monster'], ['up', 'up', 'Verbessern'], ['raid', 'sack', 'Beute']];
+const AREAS = { team: [['team', 'Team'], ['brood', 'Brutkammer'], ['relics', 'Relikte']], up: [['up', 'Ausbau'], ['powers', 'Mächte'], ['lab', 'Labor']], raid: [['raid', 'Raubzug'], ['dig', 'Drachengrube']] };
+const areaOf = name => Object.keys(AREAS).find(k => AREAS[k].some(([id]) => id === name)) || 'home';
+// Bereiche tauchen nach und nach auf. meta.known = schon besucht, alles andere ist „Neu“
+const reached = n => meta.top > 1 || Object.values(meta.bests).some(b => b >= n);
+const OPEN = {
+  team: () => true, up: () => true, raid: unlocked, brood: unlocked,
+  powers: () => reached(5) || meta.shards > 0 || Object.keys(meta.powers).length > 0,
+  lab: () => reached(10) || meta.lab.jobs.length > 0 || Object.keys(meta.lab.lv).length > 0,
+  relics: () => owned(meta).length > 0, dig: () => meta.top >= 4 || meta.dig.n > 0,
 };
-const TABS = [['team', 'blob', 'Monster'], ['up', 'up', 'Ausbau'], ['home', 'gate', 'Dungeon'], ['lab', 'flask', 'Labor'], ['raid', 'sack', 'Raubzug']];
+const isShut = id => !!OPEN[id] && !OPEN[id]();
+const NAMES = Object.fromEntries(Object.values(AREAS).flat());
+const PICS = { raid: 'sack', brood: 'egg', powers: 'hole', lab: 'flask', relics: 'relic10', dig: 'ur' };
+if (!meta.known) meta.known = Object.keys(OPEN).filter(id => !isShut(id));
+const newParts = () => Object.keys(OPEN).filter(id => !isShut(id) && !meta.known.includes(id));
+const visit = id => { if (OPEN[id] && !isShut(id) && !meta.known.includes(id)) { meta.known.push(id); save(); } };
+// Was sich gerade am meisten lohnt: genau ein Hinweis im ganzen Spiel
+function advice() {
+  const news = newParts()[0], got = readyGoals(meta).length, evo = readyMon(), find = D.BASE.find(k => !meta.own.includes(k) && meta.gold >= mon(k).price);
+  const price = k => upCost(k, meta.up[k] || 0), rank = k => k === 'dmg' ? 0 : k === 'raid' ? 2 : 1;
+  const buyable = Object.keys(D.UPGRADES).filter(k => (meta.up[k] || 0) < D.UPGRADES[k].max && meta.gold >= price(k)).sort((a, b) => rank(a) - rank(b) || price(a) - price(b))[0];
+  const might = Object.keys(D.POWERS).find(k => (meta.powers[k] || 0) < D.POWER_MAX && meta.shards >= D.powerCost(k, meta.powers[k] || 0));
+  if (news) return { ic: PICS[news], label: 'Neu', text: `${NAMES[news]} ansehen`, to: news };
+  if (got) return { ic: 'trophy', text: got === 1 ? '1 Belohnung abholen' : `${got} Belohnungen abholen`, to: 'goals' };
+  if (!isShut('raid') && raidDue()) return { ic: 'sack', text: meta.raid.team.length ? 'Volle Beutesäcke leeren' : 'Monster auf Raubzug schicken', to: 'raid' };
+  if (!isShut('dig') && (anyGrow(meta) || (!meta.dig.n && digGain(meta) > 0))) return { ic: 'ur', text: anyGrow(meta) ? 'Knochen wachsen lassen' : 'Zum ersten Mal graben', to: 'dig' };
+  if (!isShut('brood') && find) return { ic: 'egg', text: `${mon(find).name} entdecken`, to: 'brood' };
+  if (!isShut('brood') && evo) return { ic: 'egg', text: meta.brood.lv[evo] ? `${D.EVO[evo].name} verstärken` : `${mon(evo).name} verwandeln`, to: 'brood' };
+  if (!isShut('powers') && might) return { ic: might, text: `${D.POWERS[might].name} ${meta.powers[might] ? 'verbessern' : 'freischalten'}`, to: 'powers', id: might };
+  if (!isShut('lab') && labDue()) return { ic: 'flask', text: meta.lab.news.length ? 'Forschung ist fertig' : 'Im Labor forschen', to: 'lab' };
+  if (buyable) return { ic: buyable, text: `${D.UPGRADES[buyable].name} verbessern`, to: 'up', id: buyable };
+}
+const navBar = (tab, tip) => running ? '' : `<nav>${TABS.map(([id, ic, t]) => `<button data-a="tab-${id}" class="${id === tab ? 'on' : isShut(id) ? 'shut' : ''}"${id === tab ? ' aria-current="page"' : ''}>${icon(isShut(id) ? 'lock' : ic, 32)}<span>${t}</span>${id !== tab && id !== 'home' && tip && areaOf(tip.to) === id ? badge(true) : ''}</button>`).join('')}</nav>`;
+const segs = (name, tip, all) => {
+  const parts = (AREAS[areaOf(name)] || []).filter(([id]) => !isShut(id)); if (running || name === 'book' || parts.length < 2) return '';
+  return `<div class="rooms" style="--n:${parts.length}">${parts.map(([id, t]) => { all['part-to-' + id] = () => { limb = null; page = id; }; return `<button data-a="part-to-${id}" class="${id === name ? 'on' : ''}"${id === name ? ' aria-current="page"' : ''}>${t}${id !== name && tip?.to === id ? badge(true) : ''}</button>`; }).join('')}</div>`;
+};
+const tabWire = () => { const w = { 'tab-home': () => { page = null; if (game.s.over) toMenu(); } }; for (const t of ['team', 'up', 'raid']) w['tab-' + t] = isShut(t) ? () => toast('Erst eine Runde spielen!') : () => { limb = null; page = t; }; return w; };
+// Zeile zum Kaufen: Bild, Name, Wirkung, Preis. Mehr dazu steht im Fenster beim Antippen
+const line = (id, name, now, next, right, hot) => `<div class="card line${hot ? ' hot' : ''}"><button class="more" data-a="about-${id}" aria-label="Mehr über ${name}">${icon(id, 42)}<span><b>${name}</b><small class="now">${change(now, next)}</small></span></button>${right}</div>`;
+const about = (id, name, n, desc, now, next) => () => { ask(`<h2>${name}</h2>${icon(id, 72)}<h4>Stufe ${n}</h4>${desc ? `<p>${desc}</p>` : ''}<p class="now">${change(now, next)}</p>${btn('ok', 'Schließen')}`, { ok: () => {} }); };
 // Seite mit Währungen oben und Leiste unten; während einer Runde stattdessen mit Zurück-Knopf
 function screen(name, title, body, wire, cls = '') {
-  const tab = name === 'goals' || name === 'relics' ? 'home' : name === 'brood' ? 'team' : name;
-  const all = { ...wire, back: open(name === 'relics' ? 'map' : null), 'tab-home': () => { page = null; if (game.s.over) toMenu(); } };
-  const shut = id => (id === 'lab' || id === 'raid') && !unlocked();
-  for (const t of ['team', 'up', 'lab', 'raid']) all['tab-' + t] = shut(t) ? () => toast('Erst eine Runde spielen!') : open(t);
-  const nav = running ? '' : `<nav>${TABS.map(([id, ic, t]) => `<button data-a="tab-${id}" class="${id === tab ? 'on' : shut(id) ? 'shut' : ''}"${id === tab ? ' aria-current="page"' : ''}>${icon(shut(id) ? 'lock' : ic, 30)}<span>${t}</span>${id !== tab && !shut(id) && canBuy[id]?.() ? badge(true) : ''}</button>`).join('')}</nav>`;
-  overlay(name, `${head(tab, title, name === 'book' ? '' : money('coin', meta.gold) + money('shard', meta.shards), running || tab === 'home' ? 'back' : '')}<div class="body ${cls}">${body}</div>${nav}`, all, 'page');
+  visit(name);
+  const area = areaOf(name), all = { ...wire, back: open(null), ...tabWire() }, tip = running ? null : advice(), tab = { lab: 'lab', dig: 'pit' }[name] || area;
+  overlay(name, `${head(tab, title, name === 'book' ? '' : money('coin', meta.gold) + money('shard', meta.shards), running || area === 'home' ? 'back' : '')}${segs(name, tip, all)}<div class="body ${cls}">${body}</div>${navBar(area, tip)}`, all, 'page');
 }
 
 const monster = (k, on, tag, sub, info = true) => { const m = mon(k); return `<${tag ? `button data-a="${tag}" aria-pressed="${on}"` : 'div'} data-k="${k}" class="mon ${m.hybrid ? 'gild' : meta.brood.lv[k] ? 'silver' : 'bronze'}${on ? ' on' : ''}" style="--t:${m.color}"><div class="pic">${pic(k)}</div>${info ? `<span class="info" aria-label="Werte">${icon('info', 24)}</span>` : ''}<b>${m.name}</b>${sub || ''}${on ? `<span class="tick">${icon('check', 18)}</span>` : ''}</${tag ? 'button' : 'div'}>`; };
@@ -225,8 +259,8 @@ async function stayAwake() {
 }
 setInterval(stayAwake, 1000);
 
-const doors = { 'room-team': () => { page = 'team'; }, 'room-brood': () => { page = 'brood'; } };
-const rooms = on => `<div class="rooms">${[['team', 'blob', 'Team'], ['brood', 'egg', 'Brutkammer']].map(([id, ic, t]) => `<button data-a="room-${id}" class="${id === on ? 'on' : ''}"${id === on ? ' aria-current="page"' : ''}>${icon(ic, 26)}${t}${id === 'brood' && id !== on && canBuy.team() ? badge(true) : ''}</button>`).join('')}</div>`;
+
+
 const glutNote = busy => meta.glut < 1 ? `${icon('glut', 18)}Goldene Helden bringen Glut. Damit geht es hier schneller.` : busy ? `${icon('glut', 18)}<b>${meta.glut} Glut</b>: Antippen spart ${D.GLOW_MIN} Min.` : `${icon('glut', 18)}Du hast <b>${meta.glut} Glut</b> zum Beschleunigen`;
 const pages = {
   // Je Welt nur das nächste Ziel. Frühere Welten ohne Belohnung sind eingeklappt
@@ -237,9 +271,9 @@ const pages = {
       return `<div class="card goalrow"><div class="medal">${mark}</div><div><b>${title} ${short(g.need)}</b><div class="bar"><i style="width:${Math.min(100, g.have / g.need * 100)}%"></i></div><p>${g.state === 'open' ? `${short(g.have)} von ${short(g.need)}` : 'Geschafft!'}</p></div>${g.state === 'ready' ? btn(g.id, won, 'gold') : g.state === 'done' ? DONE : `<div class="prizes">${won}</div>`}</div>`;
     };
     const near = [], past = []; let finished = 0;
-    for (let d = meta.top; d > 0; d--) { const g = waveGoals(meta, d), hot = g.some(x => x.state === 'ready'); if (g.every(x => x.state === 'done')) finished++; else (hot || d === meta.top ? near : past).push(track(d, 'Welle', g)); }
+    for (let d = meta.top; d > 0; d--) { const g = waveGoals(meta, d); if (g.every(x => x.state === 'done')) finished++; else (d === meta.top ? near : past).push(track(d, 'Welle', g)); }
     const list = Object.entries(D.GOALS).map(([k, v]) => track(icon(k, 28), `${v.name}:`, listGoals(meta, k))).join('');
-    screen('goals', 'Ziele', `${ready.length ? btn('all', `Alle abholen <span>${prize(sum, '</span><span>')}</span>`, 'gold xl') : ''}<h3>Welten</h3>${near.join('')}${past.length ? `<details><summary>Frühere Welten <small>${past.length}</small></summary>${past.join('')}</details>` : ''}<h3>Sammeln</h3>${list}${finished ? `<p>${finished === 1 ? '1 Welt' : `${finished} Welten`} komplett abgeschlossen.</p>` : ''}<p>Ab Welle 21 geht es im Endlosmodus weiter, die Ziele reichen bis Welle 500.</p>`, wire);
+    screen('goals', 'Ziele', `${ready.length ? btn('all', `Alle abholen <span>${prize(sum, '</span><span>')}</span>`, 'gold xl') : ''}<h3>Aktuelle Welt</h3>${near.join('')}${past.length ? `<details><summary>Frühere Welten <small>${past.length}</small></summary>${past.join('')}</details>` : ''}<h3>Sammeln</h3>${list}${finished ? `<p>${finished === 1 ? '1 Welt' : `${finished} Welten`} komplett abgeschlossen.</p>` : ''}`, wire);
   },
   lab() {
     const l = meta.lab, wire = { slot: () => { const c = slotCost(l); if (meta.gold >= c) { meta.gold -= c; l.slots++; } } }; let html = '';
@@ -247,7 +281,8 @@ const pages = {
     for (const [id, p] of Object.entries(D.LAB)) {
       const n = l.lv[id] || 0, full = n >= p.max, job = l.jobs.find(j => j.id === id), cost = labCost(id, n);
       wire[id] = () => { startJob(meta, id); };
-      html += cell(id, p.name, n, p.desc, p.text(n), full ? '' : p.text(n + 1), full ? DONE : job ? busyTill(job.end) : buy(id, 'coin', cost, meta.gold >= cost && l.jobs.length < labSlots(meta), `<small>${span(labTime(id, n, meta))}</small>`));
+      wire['about-' + id] = about(id, p.name, n, p.desc, p.text(n), full ? '' : p.text(n + 1));
+      html += line(id, p.name, p.text(n), full ? '' : p.text(n + 1), full ? DONE : job ? busyTill(job.end) : buy(id, 'coin', cost, meta.gold >= cost && l.jobs.length < labSlots(meta), `<small>${span(labTime(id, n, meta))}</small>`));
     }
     const free = labSlots(meta), slots = Array.from({ length: D.LAB_SLOTS.length + free - l.slots }, (_, i) => {
       const j = l.jobs[i];
@@ -255,7 +290,7 @@ const pages = {
       if (i < free) return '<div class="slot">Platz<br>frei</div>';
       return i === free ? `<button class="slot" data-a="slot">${icon('lock', 28)}<span>${icon('coin', 16)} ${short(slotCost(l))}</span></button>` : `<div class="slot" style="opacity:.5">${icon('lock', 28)}</div>`;
     }).join('');
-    screen('lab', 'Labor', `${news.length ? `<h3>Fertig: ${news.join(', ')}</h3>` : ''}<section class="frame"><div class="tray"><div class="slots${free > l.slots ? ' five' : ''}">${slots}</div><p>${glutNote(l.jobs.length)}</p></div><div class="cells">${html}</div></section><p>Forschung läuft weiter, wenn das Spiel zu ist. Tempo, Auto und Raubzüge gelten sofort, der Rest ab der nächsten Runde.</p>`, wire);
+    screen('lab', running ? 'Labor' : 'Verbessern', `${news.length ? `<h3>Fertig: ${news.join(', ')}</h3>` : ''}<section class="frame"><div class="tray"><div class="slots${free > l.slots ? ' five' : ''}">${slots}</div><p>${glutNote(l.jobs.length)}</p></div>${html}</section><p>Forschung läuft auch, wenn das Spiel zu ist.</p>`, wire);
     labTick();
   },
   team() {
@@ -266,43 +301,50 @@ const pages = {
         if (!own) { page = 'brood'; return; }
         if (!on) meta.team = [...meta.team.slice(1), k];
       };
-      return monster(k, on, k, `<small>${m.desc}</small>${own ? '' : `<span class="cost${meta.gold < m.price ? ' no' : ''}">${icon('coin', 17)}${m.price}</span>`}`);
+      return monster(k, on, k, `${own ? '' : `<span class="cost${meta.gold < m.price ? ' no' : ''}">${icon('coin', 17)}${m.price}</span>`}`);
     }).join('');
     const pairs = meta.team.flatMap((a, i) => meta.team.slice(i + 1).map(b => D.hybridOf(a, b)));
-    screen('team', 'Monster', `${rooms('team')}<h3>Dein Team <small>${D.TEAM} kommen mit</small></h3><p>Ein neues Monster ersetzt das am längsten gewählte.</p><div class="grid">${cells}</div><h3>Mit diesem Team möglich</h3><div class="grid">${pairs.map(k => meta.found.includes(k) ? monster(k, false, '', recipe(k)) : unknown(k, recipe(k))).join('')}</div>${bookHtml()}`, { ...wire, ...doors });
+    screen('team', 'Monster', `<h3>Dein Team <small>${D.TEAM} kommen mit</small></h3><div class="grid">${cells}</div><h3>Mögliche Hybride</h3><div class="grid">${pairs.map(k => meta.found.includes(k) ? monster(k, false, '', recipe(k)) : unknown(k, recipe(k))).join('')}</div><details><summary>Alle Hybride <small>${meta.found.length} von ${D.HYBRIDS.length}</small></summary>${bookHtml()}</details>`, wire);
   },
   brood() {
-    const b = meta.brood, wire = { ...doors }, j = b.job; let html = '';
+    const b = meta.brood, wire = {}, j = b.job; let html = '';
     for (const k of D.BASE) {
       const own = meta.own.includes(k), n = b.lv[k] || 0, m = mon(k), e = D.EVO[k], full = n >= D.EVO_MAX, stop = broodStop(meta, k), cost = broodCost(k, n), need = broodNeed(k, n), xp = Math.min(need, b.xp[k] || 0), dmg = x => `+${Math.round(D.training(k, { [k]: x }) * 100 - 100)} % Schaden`;
       const box = (id, dark) => `<div class="pic" style="--t:${id === k ? D.MONSTERS[k].color : e.color}">${figure(id, dark)}</div>`;
       if (!own) {
         wire['get-' + k] = () => { if (meta.gold < m.price) return toast('Zu wenig Gold'); meta.gold -= m.price; meta.own.push(k); meta.team = [...meta.team.slice(1), k]; toast(`${m.name} ist jetzt in deinem Team`, 'goal'); };
-        html += `<div class="card brut">${box(k, true)}<div><b>${m.name}</b><p>${m.desc}</p></div>${buy('get-' + k, 'coin', m.price, meta.gold >= m.price, '<small>Entdecken</small>')}</div>`; continue;
+        html += `<div class="card brut"><div class="more">${box(k, true)}<span><b>${m.name}</b><small>${m.desc}</small></span></div>${buy('get-' + k, 'coin', m.price, meta.gold >= m.price, '<small>Entdecken</small>')}</div>`; continue;
       }
       wire['evo-' + k] = () => { const why = broodStop(meta, k); if (startBrood(meta, k)) return; toast({ busy: 'Die Brutkammer ist belegt', xp: `Noch ${need - xp} Erfahrung nötig`, gold: 'Zu wenig Gold', shards: 'Zu wenig Splitter' }[why]); };
       const pics = n ? box('evo_' + k) : `<div class="turn">${box(k)}<i>›</i>${box('evo_' + k, true)}</div>`;
+      const now = n ? change(dmg(n), full ? '' : dmg(n + 1)) : nb(`${e.gain}, ${dmg(1)}`); wire['about-' + k] = () => { ask(`<h2>${n ? e.name : m.name}</h2><div class="crew">${figure(n ? 'evo_' + k : k)}</div>${n ? `<h4>Stufe ${n}</h4><p>${nb(e.gain)}</p>` : `<p>Wird zu: <b>${e.name}</b></p>`}<p class="now">${now}</p>${btn('ok', 'Schließen')}`, { ok: () => {} }); };
       const right = full ? DONE : j?.k === k ? busyTill(j.end) : btn('evo-' + k, `<span>${icon('coin', 18)}${short(cost.gold)}</span><span>${icon('shard', 18)}${cost.shards}</span><small>${span(broodTime(k, n))}</small>`, 'cost2 ' + (stop ? 'off' : 'gold'));
-      html += `<div class="card brut">${pics}<div><b>${m.name}${n ? ` <em>Stufe ${n}</em>` : ''}</b>${n ? `<p>${nb(e.gain)}</p><p class="now">${change(dmg(n), full ? '' : dmg(n + 1))}</p>` : `<p>Wird zu: <strong>${e.name}</strong></p><p class="now">${nb(`${e.gain}, ${dmg(1)}`)}</p>`}</div>${right}${full || j?.k === k ? '' : `<div class="xp"><div class="bar"><i style="width:${xp / need * 100}%"></i></div><span>${xp >= need ? 'Bereit!' : `Erfahrung ${xp}/${need}`}</span></div>`}</div>`;
+      html += `<div class="card brut"><button class="more" data-a="about-${k}" aria-label="Mehr über ${m.name}">${pics}<span><b>${n ? e.name : m.name}</b><small>${n ? `Stufe ${n}` : `Wird zu ${e.name}`}</small></span></button>${right}${full || j?.k === k ? '' : `<div class="xp"><div class="bar"><i style="width:${xp / need * 100}%"></i></div><span>${xp >= need ? 'Bereit!' : `Erfahrung ${xp}/${need}`}</span></div>`}</div>`;
     }
     const up = j && b.lv[j.k], nest = j ? `<div class="nest on">${figure('evo_' + j.k, !up)}</div><h3>${up ? `${D.EVO[j.k].name} wird stärker` : `${D.MONSTERS[j.k].name} verwandelt sich`}</h3><div class="bar"><u data-start="${j.start}" data-stop="${j.end}"></u></div><p>Fertig in <b data-end="${j.end}"></b></p>${meta.glut > 0 ? btn('hurry', `${icon('glut', 22)}1 Glut: −${D.GLOW_MIN} Min. <small>(noch ${meta.glut})</small>`, 'gold') : `<p>${glutNote(true)}</p>`}` : `<div class="nest">${icon('egg', 74)}</div><p>Die Brutkammer ist frei. Such dir unten ein Monster aus.</p>`;
     wire.hurry = () => { hurry(meta, j); };
-    screen('brood', 'Monster', `${rooms('brood')}<section class="frame"><div class="tray">${nest}</div>${html}</section><p>Jedes Monster in deinem Team bekommt 1 Erfahrung je geschaffter Welle. Die Brutkammer läuft weiter, wenn das Spiel zu ist, und gilt ab der nächsten Runde. Hybride erben den Schaden ihrer Eltern.</p>`, wire);
+    screen('brood', 'Monster', `<section class="frame"><div class="tray">${nest}</div>${html}</section><p>Dein Team bekommt 1 Erfahrung je geschaffter Welle. Hybride erben den Schaden ihrer Eltern.</p>`, wire);
     labTick();
   },
   up() {
-    const wire = {}; let html = '', html2 = '';
+    const wire = {}, tip = advice(); let html = '';
     for (const [id, u] of Object.entries(D.UPGRADES)) {
-      const n = meta.up[id] || 0, cost = upCost(id, n), full = n >= u.max;
+      const n = meta.up[id] || 0, cost = upCost(id, n), full = n >= u.max, now = u.text(n), next = full ? '' : u.text(n + 1);
       wire[id] = () => { if (full || meta.gold < cost) return; settleRaid(meta); meta.gold -= cost; meta.up[id] = n + 1; };
-      html += cell(id, u.name, n, '', u.text(n), full ? '' : u.text(n + 1), full ? DONE : buy(id, 'coin', cost, meta.gold >= cost));
+      wire['about-' + id] = about(id, u.name, n, '', now, next);
+      html += line(id, u.name, now, next, full ? DONE : buy(id, 'coin', cost, meta.gold >= cost), tip?.id === id);
     }
+    screen('up', 'Verbessern', `${html}<p>Gilt ab der nächsten Runde.</p>`, wire);
+  },
+  powers() {
+    const wire = {}, tip = advice(); let html = '';
     for (const [id, p] of Object.entries(D.POWERS)) {
-      const n = meta.powers[id] || 0, cost = D.powerCost(id, n), full = n >= D.POWER_MAX;
+      const n = meta.powers[id] || 0, cost = D.powerCost(id, n), full = n >= D.POWER_MAX, now = n ? p.text(n) : 'Noch gesperrt', next = full ? '' : p.text(n + 1);
       wire[id] = () => { if (full || meta.shards < cost) return; meta.shards -= cost; meta.powers[id] = n + 1; };
-      html2 += cell(id, p.name, n, p.desc, n ? p.text(n) : 'Noch gesperrt', full ? '' : p.text(n + 1), full ? DONE : buy(id, 'shard', cost, meta.shards >= cost));
+      wire['about-' + id] = about(id, p.name, n, p.desc, now, next);
+      html += line(id, p.name, n ? `Stufe ${n}` : 'Noch gesperrt', full || !n ? '' : `Stufe ${n + 1}`, full ? DONE : buy(id, 'shard', cost, meta.shards >= cost), tip?.id === id);
     }
-    screen('up', 'Ausbau', `<h3>Upgrades</h3><div class="cells">${html}</div><h3>Uralte Mächte</h3><p>Seelensplitter geben besiegte Bosse (Welle 5, 10, 15, 20), in Welt ${pick} je ${D.bossShards(pick)}.</p><div class="cells">${html2}</div><p>Alles gilt ab der nächsten Runde, Raubzug-Gold sofort.</p>`, wire);
+    screen('powers', 'Verbessern', `${html}<p>Seelensplitter bekommst du von Bossen, in Welt ${pick} je ${D.bossShards(pick)}.</p>`, wire);
   },
   raid() {
     const wire = { collect: () => { bring(); } }, r = meta.raid, room = raidSlots(meta); settleRaid(meta);
@@ -313,23 +355,23 @@ const pages = {
       return monster(k, on, k, `<small>${mon(k).hybrid ? D.RAID_HYBRID : D.RAID_BASE} Beute</small>`, false);
     }).join('');
     const slots = Array.from({ length: room }, (_, i) => r.team[i] ? `<div class="slot fill">${pic(r.team[i])}</div>` : '<div class="slot">Platz<br>frei</div>').join('');
-    screen('raid', 'Raubzug', `<section class="frame"><div class="tray"><div class="slots${room > 3 ? '' : ' three'}">${slots}</div><div class="bar"><i id="raidBar"></i></div><p><b>${short(raidRate(meta))}</b> Gold pro Stunde · <span id="raidT"></span></p>${btn('collect', '', 'gold')}</div><h3>Wer zieht los? <small>${r.team.length} von ${room}</small></h3><p>Sie plündern bis zu ${raidHours(meta)} Stunden, auch wenn das Spiel zu ist. In deinen Runden fehlen sie nicht.</p><div class="grid">${cells}</div></section>`, wire);
+    screen('raid', running ? 'Raubzug' : 'Beute', `<section class="frame"><div class="tray"><div class="slots${room > 3 ? '' : ' three'}">${slots}</div><div class="bar"><i id="raidBar"></i></div><p><b>${short(raidRate(meta))}</b> Gold pro Stunde · <span id="raidT"></span></p>${btn('collect', '', 'gold')}</div><h3>Wer zieht los? <small>${r.team.length} von ${room}</small></h3><p>Bis zu ${raidHours(meta)} Stunden, auch wenn das Spiel zu ist. In deinen Runden fehlen sie nicht.</p><div class="grid">${cells}</div></section>`, wire);
     raidTick();
   },
   // Weltkarte: gemalter Weg, jede Plattform ist eine Welt
   map() {
-    const w = world(pick), best = meta.bests[pick] || 0, wire = { new: fresh, home: () => { page = null; }, relics: open('relics'), deeper: () => { pick = meta.depth; } }, next = Math.min(meta.depth, WORLDS.length);
+    const w = world(pick), best = meta.bests[pick] || 0, wire = { ...tabWire(), new: fresh, home: () => { page = null; }, deeper: () => { pick = meta.depth; } }, next = Math.min(meta.depth, WORLDS.length);
     const spots = WORLDS.map((v, i) => { const n = i + 1, shut = n > meta.depth, on = n === pick; wire['world-' + n] = () => { if (shut) toast(`Schaffe erst Welt ${meta.depth}!`); else pick = n; };
       return `<button data-a="world-${n}" class="isle${shut ? ' shut' : n < meta.depth ? ' done' : ' now'}${on ? ' on' : ''}" style="left:${v.x}%;top:${v.y}%" aria-label="Welt ${n}: ${v.name}${shut ? ', noch zu' : ''}"${on ? ' aria-current="true"' : ''}>${on ? pic(meta.team[0]) : ''}<b>${shut ? icon('lock', 22) : n}</b>${n < meta.depth ? `<span>${STARS.map((_, j) => `<i class="${j < Math.max(1, stars(meta, n)) ? '' : 'no'}">${icon('star', 15)}</i>`).join('')}</span>` : ''}</button>`; }).join('');
     const mine = owned(meta).includes(pick), goal = STARS.find(x => x > D.WIN_WAVE && best < x);
     overlay('map', `${head('home', REALM, money('coin', meta.gold), 'home')}<div class="body atlas"><div class="chart"><img src="assets/sprites/map_1.webp" alt="" decoding="sync"><i class="fog" style="height:${next < WORLDS.length ? WORLDS[next].y + 1 : 0}%"></i>${spots}</div></div>
-      <div class="gatebar plan">${btn('relics', `${icon('relic10', 30)}Relikte`, 'orb')}<div class="about2 foe"><i class="pic">${figure(bossLook(pick))}</i><b>Welt ${pick}: ${w.name}</b><small>Boss: ${w.boss}${best ? ` · Bestwert ${best}` : ''}${mine && goal ? ` · Stern: Welle ${goal}` : ''}</small><p>${nb(w.rule)}${pick === meta.depth && pick < meta.top ? ` <em>Abkürzung: Hier reicht Welle ${SHORT}.</em>` : ''}</p></div>
-      ${w.relic ? `<div class="prize${mine ? ' mine' : ''}">${icon('relic' + pick, 34)}<div><b>${w.relic}</b><small>${nb(w.gain)}</small></div><span>${mine ? icon('check', 22) : `Welle ${D.WIN_WAVE}`}</span></div>` : ''}${meta.depth > WORLDS.length && pick <= WORLDS.length ? btn('deeper', `Tiefer: Welt ${meta.depth}`) : ''}${btn('new', 'Kämpfen', 'go xl')}</div>`, wire, 'page');
+      <div class="gatebar plan"><div class="about2 foe"><i class="pic">${figure(bossLook(pick))}</i><b>Welt ${pick}: ${w.name}</b><small>Boss: ${w.boss}${best ? ` · Bestwert ${best}` : ''}${mine && goal ? ` · Stern: Welle ${goal}` : ''}</small><p>${nb(w.rule)}${pick === meta.depth && pick < meta.top ? ` <em>Abkürzung: Hier reicht Welle ${SHORT}.</em>` : ''}</p></div>
+      ${w.relic ? `<div class="prize${mine ? ' mine' : ''}">${icon('relic' + pick, 26)}<span><b>${w.relic}:</b> ${nb(w.gain)}</span>${mine ? icon('check', 20) : `<small>Welle ${D.WIN_WAVE}</small>`}</div>` : ''}${meta.depth > WORLDS.length && pick <= WORLDS.length ? `<div class="two">${btn('deeper', `Zu Welt ${meta.depth}`)}${btn('new', 'Kämpfen', 'go')}</div>` : btn('new', 'Kämpfen', 'go xl')}</div>${navBar('home', advice())}`, wire, 'page');
     retry(); const b = $('card').querySelector('.atlas'), at = $('card').querySelector('.isle.on'); if (mapFor !== pick && at) { b.scrollTop = at.offsetTop - b.clientHeight / 2; mapFor = pick; }
   },
   // Drachengrube: das ganze Skelett oder ein Körperteil ganz nah
   dig() {
-    const d = meta.dig, wire = { home: () => { if (limb) limb = null; else page = null; } }, gain = digGain(meta), P = PARTS[limb], pos = ([x, y]) => `left:${x / 11.25}%;top:${y / 20}%`;
+    visit('dig'); const d = meta.dig, tip = advice(), wire = { ...tabWire(), home: () => { limb = null; } }, gain = digGain(meta), P = PARTS[limb], pos = ([x, y]) => `left:${x / 11.25}%;top:${y / 20}%`;
     const shine = Object.entries(PARTS).map(([p, v]) => v.at.map((a, i) => level(meta, p, i) ? `<i class="ember${risen(meta, p) ? ' big' : ''}" style="${pos(a)};--g:${v.color}"></i>` : '').join('')).join('') + (d.n ? `<i class="ember heart" style="${pos(HEART)};--g:#ff6a1e"></i>` : '');
     let marks = '', panel = '', z = 1, mid = [560, 700];
     if (P) {
@@ -345,7 +387,7 @@ const pages = {
       panel = `<div class="about2"><b>${d.n ? 'Neu graben' : 'Hier schläft ein Drache'}</b><p>${gain ? `Grab neu und bekomme <em>${gain} Urknochen</em>. Je tiefer du kommst, desto mehr.` : `Ab Welt ${DIG_FROM} kannst du ${d.n ? 'wieder ' : ''}neu graben. Das bringt Urknochen, und mit ihnen erwacht das Skelett.`}</p>${d.n ? `<small>Alte Pfade: +${Math.round(perks(meta).paths * 100)} % Schaden, weil du schon in Welt ${meta.top} warst</small>` : ''}</div>${gain ? '' : `<div class="bar"><i style="width:${Math.min(100, meta.depth / DIG_FROM * 100)}%"></i></div>`}${btn('dig', gain ? `Neu graben ${icon('ur', 24)}+${gain}` : `Noch ${DIG_FROM - meta.depth} ${DIG_FROM - meta.depth > 1 ? 'Welten' : 'Welt'}`, gain ? 'go xl' : 'xl off')}`;
     }
     const near1 = $('card').querySelector('.lair'), was = near1 && last$ === 'dig' ? [near1.scrollLeft, near1.scrollTop] : null, key = limb || 'all';
-    overlay('dig', `${head('pit', P ? P.name : 'Drachengrube', money('ur', d.bones), 'home')}<div class="body atlas lair"><div class="chart" style="width:${z * 100}%"><img src="assets/sprites/dragon.webp" alt="" decoding="sync">${shine}${marks}</div></div><div class="gatebar plan">${panel}</div>`, wire, 'page');
+    overlay('dig', `${head('pit', P ? P.name : 'Beute', money('ur', d.bones), P ? 'home' : '')}${P ? '' : segs('dig', tip, wire)}<div class="body atlas lair"><div class="chart" style="width:${z * 100}%"><img src="assets/sprites/dragon.webp" alt="" decoding="sync">${shine}${marks}</div></div><div class="gatebar plan">${panel}</div>${P ? '' : navBar('raid', tip)}`, wire, 'page');
     retry(); const b = $('card').querySelector('.lair'), c = b.firstElementChild;
     if (was && lairFor === key) [b.scrollLeft, b.scrollTop] = was;
     else { b.scrollLeft = mid[0] / 1125 * c.offsetWidth - b.clientWidth / 2; b.scrollTop = P ? mid[1] / 2000 * c.offsetHeight - b.clientHeight / 2 : 0; if (lairFor && !calm) c.animate([{ transform: `scale(${P ? 0.6 : 1.5})`, opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'ease-out' }); lairFor = key; }
@@ -357,12 +399,11 @@ const pages = {
     const cards = WORLDS.map((v, i) => { const n = i + 1, own = have.includes(n), on = meta.relics.includes(n); wire['relic-' + n] = () => { if (!own) toast(`Schaffe Welle ${D.WIN_WAVE} in Welt ${n}`); else if (!wear(meta, n)) toast('Alle Plätze belegt'); };
       return `<button class="mon relic${on ? ' on' : ''}${own ? '' : ' un'}" data-a="relic-${n}" aria-pressed="${on}" style="--t:${own ? RELIC[i] : '#33261b'}"><div class="pic">${icon('relic' + n, 68)}</div><b>${own ? v.relic : '???'}</b><small>${own ? nb(v.gain) : `Welt ${n}: ${v.name}`}</small>${on ? `<span class="tick">${icon('check', 18)}</span>` : ''}</button>`; }).join('');
     const slots = Array.from({ length: SLOTS }, (_, i) => meta.relics[i] ? `<div class="slot fill">${icon('relic' + meta.relics[i], 48)}</div>` : '<div class="slot">Platz<br>frei</div>').join('');
-    wire.map = open('map'); screen('relics', 'Relikte', `<section class="frame"><div class="tray"><div class="slots three">${slots}</div><p>Drei Relikte kommen mit in die Runde. Tippe sie an, um zu tauschen.</p></div><h3>Gefunden <small>${have.length} von ${WORLDS.length}</small></h3><p>Jede geschaffte Welt gibt dir ihr Relikt.</p><div class="grid two2">${cards}</div></section>${btn('map', `${icon('map', 26)}Zur Weltkarte`)}`, wire);
+    screen('relics', 'Monster', `<section class="frame"><div class="tray"><div class="slots three">${slots}</div><p>Drei kommen mit in die Runde. Antippen zum Tauschen.</p></div><h3>Gefunden <small>${have.length} von ${WORLDS.length}</small></h3><div class="grid two2">${cards}</div></section>`, wire);
   },
   book: () => screen('book', 'Monsterbuch', bookHtml(), {}),
 };
 const take = id => () => { const g = claim(meta, id); if (g.n) toast([g.gold && `+${short(g.gold)} Gold`, g.shards && `+${g.shards} Splitter`].filter(Boolean).join('  '), 'goal'); };
-// Startseite: der Dungeon im Querschnitt. Jeder Raum ist ein Knopf, die Monster wohnen darin
 // Drachengrube: gewählter Körperteil und Knochen, burst/wake = gerade gewachsen oder erwacht
 let limb = null, bone = 0, burst = false, wake = null, lairFor = '';
 function digAsk(gain) {
@@ -375,26 +416,17 @@ function digAsk(gain) {
 let mapFor = 0; // für diese Welt ist die Karte schon richtig gescrollt
 // Handynetz verschluckt manchmal ein Bild: nochmal versuchen
 function retry() { for (const m of $('card').querySelectorAll('img')) { let n = 0; m.addEventListener('error', () => setTimeout(() => { if (m.isConnected) m.src = m.src.split('?')[0] + '?' + ++n; }, Math.min(20000, 1000 * 2 ** n))); } }
-let deep = 0; // wie weit nach unten gescrollt war
-const crowd = list => `<span class="crowd">${list.map(k => pic(k)).join('')}</span>`;
-const spot = (id, act, name, { sub = '', mark, shut, who = [], glow = '' } = {}) => `<button class="spot ${id}${shut ? ' shut' : ''}" data-a="${act}" aria-label="${name}${shut ? ', noch zu' : ''}">${glow ? `<i class="glow" style="--g:${glow}"></i>` : ''}${who.length ? crowd(who) : ''}${shut ? icon('lock', 34) : ''}<span class="sign"><b>${name}</b>${sub && !shut ? `<small>${sub}</small>` : ''}${!shut && mark ? badge(mark) : ''}</span></button>`;
-const floor = (id, html) => `<div class="floor f-${id}"><img src="assets/sprites/home_${id}.webp" alt="" decoding="sync">${html}</div>`;
+// Startseite: das Team vor dem Tor, ein Hinweis, eine Hauptaktion
 const turn = (id, label, on) => `<button data-a="${id}" class="turnto" aria-label="${label}"${on ? '' : ' disabled'}><i class="arrow${id === 'more' ? ' right' : ''}"></i></button>`;
 function home() {
   if (shown === 'home') return;
-  const best = meta.bests[pick] || 0, goals = waveGoals(meta, pick), goal = goals.find(g => g.state === 'ready') || goals.find(g => g.state === 'open'), shut = !unlocked(), job = meta.brood.job, works = meta.lab.jobs.length ? Math.min(...meta.lab.jobs.map(j => j.end)) : 0, sack = shut ? 0 : raidGold();
-  const wire = { ...doors, new: fresh, team: open('team'), goals: open('goals'), map: open('map'), pit: () => { limb = null; page = 'dig'; }, less: () => { pick = Math.max(1, pick - 1); }, more: () => { pick = Math.min(meta.depth, pick + 1); } };
-  if (goal?.state === 'ready') wire[goal.id] = take(goal.id);
-  for (const t of ["up", "lab", "raid", "team"]) wire["tab-" + t] = (t === "lab" || t === "raid") && shut ? () => toast('Erst eine Runde spielen!') : open(t);
-  const claim1 = goal?.state === 'ready', aim = !goal ? '' : goal.state === 'ready' ? `<button class="aim ready" data-a="${goal.id}">${icon('trophy', 24)}<b>Welle ${goal.need} geschafft!</b><span>${prize(goal)}</span></button>`
-    : `<div class="aim">Ziel: Welle ${goal.need}<span>${prize(goal)}</span></div>`;
-  overlay('home', `<div class="top">${money('coin', meta.gold)}${money('shard', meta.shards)}</div><div class="body home${claim1 ? ' claim' : ''}">
-    ${floor('gate', `<i class="glow t1" style="--g:#ff9a2e"></i><i class="glow t2" style="--g:#ff9a2e"></i><h1 class="logo"><span>Blob</span> <em>&amp;</em> <i>Bones</i></h1><button class="squad" data-a="team" aria-label="Team ändern">${meta.team.map(k => pic(k)).join('')}</button>`)}
-    ${floor('mid', spot('egg', 'room-brood', 'Brutkammer', { glow: '#ffb52e', sub: job ? `<span data-end="${job.end}">${span(job.end - Date.now())}</span>` : '', mark: !!readyMon(), who: job ? [job.k] : [] }) + spot('brew', 'tab-lab', 'Labor', { glow: '#5dff5a', shut, sub: works ? `<span data-end="${works}">${span(works - Date.now())}</span>` : '', mark: canBuy.lab() }))}
-    ${floor('low', spot('vault', 'tab-up', 'Ausbau', { glow: '#ffc93a', mark: canBuy.up() }) + spot('cart', 'tab-raid', 'Raubzug', { shut, sub: sack ? `${icon('coin', 14)}${short(sack)}` : '', mark: canBuy.raid(), who: shut ? [] : meta.raid.team.slice(0, 2) }) + spot('den', 'tab-team', 'Monster', { glow: '#ff5a6a', mark: D.BASE.some(k => !meta.own.includes(k) && meta.gold >= mon(k).price), who: meta.own.filter(k => !meta.team.includes(k)).slice(0, 2) }))}
-    ${floor('pit', spot('bones', 'pit', 'Drachengrube', { glow: '#ff6a1e', sub: meta.dig.n || digGain(meta) ? `${icon('ur', 15)}${meta.dig.bones}` : `ab Welt ${DIG_FROM}`, mark: anyGrow(meta) || (!meta.dig.n && digGain(meta) > 0) }))}
-    </div><div class="gatebar gate"><div class="depth">${turn('less', 'Vorherige Welt', pick > 1)}<div><b>Welt ${pick}</b><small>${world(pick).name}</small></div>${turn('more', 'Nächste Welt', pick < meta.depth)}</div>${aim}<div class="orbs">${btn('map', `${icon('map', 32)}Karte`, 'orb')}<div class="ring way" style="--m:${goal?.state === 'open' ? Math.min(100, best / goal.need * 100) : 0}%">${btn('new', `${icon('fight', 46)}Kämpfen`, 'go orb big')}</div>${btn('goals', `${icon('trophy', 32)}Ziele${badge(readyGoals(meta).length)}`, 'orb')}</div></div>`, wire, 'page');
-  const b = $('card').querySelector('.body'); b.scrollTop = deep; b.addEventListener('scroll', () => { deep = b.scrollTop; }, { passive: true });
+  const top = meta.bests[pick] || 0, goal = waveGoals(meta, pick).find(g => g.state === 'open'), tip = advice();
+  const wire = { ...tabWire(), new: fresh, team: open('team'), goals: open('goals'), map: open('map'), less: () => { pick = Math.max(1, pick - 1); }, more: () => { pick = Math.min(meta.depth, pick + 1); } };
+  if (tip) wire.tip = () => { limb = null; page = tip.to; };
+  overlay('home', `<div class="top">${money('coin', meta.gold)}${money('shard', meta.shards)}</div><div class="body home"><div class="stage"><img src="assets/sprites/home_gate.webp" alt="" decoding="sync"><h1 class="logo"><span>Blob</span> <em>&amp;</em> <i>Bones</i></h1><button class="squad" data-a="team" aria-label="Team ändern">${meta.team.map(k => pic(k)).join('')}</button></div></div>
+    <div class="gate">${tip ? `<button class="hintline" data-a="tip">${icon(tip.ic, 32)}<span><small>${tip.label || 'Lohnt sich jetzt'}</small><b>${tip.text}</b></span><i class="arrow right"></i></button>` : ''}
+    <div class="depth">${turn('less', 'Vorherige Welt', pick > 1)}<div><b>Welt ${pick}</b><small>${world(pick).name}</small></div>${turn('more', 'Nächste Welt', pick < meta.depth)}</div>${goal ? `<div class="reach"><div class="bar"><i style="width:${Math.min(100, top / goal.need * 100)}%"></i></div><span>Welle ${top} von ${goal.need}</span></div>` : ''}
+    ${btn('new', `${icon('fight', 36)}Kämpfen`, 'go xl')}<div class="two">${btn('map', `${icon('map', 24)}Karte`, 'quiet')}${btn('goals', `${icon('trophy', 24)}Ziele`, 'quiet')}</div></div>${navBar('home', tip)}`, wire, 'page');
   retry();
 }
 function labTick() {
@@ -431,7 +463,7 @@ const loots = c => `<b>${c.jackpot ? 'Jackpot!' : TIERS[c.tier]}</b><div>${[['co
 function over(s) {
   if (shown === 'over') return; const r = result || {}, win = s.won && !s.endless, grow = readyMon(), x = grow ? { k: grow, cost: 0, name: mon(grow).name, note: meta.brood.lv[grow] ? 'Kann stärker werden!' : 'Kann sich entwickeln!' } : nextBuy(), left = x ? x.cost - meta.gold : 0, again = last$ === 'over', gold = Math.round(s.gold), near = nearly(s.depth).slice(0, x ? 1 : 2);
   const step = !x ? '' : `<div class="goalrow">${x.k ? `<div class="pic" style="--t:${mon(x.k).color}">${pic(x.k)}</div>` : tile(x.id)}<div><b>${x.name}</b>${left > 0 ? `<div class="bar"><i style="width:${meta.gold / x.cost * 100}%"></i></div><p>Noch ${short(Math.ceil(left))} Gold</p>` : `<p>${x.note || x.k ? x.note || 'Neues Monster!' : x.id ? change(D.UPGRADES[x.id].text(meta.up[x.id] || 0), D.UPGRADES[x.id].text((meta.up[x.id] || 0) + 1)) : ''}</p>`}</div>${left > 0 ? '' : x.k ? btn('buy', 'Ansehen') : btn('buy', `${icon('coin', 20)}${short(x.cost)}`, 'gold')}</div>`;
-  overlay('over', `<h2>${win ? 'Beute gesichert!' : s.quit ? 'Runde beendet' : 'Schatz geplündert!'}</h2>${r.record ? `<div class="record${again ? ' still' : ''}">Neuer Rekord!</div>` : ''}<p>Welt ${s.depth}: ${world(s.depth).name} · Bestwert Welle ${meta.bests[s.depth]}${r.xp ? `<br>Dein Team: +${r.xp} Erfahrung` : ''}</p><div class="loot"><div>Welle<b data-n="${s.wave}"></b></div><div>Beute<b>${icon('coin', 22)}<span data-n="${gold}"></span></b></div><div>Splitter<b>${icon('shard', 22)}<span data-n="${s.shards}"></span></b></div></div>${meta.chest ? `<button class="chest t${meta.chest.tier}" data-a="chest"><i>${pic('chest')}</i><span><b>${TIERS[meta.chest.tier]}</b>Tippen zum Öffnen</span></button>` : r.open ? `<div class="chest open t${r.open.tier}${r.open.jackpot ? ' jack' : ''}"><i>${pic('chest')}</i><span>${loots(r.open)}</span></div>` : ''}${r.first || r.note ? `<p class="fresh">${r.note || 'Neu: Labor und Raubzug sind jetzt offen!'}</p>` : ''}${step || near.length ? '<section class="soon">' : ''}${step}${near.length ? `<div class="near">${near.map(n => `<div><i>${n.pics}</i><b>${n.name}</b><span>${n.left}</span><div class="bar"><i style="width:${n.q * 100}%"></i></div></div>`).join('')}</div>` : ''}${step || near.length ? '</section>' : ''}${win ? btn('next', `Weiter zu Welt ${s.depth + 1}`, 'go xl') : btn('new', 'Nochmal', 'go xl')}${loopRow()}<div class="two trio3">${btn('up', `Ausbau${canBuy.up() ? badge(true) : ''}`)}${btn('goals', `Ziele${badge(readyGoals(meta).length)}`)}${btn('menu', 'Menü')}</div>`, {
+  overlay('over', `<h2>${win ? 'Beute gesichert!' : s.quit ? 'Runde beendet' : 'Schatz geplündert!'}</h2>${r.record ? `<div class="record${again ? ' still' : ''}">Neuer Rekord!</div>` : ''}<p>Welt ${s.depth}: ${world(s.depth).name} · Bestwert Welle ${meta.bests[s.depth]}${r.xp ? `<br>Dein Team: +${r.xp} Erfahrung` : ''}</p><div class="loot"><div>Welle<b data-n="${s.wave}"></b></div><div>Beute<b>${icon('coin', 22)}<span data-n="${gold}"></span></b></div><div>Splitter<b>${icon('shard', 22)}<span data-n="${s.shards}"></span></b></div></div>${meta.chest ? `<button class="chest t${meta.chest.tier}" data-a="chest"><i>${pic('chest')}</i><span><b>${TIERS[meta.chest.tier]}</b>Tippen zum Öffnen</span></button>` : r.open ? `<div class="chest open t${r.open.tier}${r.open.jackpot ? ' jack' : ''}"><i>${pic('chest')}</i><span>${loots(r.open)}</span></div>` : ''}${r.note || newParts().length ? `<p class="fresh">${r.note || `Neu im Dungeon: ${newParts().map(k => NAMES[k]).join(', ')}`}</p>` : ''}${step || near.length ? '<section class="soon">' : ''}${step}${near.length ? `<div class="near">${near.map(n => `<div><i>${n.pics}</i><b>${n.name}</b><span>${n.left}</span><div class="bar"><i style="width:${n.q * 100}%"></i></div></div>`).join('')}</div>` : ''}${step || near.length ? '</section>' : ''}${win ? btn('next', `Weiter zu Welt ${s.depth + 1}`, 'go xl') : btn('new', 'Nochmal', 'go xl')}${loopRow()}<div class="two trio3">${btn('up', 'Verbessern')}${btn('goals', 'Ziele')}${btn('menu', 'Menü')}</div>`, {
     ...loopWire(), chest: () => { r.open = openChest(meta); },
     buy: () => { if (x.k) { page = 'brood'; return; } if (meta.gold < x.cost) return; settleRaid(meta); meta.gold -= x.cost; meta.up[x.id] = (meta.up[x.id] || 0) + 1; r.note = `${x.name} ist jetzt Stufe ${meta.up[x.id]}`; r.first = false; },
     up: open('up'), goals: open('goals'), new: () => { pick = s.depth; fresh(); }, next: () => { toMenu(); pick = Math.min(meta.depth, s.depth + 1); page = 'map'; }, menu: toMenu });
@@ -449,7 +481,7 @@ function sync() {
   if (page) return shown === page ? undefined : pages[page]();
   if (s.over) return over(s);
   if (!running) return home();
-  if (paused) return overlay('pause', `<h2>Pause</h2><p><b>${world(s.depth).name}</b>, Welle ${s.wave}.${s.rule > 1 ? `<br>${world(s.depth).rule}` : ''}</p><p>Alles ist gespeichert, du kannst die App einfach schließen.</p>${btn('go', 'Weiterspielen', 'go xl')}${unlocked() ? `<div class="two">${btn('lab', `${icon('flask')}Labor${canBuy.lab() ? badge(true) : ''}`)}${btn('raid', `${icon('sack')}Raubzug${canBuy.raid() ? badge(true) : ''}`)}</div>` : ''}${btn('book', `${icon('blob')}Hybride`)}${meta.lab.lv.auto ? btn('wish', 'Wunschliste für Pakte') : ''}${loopRow()}${btn('quit', 'Runde aufgeben', 'warn')}`, { ...loopWire(), wish: wishes, go: () => { paused = false; }, lab: open('lab'), raid: open('raid'), book: open('book'), quit: () => ask(`<h2>Runde aufgeben?</h2><p>Deine Beute${s.gold >= 1 ? ` (${short(Math.round(s.gold))} Gold)` : ''} behältst du, die Monster auf dem Brett sind weg.</p>${btn('no', 'Weiterspielen', 'go xl')}${btn('yes', 'Aufgeben', 'warn')}`, { no: () => { paused = false; }, yes: () => { s.over = s.quit = true; finish(); } }) });
+  if (paused) return overlay('pause', `<h2>Pause</h2><p><b>${world(s.depth).name}</b>, Welle ${s.wave}.${s.rule > 1 ? `<br>${world(s.depth).rule}` : ''}</p><p>Alles ist gespeichert, du kannst die App einfach schließen.</p>${btn('go', 'Weiterspielen', 'go xl')}${isShut('raid') ? '' : `<div class="two">${isShut('lab') ? '' : btn('lab', `${icon('flask')}Labor`)}${btn('raid', `${icon('sack')}Raubzug`)}</div>`}${btn('book', `${icon('blob')}Hybride`)}${meta.lab.lv.auto ? btn('wish', 'Wunschliste für Pakte') : ''}${loopRow()}${btn('quit', 'Runde aufgeben', 'warn')}`, { ...loopWire(), wish: wishes, go: () => { paused = false; }, lab: open('lab'), raid: open('raid'), book: open('book'), quit: () => ask(`<h2>Runde aufgeben?</h2><p>Deine Beute${s.gold >= 1 ? ` (${short(Math.round(s.gold))} Gold)` : ''} behältst du, die Monster auf dem Brett sind weg.</p>${btn('no', 'Weiterspielen', 'go xl')}${btn('yes', 'Aufgeben', 'warn')}`, { no: () => { paused = false; }, yes: () => { s.over = s.quit = true; finish(); } }) });
   if (popup) { const m = mon(popup); return overlay('found', `<h2>Neuer Hybrid!</h2><div class="rays">${pic(popup)}</div><h2>${m.name}</h2><p>${m.desc}</p>${btn('ok', 'Stark!', 'go xl')}`, { ok: () => { popup = null; } }); }
   if (s.won && !s.endless) return overlay('won', `<h2>${s.prize ? 'Relikt gefunden!' : `Welt ${s.depth} geschafft!`}</h2><div class="rays">${icon(s.prize ? 'relic' + s.prize : 'trophy', 120)}</div>${s.prize ? `<h2>${world(s.prize).relic}</h2><p class="fresh">${nb(world(s.prize).gain)}</p>` : ''}<p>Welt ${s.depth + 1} ist offen: ${world(s.depth + 1).name}. Oder du sammelst hier im Endlosmodus weiter.</p>${btn('end', 'Beute sichern', 'go xl')}${btn('more', 'Endlos weiter')}`, { more: () => { s.endless = true; }, end: () => { s.over = true; finish(); } });
   if (s.choosePact) {

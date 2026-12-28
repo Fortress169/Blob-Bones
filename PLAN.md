@@ -16,6 +16,7 @@ Jeder Schritt ist für sich spielbar. Erst testen, dann der nächste.
 5. ✅ Bequemlichkeit: Schwanz und Flügel, Wunschliste für Pakte. Dazu eigene Bosse für Welt 1 bis 10
    ✅ Zwischenschritt: neue Oberfläche in allen Bildschirmen (dunkel, Papierkarten, rote Wachssiegel, runde Knöpfe, Mana und Ziel als Ring)
    ✅ Oberfläche vereinheitlicht: ein Design-System ganz oben in `style.css` (Farben, Abstände, Schriftgrößen, Rundungen, Schatten, Knöpfe). Neue Bildschirme benutzen nur diese Werte
+   ✅ Aufgeräumt: vier Reiter (Dungeon, Monster, Verbessern, Beute), genau ein Hinweis „Lohnt sich jetzt“, Listen statt Kacheln, Bereiche tauchen nach und nach auf. Neue Bereiche kommen in `AREAS` und `OPEN` in `src/main.js`, nie als eigener Knopf auf die Startseite
 6. Skelett komplett: Schädel, Rippen, Nest, Körperteile erwachen
 7. Sammlung: Monsterbuch mit Boni, Relikte ausrüsten, schillernde Monster
 8. Reich 2: Königsküche
