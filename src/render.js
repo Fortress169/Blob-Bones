@@ -1,6 +1,6 @@
 import * as D from './data.js';
 import { posAt as flatAt, cellPos, reaches, waveQueue, SPOTS, nearestOnPath, pathDist, PATH_LEN } from './sim.js';
-import { drawFigure, drawGold, background, footing, bossLook } from './art.js';
+import { drawFigure, glossy, warm, drawGold, background, footing, bossLook } from './art.js';
 import { poses, stills, spriteOf } from './sprites.js';
 import { form, mon } from './brood.js';
 import { VW, VH, project, unproject } from './proj.js';
@@ -97,6 +97,7 @@ export class View {
         this.number('+' + short(e.mana), p.x, p.y + 12, '#7fd6ff', 13); break;
       }
       case 'summon': { const p = POS[e.cell]; this.pop(e.cell, 0.35); this.joyA[e.cell] = 0.24; this.shape('ring', p.x, p.y + 8, 34, '#c8ff8a', 0.35); break; }
+      case 'shiny': { const p = POS[e.cell], f = form(e.t); glossy(true); warm(f); glossy(false); this.lift[e.cell] = 1; this.joyA[e.cell] = 0; this.shape('beam', p.x, p.y + 22, 40, '#fff2a8', 0.9); this.shape('ring', p.x, p.y + 10, 64, '#fff2a8', 0.6); this.shape('ring', p.x, p.y + 10, 42, '#ff9fd0', 0.5); this.burst(p.x, p.y - 10, '#fff2a8', 22, 150, 0.9, 160, 4); this.text('Schillernd!', p.x, p.y - 34, '#fff2a8', 22, 1.6, 34, 0, true); break; }
       case 'merge': case 'hybrid': case 'grown': {
         const p = POS[e.cell], hy = type !== 'merge', c = hy ? '#ffb04a' : '#f4ff9a';
         this.pop(e.cell, 0.4); this.lift[e.cell] = 1; this.joyA[e.cell] = 0;
@@ -323,9 +324,16 @@ export class View {
     if (m.hybrid) { g.globalAlpha = 0.34; g.drawImage(glow(m.color), x - 38 * zoom, y - 60 * zoom, 76 * zoom, 76 * zoom); }
     g.globalAlpha = cell >= 0 && !reaches(u.t, cell) ? 0.55 : 1;
     const size = tall(u) * zoom * grow, [row, i] = this.pose(u, cell);
+    if (u.sh) this.shine(g, x, y, zoom, 0); glossy(u.sh);
     if (poses(form(u.t), 'attack') && !stills(form(u.t))) drawFigure(g, form(u.t), x, y - size * 0.42, size, sq, white, row, i);
     else this.act(g, u, x, y, cell, size, sq, white, row, i);
+    glossy(false); if (u.sh) this.shine(g, x, y, zoom, 1);
     g.globalAlpha = 1;
+  }
+  // Schillernd: heller Schein dahinter, davor blitzen Sterne auf
+  shine(g, x, y, zoom, front) {
+    const a = g.globalAlpha; if (!front) { g.globalAlpha = a * (this.calm ? 0.6 : 0.55 + 0.15 * Math.sin(this.t * 3)); const w = 92 * zoom; g.drawImage(glow('#fff2a8'), x - w / 2, y - 26 * zoom - w / 2, w, w); g.globalAlpha = a; return; }
+    g.fillStyle = '#fffbe0'; for (let i = 0; i < 4; i++) { const t = this.calm ? 0.5 : (this.t * 0.8 + i * 0.25) % 1, r = Math.sin(t * Math.PI) * (i & 1 ? 5 : 7) * zoom, px = x + [-20, 17, -9, 23][i] * zoom, py = y - [44, 52, 12, 22][i] * zoom, q = r * 0.22; if (r < 0.5) continue; g.beginPath(); g.moveTo(px, py - r); g.lineTo(px + q, py - q); g.lineTo(px + r, py); g.lineTo(px + q, py + q); g.lineTo(px, py + r); g.lineTo(px - q, py + q); g.lineTo(px - r, py); g.lineTo(px - q, py - q); g.fill(); }
   }
   // Einzelbilder bewegen: atmen, beim Angriff kurz ausholen und vorschnellen, betäubt wackeln, nach dem Verschmelzen hüpfen
   act(g, u, x, y, cell, size, sq, white, row, i) {

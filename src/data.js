@@ -101,7 +101,10 @@ export const WAVE_GOALS = [
   { wave: 5, gold: 50 }, { wave: 10, gold: 100 }, { wave: 15, gold: 150, shards: 1 }, { wave: 20, gold: 250, shards: 2 }, { wave: 25, gold: 400, shards: 3 },
   { wave: 35, gold: 700, shards: 3 }, { wave: 50, gold: 1200, shards: 4 }, { wave: 75, gold: 2500, shards: 5 }, { wave: 100, gold: 5000, shards: 8 }, { wave: 150, gold: 9000, shards: 10 }, { wave: 200, gold: 15000, shards: 12 }, { wave: 300, gold: 30000, shards: 15 }, { wave: 400, gold: 50000, shards: 20 }, { wave: 500, gold: 100000, shards: 30 },
 ];
+// Schillernde Monster: selten beim Beschwören, stärker, und beim Verschmelzen bleibt der Glanz erhalten
+export const SHINE_CHANCE = 0.015, SHINE_DMG = 1.5;
 export const GOALS = {
+  book:    { name: 'Funde im Buch', steps: [{ n: 6, shards: 3 }, { n: 10, glut: 2 }, { n: 14, slot: 1 }, { n: 18, shards: 8 }, { n: 22, glut: 5 }, { n: 26, slot: 1 }, { n: 31, shards: 25 }, { n: 36, shards: 60, glut: 10 }] },
   hybrids: { name: 'Hybride entdeckt', steps: [{ n: 1, shards: 1 }, { n: 3, shards: 2 }, { n: 6, shards: 4 }, { n: 10, shards: 8 }] },
   kills:   { name: 'Helden besiegt', steps: [{ n: 500, gold: 200 }, { n: 2500, gold: 800, shards: 1 }, { n: 10000, gold: 3000, shards: 3 }, { n: 50000, gold: 15000, shards: 8 }] },
 };

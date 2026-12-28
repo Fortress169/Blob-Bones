@@ -106,6 +106,8 @@ export class Game {
     if (p.five === 'A' && u.lv >= 5) k *= 2; if (p.five === 'B' && u.lv <= 3) k *= 1.35;
     if (p.style === 'B' && !s.auto) k *= 1.25;
     if (s.frenzy > 0) k *= 1.5;
+    if (u.sh) k *= D.SHINE_DMG;
+    if (p.album) k *= 1 + p.album / 100;
     if (p.alive) k *= 1 + 0.02 * (p.kinds || 0);
     const m = D.MONSTERS[u.t]; if (m.hybrid) k *= (1 + (p.genes || 0) / 100) * (p.kin === 'B' ? 1.35 : 1); else if (p.kin === 'A') k *= 1.5;
     if (m.pet) k *= 1 + 0.02 * (p.baby || 0);
@@ -129,7 +131,8 @@ export class Game {
     const good = free.filter(i => reaches(t, i)), pool = good.length ? good : free;
     const cell = pool[Math.floor(this.rnd() * pool.length)];
     s.units[cell] = { t, lv: p.lucky && this.rnd() < p.lucky / 100 ? 3 : (this.has(3) && this.rnd() < 0.1) || p.brood === 'B' ? 2 : 1, cd: 0.3 };
-    this.emit('summon', { cell }); if (p.twin && s.summons % 10 === 0) this.gift(p.brood === 'B' ? 2 : 1);
+    this.emit('summon', { cell }); if (p.shine && this.rnd() < p.shine) { s.units[cell].sh = 1; this.emit('shiny', { cell, t }); }
+    if (p.twin && s.summons % 10 === 0) this.gift(p.brood === 'B' ? 2 : 1);
     return true;
   }
 
@@ -150,18 +153,18 @@ export class Game {
   move(a, b) {
     const u = this.s.units, kind = this.mergeKind(a, b);
     if (this.blocked || a === b || !u[a]) return null;
-    const pk = this.s.perk;
+    const pk = this.s.perk, glow = kind && (u[a].sh || u[b].sh) ? { sh: 1 } : {}; // Glanz bleibt beim Verschmelzen
     if (kind === 'level') {
       if (pk.line === 'A') this.s.merges = (this.s.merges || 0) + 1;
       const skip = pk.line === 'A' && this.s.merges % 3 === 0 || this.rnd() < 1 - Math.pow(0.75, this.s.pacts.wild) * (1 - 0.03 * (this.s.lab.luck || 0)) ? 2 : 1;
-      u[b] = { t: u[b].t, lv: Math.min(D.MAX_LEVEL, u[b].lv + skip), cd: 0.2, kills: Math.max(u[a].kills || 0, u[b].kills || 0) };
+      u[b] = { t: u[b].t, lv: Math.min(D.MAX_LEVEL, u[b].lv + skip), cd: 0.2, kills: Math.max(u[a].kills || 0, u[b].kills || 0), ...glow };
       u[a] = null;
       this.emit('merge', { cell: b, skip: skip === 2 });
     } else if (kind === 'hybrid') {
       const t = D.hybridOf(u[a].t, u[b].t);
-      u[b] = { t, lv: Math.min(D.MAX_LEVEL, Math.max(1, Math.min(u[a].lv, u[b].lv) - D.HYBRID_FROM + 1) + (pk.strong && this.rnd() < pk.strong / 100 ? 1 : 0)), cd: 0.2 };
+      u[b] = { t, lv: Math.min(D.MAX_LEVEL, Math.max(1, Math.min(u[a].lv, u[b].lv) - D.HYBRID_FROM + 1) + (pk.strong && this.rnd() < pk.strong / 100 ? 1 : 0)), cd: 0.2, ...glow };
       if (!(pk.stay && this.rnd() < pk.stay / 100)) u[a] = null;
-      this.emit('hybrid', { cell: b, t });
+      this.emit('hybrid', { cell: b, t }); if (glow.sh) this.emit('shiny', { cell: b, t });
     } else {
       [u[a], u[b]] = [u[b], u[a]];
       // Umsetzen im Kampf betäubt kurz, Verschmelzen ist immer frei

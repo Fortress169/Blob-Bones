@@ -20,7 +20,7 @@ Jeder Schritt ist für sich spielbar. Erst testen, dann der nächste.
 - **Holz-Look und Stufen auf einen Blick** (fertig): Menüs aus Holz, farbige Monsterkarten, dicke dunkle Ränder. Alles mit Stufen (Ausbau, Mächte, Labor, Brutkammer, Knochen) zeigt überall gleich: Stufe n/max, Leiste mit einem Kästchen je Stufe, Jetzt → Danach, Preis oder was noch fehlt. Antippen zeigt die nächsten Stufen und die letzte. Bausteine: `card()`, `meter()`, `gain()`, `pay()`, `about()`.
 - **Schlichter Look** (fertig, ersetzt Holz): eine glatte steinblaue Fläche, keine Muster, keine Ränder. Grün heißt immer: jetzt möglich, Fortschritt oder ausgewählt. Jede Verbesserung ist eine Zeile: Bild, Name, Jetzt → Danach, Stufe, Preis. Startseite nur Team, Welt, Kämpfen. Roter Punkt statt Hinweiszeile zeigt, wo es Neues gibt.
 6. ✅ Skelett komplett: Schädel (vierte Macht Knochenregen), Rippen, Nest (Drachling kämpft mit).
-7. Sammlung: Monsterbuch mit Boni, Relikte ausrüsten, schillernde Monster
+7. ✅ Sammlung: Monsterbuch (`src/book.js`, 36 Funde mit Schadensbonus und Belohnungen), schillernde Monster, bis zu zwei weitere Relikt-Plätze
 8. Reich 2: Königsküche
 9. Entwickelte Hybride und dritte Formen
 10. Reich 3: Blubberkanal

@@ -91,8 +91,11 @@ const draw = {
 // und dabei auf ihren sichtbaren Teil zugeschnitten, denn durchsichtige Fläche kostet beim Kopieren genauso viel.
 const BOX = 176, RES = 2, FOOT = 43.68, cache = {};
 // row und i wählen eine Pose aus dem Animationsbogen, gezeichnete Figuren haben nur eine
+// Schillernde Fassung: gleiche Figur in anderen Farben. glossy(true) gilt, bis glossy(false) kommt
+let shimmer = false; export const glossy = v => { shimmer = !!v; };
 function sprite(key, row, i) {
   const s = spriteOf(key), id = s?.rows ? key + row + i : key;
+  if (shimmer) { const g = 'sh_' + id; if (cache[g]) return cache[g]; shimmer = false; const p = sprite(key, row, i); shimmer = true; return cache[g] = { ...p, c: recolor(p.c, SHINY[key.replace('evo_', '')] || SHINY.any) }; }
   if (cache[id]) return cache[id];
   const n = BOX * RES, f = document.createElement('canvas'); f.width = f.height = n;
   const g = f.getContext('2d', { willReadFrequently: true }); g.scale(RES, RES); g.translate(BOX / 2, BOX / 2);
@@ -103,6 +106,18 @@ function sprite(key, row, i) {
   const [c, w] = [0, 1].map(() => { const c = document.createElement('canvas'); c.width = pw; c.height = ph; c.getContext('2d').drawImage(f, -x0, -y0); return c; });
   const h = w.getContext('2d'); h.globalCompositeOperation = 'source-in'; h.fillStyle = '#fff'; h.fillRect(0, 0, pw, ph);
   return cache[id] = { c, w, x: x0 / RES - BOX / 2, y: y0 / RES - BOX / 2 - FOOT, sw: pw / RES, sh: ph / RES }; // Lage gemessen vom Fußpunkt
+}
+// Farben drehen (Grad), blasse Stellen bekommen einen Farbton. Dunkle Umrisse bleiben, wie sie sind
+const SHINY = { slime: [175, 1.05, [255, 214, 236]], fire: [195, 1.1, [214, 236, 255]], skeleton: [150, 1.2, [150, 235, 225]], bat: [75, 1.6, [255, 214, 190]], mushroom: [215, 1, [226, 214, 255]], any: [160, 1.1, [255, 236, 190]] };
+function recolor(from, [deg, sat, tone]) {
+  const c = document.createElement('canvas'); c.width = from.width; c.height = from.height; const g = c.getContext('2d', { willReadFrequently: true }); g.drawImage(from, 0, 0);
+  const px = g.getImageData(0, 0, c.width, c.height), d = px.data, a = deg * Math.PI / 180, co = Math.cos(a), si = Math.sin(a) * 0.57735, m = (1 - co) / 3;
+  for (let n = 0; n < d.length; n += 4) if (d[n + 3]) {
+    const r = d[n], q = d[n + 1], b = d[n + 2], hi = Math.max(r, q, b), pale = Math.max(0, 1 - (hi - Math.min(r, q, b)) / (hi * 0.42 + 1)), l = r * 0.3 + q * 0.59 + b * 0.11;
+    const v = [r * (co + m) + q * (m - si) + b * (m + si), r * (m + si) + q * (co + m) + b * (m - si), r * (m - si) + q * (m + si) + b * (co + m)], w = v[0] * 0.3 + v[1] * 0.59 + v[2] * 0.11;
+    for (let i = 0; i < 3; i++) { const x = l + (v[i] - w) * sat; d[n + i] = x + (hi * tone[i] / 255 - x) * pale; }
+  }
+  g.putImageData(px, 0, 0); return c;
 }
 // white: 0 = normal, 1 = ganz weiß (Treffer, Level-Up)
 export function drawFigure(g, key, x, y, size, squash = 0, white = 0, row = 'idle', i = 0) {
@@ -119,7 +134,7 @@ export function drawGold(g, key, x, y, size, squash = 0, white = 0) {
 }
 // Alle Posen einer Figur vorab zeichnen, damit im Kampf nichts nachgeladen wird
 // Nachgeladenes Bild ersetzt die Platzhalterfigur
-export function renew(key) { for (const id in cache) if (id.startsWith(key)) delete cache[id]; warm(key); }
+export function renew(key) { for (const id in cache) if (id.replace('sh_', '').startsWith(key)) delete cache[id]; warm(key); }
 export function warm(key) { const s = spriteOf(key); if (!s?.rows) return void sprite(key, 'idle', 0); for (const [row, list] of Object.entries(s.rows)) for (let i = 0; i < list.length; i++) sprite(key, row, i); }
 // Jede Welt hat ihren eigenen Boss. Ohne Bild kommt der Ritterkönig
 export const bossLook = depth => spriteOf('boss_' + depth) ? 'boss_' + depth : 'boss';

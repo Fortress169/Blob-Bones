@@ -182,3 +182,18 @@ console.log('Alle Fähigkeiten funktionieren');
   const w = new Game(newState(3, { dmg: 10 }, undefined, { hole: 3, rush: 3, time: 3, hail: 2 }, { auto: 1 }, {}, [], all)); w.s.auto = true; for (let i = 0; i < 30 * 600 && !w.s.over; i++) { if (w.s.choosePact) w.pickPact(null); if (w.s.won) w.s.endless = true; w.step(1 / 30); if (i % 900 === 0) assert.deepEqual(JSON.parse(JSON.stringify(w.s)).lives, w.s.lives); } assert(w.s.wave > 10);
 }
 console.log('Schädel, Rippen und Nest funktionieren');
+// Monsterbuch und schillernde Monster
+{
+  const D = await import('../src/data.js'), B = await import('../src/book.js'), { slots, wear } = await import('../src/worlds.js'), { newDig, PARTS } = await import('../src/dig.js'), { claim, readyGoals } = await import('../src/goals.js');
+  assert.equal(B.FULL, 36); const m = { own: ['slime', 'fire', 'skeleton'], found: ['slime_fire'], shiny: ['slime'], brood: { lv: { fire: 1 } }, dig: newDig(), depth: 9, top: 9, claimed: {}, bests: {}, gold: 0, shards: 0, relics: [1, 2, 3], kills: 0 };
+  assert.equal(B.count(m), 6); assert.equal(B.bonus(m), 7); assert.equal(slots(m), 3); assert(!wear(m, 4), 'drei Plätze');
+  Object.assign(m, { own: [...D.BASE], found: [...D.HYBRIDS] }); claim(m); assert(slots(m) === 4 && m.glut === 2 && wear(m, 4) && !wear(m, 5), 'vierter Platz');
+  m.shiny = [...D.BASE, ...D.HYBRIDS]; m.brood.lv = Object.fromEntries(D.BASE.map(k => [k, 1])); m.dig.lv.nest = Object.fromEntries(PARTS.nest.bones.map((_, i) => [i, 1])); assert.equal(B.count(m), 36); claim(m); assert.equal(slots(m), 5); assert(!readyGoals(m).some(g => g.id.startsWith('book')));
+  // Selten, in etwa so oft wie gedacht, und nur mit Buch
+  const got = []; let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, g = new Game(newState(1, {}, undefined, {}, {}, {}, [], { shine: 0.015, album: 20 }), (t, e) => got.push([t, e]), rnd), s = g.s;
+  for (let i = 0; i < 20000; i++) { s.units.fill(null); s.mana = 1e9; s.summons = 0; g.summon(); } const n = got.filter(x => x[0] === 'shiny').length; assert(n > 230 && n < 370, `${n} schillernde`);
+  s.units.fill(null); s.units[0] = { t: 'slime', lv: 3, cd: 0 }; const d = g.damage(s.units[0]); s.units[1] = { t: 'slime', lv: 3, cd: 0, sh: 1 }; assert(Math.abs(g.damage(s.units[1]) / d - 1.5) < 1e-9);
+  g.move(1, 0); assert.equal(s.units[0].sh, 1, 'Glanz bleibt'); s.units[1] = { t: 'fire', lv: 3, cd: 0 }; got.length = 0; g.move(1, 0); assert(s.units[0].sh === 1 && got.some(x => x[0] === 'shiny' && x[1].t === 'slime_fire'), 'Hybrid schillert'); s.units[1] = { t: 'bat', lv: 1, cd: 0 }; g.move(0, 1); assert(!s.units[0].sh && s.units[1].sh, 'Tauschen verwechselt nichts');
+  const base = new Game(newState(), () => {}), plus = new Game(newState(1, {}, undefined, {}, {}, {}, [], { album: 20 }), () => {}), u = { t: 'fire', lv: 1, cd: 0 }; assert(Math.abs(plus.damage(u) / base.damage(u) - 1.2) < 1e-9);
+}
+console.log('Monsterbuch funktioniert');

@@ -1,4 +1,5 @@
 // Welten: jede hat Namen, Boss, eine Besonderheit (Regel in sim.js) und ein Relikt. x/y = Plattform auf der Karte in Prozent
+import { GOALS } from './data.js';
 export const REALM = 'Der alte Keller', SLOTS = 3, STARS = [20, 35, 50];
 export const WORLDS = [
   { x: 49.9, y: 94.9, name: 'Rattengang', boss: 'Ritter Rostig', rule: 'Keine Sonderregel. Hier lernst du alles kennen.', relic: 'Rostiger Helm', gain: '+2 Schatz-Leben' },
@@ -12,11 +13,13 @@ export const WORLDS = [
   { x: 32, y: 23.9, name: 'Brunnenstube', boss: 'Der nasse Prinz', rule: 'Jede 3. Welle spült Wasser die Helden zurück.', relic: 'Wunschmünze', gain: 'Truhen geben 25 % mehr Gold' },
   { x: 62.4, y: 16.8, name: 'Thronsaal', boss: 'König Eberhard', rule: 'Der Boss kommt mit einer Leibwache mit Schilden.', relic: 'Krone aus Blech', gain: '+12 % Gold in jeder Runde' },
 ];
+// Drei Plätze für Relikte, weitere bringt das Monsterbuch
+export const MORE = GOALS.book.steps.filter(r => r.slot).map(r => r.n), slots = meta => SLOTS + MORE.filter(n => meta.claimed?.['book-' + n]).length;
 export const world = n => WORLDS[n - 1] || { name: 'Tiefer Fels', boss: 'Ritterkönig', rule: 'Hier hat noch niemand gegraben. Keine Sonderregel.' };
 // Wer eine Welt geschafft hat, besitzt ihr Relikt
 export const owned = meta => WORLDS.map((_, i) => i + 1).filter(n => n < Math.max(meta.depth, meta.top || 0));
 export const stars = (meta, n) => STARS.filter(w => (meta.bests[n] || 0) >= w).length;
 export function wear(meta, n) {
   const r = meta.relics; if (r.includes(n)) { meta.relics = r.filter(x => x !== n); return true; }
-  if (r.length >= SLOTS || !owned(meta).includes(n)) return false; r.push(n); return true;
+  if (r.length >= slots(meta) || !owned(meta).includes(n)) return false; r.push(n); return true;
 }
