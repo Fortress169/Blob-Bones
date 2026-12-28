@@ -237,7 +237,7 @@ const tally = (n, max) => `<div class="bar tally"><i style="width:${n / max * 10
 function screen(name, title, body, wire, cls = '') {
   visit(name);
   const area = areaOf(name), all = { ...wire, back: open(null), ...tabWire() }, tip = running ? null : advice(), tab = { lab: 'lab', dig: 'pit' }[name] || area;
-  overlay(name, `${head(tab, title, name === 'book' ? '' : money('coin', meta.gold) + money('shard', meta.shards), running || area === 'home' ? 'back' : '')}${segs(name, tip, all)}<div class="body ${cls}">${body}</div>${navBar(area, tip)}`, all, 'page');
+  overlay(name, `${head(tab, title, name === 'book' ? '' : money('coin', meta.gold) + (name === 'lab' ? '' : money('shard', meta.shards)) + (['brood', 'lab'].includes(name) ? money('glut', meta.glut || 0) : ''), running || area === 'home' ? 'back' : '')}${segs(name, tip, all)}<div class="body ${cls}">${body}</div>${navBar(area, tip)}`, all, 'page');
 }
 
 const monster = (k, on, tag, sub, info = true) => { const m = mon(k); return `<${tag ? `button data-a="${tag}" aria-pressed="${on}"` : 'div'} data-k="${k}" class="mon ${m.hybrid ? 'gild' : meta.brood.lv[k] ? 'silver' : 'bronze'}${on ? ' on' : ''}" style="--t:${m.color}"><div class="pic">${pic(k)}</div>${info ? `<span class="info" aria-label="Werte">${icon('info', 24)}</span>` : ''}<b>${m.name}</b>${sub || ''}${on ? `<span class="tick">${icon('check', 18)}</span>` : ''}</${tag ? 'button' : 'div'}>`; };
@@ -283,7 +283,7 @@ setInterval(stayAwake, 1000);
 
 
 
-const glutNote = busy => meta.glut < 1 ? `${icon('glut', 18)}Goldene Helden bringen Glut. Damit geht es hier schneller.` : busy ? `${icon('glut', 18)}<b>${meta.glut} Glut</b>: Antippen spart ${D.GLOW_MIN} Min.` : `${icon('glut', 18)}Du hast <b>${meta.glut} Glut</b> zum Beschleunigen`;
+const glutNote = busy => meta.glut < 1 ? `${icon('glut', 18)}Goldene Helden bringen Glut. Damit geht es hier schneller.` : busy ? `${icon('glut', 18)}Forschung antippen: 1 Glut spart ${D.GLOW_MIN} Min.` : `${icon('glut', 18)}Glut macht laufende Forschung schneller`;
 const pages = {
   // Je Welt nur das nächste Ziel. Frühere Welten ohne Belohnung sind eingeklappt
   goals() {
@@ -345,7 +345,7 @@ const pages = {
       const j = jobs.find(x => x.k === k), right = full ? DONE : j ? busyTill(j.end) : stop === 'xp' || xp < need ? btn('evo-' + k, `<span>${xp}/${need}</span><small>Erfahrung</small>`, 'pay off') : btn('evo-' + k, `<span>${icon('coin', 18)}${short(cost.gold)}</span><span>${icon('shard', 18)}${cost.shards}</span><small>${span(broodTime(k, n, meta))}</small>`, 'pay cost2 ' + (stop ? 'off' : 'gold'));
       list.push(card(k, { cls: 'brut', name: n ? e.name : m.name, n, max: D.EVO_MAX, say: n ? '' : `Wird zu ${e.name}`, pic: pics, now: text(n), next: full ? '' : text(n + 1), right }));
     }
-    const nests = jobs.map((j, i) => { const up = b.lv[j.k]; wire['hurry' + i] = () => { hurry(meta, j); }; return `<div class="nest on">${figure('evo_' + j.k, !up)}</div><h3>${up ? `${D.EVO[j.k].name} wird stärker` : `${D.MONSTERS[j.k].name} verwandelt sich`}</h3><div class="bar"><u data-start="${j.start}" data-stop="${j.end}"></u></div><p>Fertig in <b data-end="${j.end}"></b></p>${meta.glut > 0 ? btn('hurry' + i, `${icon('glut', 22)}1 Glut: −${D.GLOW_MIN} Min. <small>(noch ${meta.glut})</small>`, 'gold') : `<p>${glutNote(true)}</p>`}`; }), nest = [...nests, ...(jobs.length < room ? [`<div class="nest">${icon('egg', 74)}</div><p>${jobs.length ? 'Das zweite Nest ist frei' : 'Die Brutkammer ist frei'}. Such dir unten ein Monster aus.</p>`] : [])].join('</div><div class="tray">');
+    const nests = jobs.map((j, i) => { const up = b.lv[j.k]; wire['hurry' + i] = () => { hurry(meta, j); }; return `<div class="nest on">${figure('evo_' + j.k, !up)}</div><h3>${up ? `${D.EVO[j.k].name} wird stärker` : `${D.MONSTERS[j.k].name} verwandelt sich`}</h3><div class="bar"><u data-start="${j.start}" data-stop="${j.end}"></u></div><p>Fertig in <b data-end="${j.end}"></b></p>${meta.glut > 0 ? btn('hurry' + i, `${icon('glut', 22)}1 Glut: −${D.GLOW_MIN} Min.`, 'gold') : `<p>${glutNote(true)}</p>`}`; }), nest = [...nests, ...(jobs.length < room ? [`<div class="nest">${icon('egg', 74)}</div><p>${jobs.length ? 'Das zweite Nest ist frei' : 'Die Brutkammer ist frei'}. Such dir unten ein Monster aus.</p>`] : [])].join('</div><div class="tray">');
     screen('brood', 'Monster', `<section class="frame"><div class="tray">${nest}</div>${sorted(list)}</section><p>Dein Team bekommt 1 Erfahrung je geschaffter Welle. Hybride erben den Schaden ihrer Eltern.</p>`, wire);
     labTick();
   },
