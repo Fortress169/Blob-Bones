@@ -11,7 +11,7 @@ Jeder Schritt ist für sich spielbar. Erst testen, dann der nächste.
 ## Schritte
 1. ✅ Bessere Runden: Beutetruhe, „Fast geschafft“, goldene Helden mit Glut, Monsterart mit Mana verstärken
 2. ✅ Der Dungeon als Menü (Look nach Zielbild)
-3. Weltkarte und Reich 1 (Welten 1 bis 10), Relikte, Endlosziele
+3. ✅ Weltkarte und Reich 1 (Welten 1 bis 10), Relikte (3 Plätze), Endlosziele bis Welle 500
 4. Neu graben: Urknochen und Drachenskelett (Krallen, Rückgrat, Hinterbeine)
 5. Bequemlichkeit: Schwanz und Flügel, Wunschliste für Pakte
 6. Skelett komplett: Schädel, Rippen, Nest, Körperteile erwachen

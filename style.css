@@ -245,3 +245,19 @@ button.chest i{animation:rattle 1.5s infinite}.chest.open i{animation:burst .5s 
 .aim.ready{padding:6px 12px 8px;border:2px solid var(--ink);border-radius:var(--r2);color:#3a2408;background:linear-gradient(#ffffff38,#fff0 47%),linear-gradient(#ffe07a,#ffb52b 55%,#e0942a);animation:nudge 1.6s infinite}
 @media(max-width:350px){.sign b{font-size:14px}.f-low .sign b{font-size:13px}.gatebar .btn.xl{font-size:21px}.depth{grid-template-columns:32px minmax(0,1fr) 32px}.depth b{font-size:16px}}
 .top .btn .badge{top:-9px;right:-9px}.top .btn:has(.badge){padding-right:17px}
+
+/* Weltkarte und Relikte */
+.depth>button{text-align:center;line-height:1.1;position:relative;padding:3px 0}.depth>button .ic{display:block;margin:0 auto 1px}.depth>button b{font-size:16px}.depth>button small{display:block;white-space:normal}
+.body.atlas{padding:0;background:#0e1118;overflow-x:hidden}.chart{position:relative}.chart img{display:block;width:100%;aspect-ratio:9/16;pointer-events:none;-webkit-touch-callout:none}
+.fog{position:absolute;left:0;right:0;top:0;pointer-events:none;background:linear-gradient(#0a0d14cc 82%,#0a0d1400)}
+.isle{position:absolute;width:19%;aspect-ratio:1;transform:translate(-50%,-50%);display:grid;place-items:center}
+.isle>b{width:42px;height:42px;border-radius:50%;border:2.5px solid var(--ink);display:grid;place-items:center;font:400 20px var(--big);color:#fff;-webkit-text-stroke:3px var(--ink);paint-order:stroke fill;background:linear-gradient(#a9e85a,#4c9e26);box-shadow:inset 0 2px 0 #ffffff5c,inset 0 -5px 5px -2px #141b2280,0 4px 6px #0009}
+.isle.now>b{background:linear-gradient(#ffe07a,#f2a516);animation:nudge 1.6s infinite}.isle.shut>b{background:linear-gradient(#5a6673,#333d47)}
+.isle.on>b{position:absolute;left:0;top:50%;width:32px;height:32px;font-size:16px;z-index:2;animation:none}.isle>canvas{position:absolute;width:104%;aspect-ratio:1;bottom:32%;animation:bob 2.4s ease-in-out infinite;transform-origin:50% 90%;filter:drop-shadow(0 4px 2px #0008)}
+.isle.on:before{content:"";position:absolute;left:4%;right:4%;top:24%;bottom:24%;border-radius:50%;box-shadow:0 0 0 3px #ffe07a,0 0 18px 6px #ffc93a99}
+.isle>span{position:absolute;top:82%;display:flex;filter:drop-shadow(0 1px 1px #000)}.isle span i.no{filter:grayscale(1) brightness(.45)}
+.gatebar.plan{grid-template-columns:minmax(0,1fr)}.about2 b{font:400 18px/1.15 var(--big);display:block}.about2 small{font-size:12.5px;font-weight:800;color:#c5d0d7}.about2 p{font-size:14px;font-weight:800;line-height:1.25;margin-top:3px;color:#ffdf8a}
+.prize{display:grid;grid-template-columns:36px minmax(0,1fr) auto;gap:10px;align-items:center;padding:6px 11px;border-radius:var(--r2);background:#1f272f;box-shadow:var(--well);line-height:1.2}.prize b{display:block;font:400 15px var(--big)}.prize small{font-size:12.5px;font-weight:800;color:#a4cf62}.prize>span{font-size:12.5px;font-weight:800;color:#c5d0d7}.prize:not(.mine)>.ic{filter:brightness(.35)}
+.plan .btn:not(.xl){min-height:42px;font-size:15px}.top .btn[data-a=home]{margin:0;min-width:44px;font-size:22px}.top .btn[data-a=home]~h2{text-align:left}
+.grid.two2{grid-template-columns:repeat(2,minmax(0,1fr))}.relic .pic{height:74px;display:grid;place-items:center}.relic.un .ic{filter:brightness(0) opacity(.45)}.relic{--t:#6c7c94}
+body:has(.gatebar.plan) #toast{bottom:44%!important}@media(max-width:350px){nav button{font-size:12px;letter-spacing:-.2px}}

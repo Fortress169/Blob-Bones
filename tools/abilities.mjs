@@ -74,7 +74,7 @@ const lost = (t, evo = {}) => { // festgehaltene Helden, damit nur der Angriff z
   for (let i = 0; i < 3; i++) s.heroes.push({ id: i, k: 'knight', hp: 1e5, max: 1e5, d: 270 + i * 5, slow: 0, slowT: 0, stunT: 99, immT: 99 });
   for (let i = 0; i < 1200; i++) g.step(1 / 30); return s.heroes.reduce((n, h) => n + 1e5 - h.hp, 0) / (evo[t] ? 1.2 : 1);
 };
-const near = (a, b) => assert(Math.abs(a - b) < 0.05, `${a} statt ${b}`);
+const near = (a, b, e = 0.05) => assert(Math.abs(a - b) < e, `${a} statt ${b}`);
 near(lost('skeleton', { skeleton: 1 }) / lost('skeleton'), 1.2); near(lost('bat', { bat: 1 }) / lost('bat'), 1.5); assert(lost('mushroom', { mushroom: 1 }) > lost('mushroom') * 1.1);
 r = run('slime', 1e5, 1, 5, { slime: 1 }); assert.equal(r.s.heroes[0].slow, 0.45);
 // Goldene Helden, Verstärken, Beutetruhe und Glut
@@ -85,4 +85,22 @@ sg.mana = 160; const before = gg.damage({ t: 'slime', lv: 1 }), hyb = gg.damage(
 assert.equal(rollChest({ gold: 100, waves: 4, depth: 1 }), null); assert.deepEqual(rollChest({ gold: 1000, waves: 20, depth: 1 }, () => 0.5), { tier: 2, jackpot: false, gold: 300, shards: 0, glut: 0 });
 const jp = rollChest({ gold: 1000, waves: 12, depth: 1 }, () => 0); assert.deepEqual(jp, { tier: 2, jackpot: true, gold: 900, shards: 4, glut: 3 });
 const ml = { gold: 0, shards: 0, glut: 0, chest: jp }; assert(openChest(ml)); assert.equal(openChest(ml), null); assert.deepEqual([ml.gold, ml.shards, ml.glut], [900, 4, 3]); const jb = { start: 0, end: 3.6e6 }; assert(hurry(ml, jb)); assert.deepEqual([jb.end, ml.glut], [1.8e6, 2]);
+// Besonderheiten der Welten und Relikte
+import { WORLDS, wear, owned } from '../src/worlds.js';
+import { waveQueue, PATH_LEN } from '../src/sim.js';
+const inWorld = (n, relics = [], rnd = () => 0.5) => { const g = new Game(newState(n, {}, undefined, {}, {}, {}, relics), undefined, rnd); g.golden = 0; return g; };
+const walk = (n, wave, d, sec, o = {}) => { const g = inWorld(n, o.relics); g.s.wave = wave; g.s.fighting = true; g.s.queue = ['knight']; g.s.spawnT = 1e9; const h = { id: 1, k: 'knight', hp: 1e6, max: 1e6, d, slow: 0, slowT: 0, stunT: 0, immT: 0, ...o.h }; g.s.heroes = [h]; for (let t = 0; t < sec * 30; t++) g.step(1 / 30); return { g, h }; };
+assert.equal(WORLDS.length, 10); assert.equal(newState(11).rule, 0);
+const bossN = (w, r) => waveQueue(w, r, r).filter(k => k === 'boss').length; assert.deepEqual([bossN(5, 3), bossN(5, 4), bossN(4, 3)], [2, 1, 0]);
+{ const g = inWorld(3); g.s.wave = 4; g.startWave(); g.s.queue = ['boss', 'boss']; for (let i = 0; i < 90; i++) g.step(1 / 30); assert.equal(g.s.heroes.length, 2); for (const h of [...g.s.heroes]) g.hurt(h, 1e12); assert.equal(g.s.shards, 2, 'Splitter nur einmal'); }
+{ const g = inWorld(4); g.s.wave = 2; g.startWave(); assert.equal(g.s.units.filter(Boolean)[0].lv, 2); }
+near(walk(5, 1, 100, 2 * Math.PI / 2.2 * 2).h.d - 100, 40 * 2 * Math.PI / 2.2 * 2, 8);
+{ const { h } = walk(6, 1, 320, 5); near(h.hp / 1e6, 0.85, 0.01); }
+{ const g = inWorld(7); g.startWave(); g.step(1 / 30); const h = g.s.heroes[0], full = h.hp; near(h.sh / full, 0.35); g.hurt(h, h.sh / 2); assert.equal(h.hp, full); g.hurt(h, 1e9); assert.equal(g.s.kills, 1); }
+assert(walk(8, 1, 210, 3).h.d < 210 + 95); { const { g, h } = walk(9, 3, 690, 1); assert(h.d < 560 && g.s.washed === 3); for (let i = 0; i < 300; i++) g.step(1 / 30); assert(h.d > 700, 'nur einmal je Welle'); }
+{ const g = inWorld(10); g.s.wave = 4; g.startWave(); assert.equal(g.s.queue.filter(k => k === 'knight').length, waveQueue(5, 9, 9).filter(k => k === 'knight').length + 4); }
+assert.equal(inWorld(1, [1]).s.lives, 12); near(inWorld(1, [6]).damage({ t: 'slime', lv: 1 }) / inWorld(1).damage({ t: 'slime', lv: 1 }), 1.08); { const g = inWorld(1, [4]); g.startWave(); assert.equal(g.s.units.filter(Boolean).length, 1); }
+{ const g = inWorld(1, [3], () => 0.05); g.summon(); assert.equal(g.s.units.filter(Boolean)[0].lv, 2); } { const g = inWorld(1, [5]); g.trap(40, 200); near(g.s.trapCd, 14.4); }
+near(walk(1, 1, 100, 5, { relics: [8] }).h.d - 100, 192, 2);
+const mw = { depth: 5, relics: [1, 2, 3], bests: {} }; assert.deepEqual(owned(mw), [1, 2, 3, 4]); assert(!wear(mw, 4)); assert(wear(mw, 2) && wear(mw, 4)); assert(!wear(mw, 5)); assert.deepEqual(mw.relics, [1, 3, 4]);
 console.log('Alle Fähigkeiten funktionieren');

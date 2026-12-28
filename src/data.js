@@ -94,9 +94,10 @@ export const LAB = {
 };
 export const AUTO_EVERY = 0.8;
 
-// Meilensteine: Wellen gelten je Ebene (Gold wächst mit der Ebene), der Rest einmal insgesamt
+// Meilensteine: Wellen gelten je Welt (Gold wächst mit der Welt), der Rest einmal insgesamt
 export const WAVE_GOALS = [
   { wave: 5, gold: 50 }, { wave: 10, gold: 100 }, { wave: 15, gold: 150, shards: 1 }, { wave: 20, gold: 250, shards: 2 }, { wave: 25, gold: 400, shards: 3 },
+  { wave: 35, gold: 700, shards: 3 }, { wave: 50, gold: 1200, shards: 4 }, { wave: 75, gold: 2500, shards: 5 }, { wave: 100, gold: 5000, shards: 8 }, { wave: 150, gold: 9000, shards: 10 }, { wave: 200, gold: 15000, shards: 12 }, { wave: 300, gold: 30000, shards: 15 }, { wave: 400, gold: 50000, shards: 20 }, { wave: 500, gold: 100000, shards: 30 },
 ];
 export const GOALS = {
   hybrids: { name: 'Hybride entdeckt', steps: [{ n: 1, shards: 1 }, { n: 3, shards: 2 }, { n: 6, shards: 4 }, { n: 10, shards: 8 }] },

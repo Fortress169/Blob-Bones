@@ -6,6 +6,7 @@ import { labCost, labTime, slotCost, raidHours, maxSpeed, startJob, settleLab } 
 import { waveGoals, listGoals, readyGoals, claim } from './goals.js';
 import { newBrood, broodNeed, broodCost, broodTime, broodStop, startBrood, settleBrood, earnXp, useForms, form, mon, trained } from './brood.js';
 import { rollChest, openChest, hurry, TIERS } from './loot.js';
+import { WORLDS, REALM, SLOTS, STARS, world, owned, stars, wear } from './worlds.js';
 import { icon, loadIcons } from './icons.js';
 import { VW, VH } from './proj.js';
 import { loadSprites, drawFigure, warm, renew } from './art.js';
@@ -13,12 +14,14 @@ import { loadSprites, drawFigure, warm, renew } from './art.js';
 const $ = id => document.getElementById(id), KEY = 'blob-bones';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const saved = read();
-const meta = { gold: 0, claimed: {}, kills: 0, shards: 0, glut: 0, chest: null, powers: {}, brood: newBrood(), lab: { lv: {}, jobs: [], slots: 1, news: [] }, found: [], own: D.BASE.filter(k => !mon(k).price), team: D.BASE.slice(0, D.TEAM), up: {}, depth: 1, bests: {}, raid: { team: [], since: Date.now(), hours: 0, gold: 0 }, ...saved.meta };
+const meta = { gold: 0, claimed: {}, kills: 0, shards: 0, glut: 0, chest: null, relics: null, powers: {}, brood: newBrood(), lab: { lv: {}, jobs: [], slots: 1, news: [] }, found: [], own: D.BASE.filter(k => !mon(k).price), team: D.BASE.slice(0, D.TEAM), up: {}, depth: 1, bests: {}, raid: { team: [], since: Date.now(), hours: 0, gold: 0 }, ...saved.meta };
 if (meta.best) { meta.bests[1] = Math.max(meta.bests[1] || 0, meta.best); delete meta.best; } // Spielstand vom Prototyp
+// Relikte gibt es rückwirkend für jede schon geschaffte Welt
+if (!meta.relics) { meta.relics = owned(meta).slice(0, SLOTS); meta.relicNews = meta.relics.length > 0; }
 const view = new View($('game'), $('wall')), ui = { drag: null, sel: -1, trap: false };
 let page = null, pick = meta.depth, paused = true, speed = saved.speed || 1, toastT, popup = null, popped = false, result = null;
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, busy = () => shown || popped;
-const game = new Game(saved.run?.v === 1 ? { ...newState(), ...saved.run } : newState(), onEvent);
+const game = new Game(saved.run?.v === 1 ? { ...newState(), rule: 0, ...saved.run } : newState(), onEvent);
 let running = saved.run?.v === 1 && !saved.run.over;
 
 const save = () => { meta.seen = Date.now(); try { localStorage.setItem(KEY, JSON.stringify({ meta, speed, run: running ? game.s : null })); } catch { /* Speicher gesperrt */ } };
@@ -28,16 +31,18 @@ function onEvent(type, e) {
   if (type === 'msg') toast(e);
   if (type === 'wave') { const goal = waveGoals(meta, game.s.depth).find(g => g.need === e.wave && g.state === 'open'); toast(goal ? `Ziel erreicht: Welle ${e.wave}!` : e.healer ? 'Achtung, Heiler!' : e.boss ? `Welle ${e.wave}: Boss!` : `Welle ${e.wave}`, goal ? 'goal' : e.boss ? 'boss' : ''); }
   if (type === 'hybrid' && !meta.found.includes(e.t)) { meta.found.push(e.t); popup = e.t; }
-  if (type === 'won' && game.s.depth === meta.depth) { settleRaid(meta); meta.depth++; pick = meta.depth; save(); }
+  if (type === 'won' && game.s.depth === meta.depth) { settleRaid(meta); const n = meta.depth++; pick = meta.depth; if (n <= WORLDS.length) { game.s.prize = n; if (meta.relics.length < SLOTS) meta.relics.push(n); } save(); }
   if (type === 'steal') { put('lives', game.s.lives); if (!calm) $('danger').animate([{ opacity: 1, visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], 650); }
   if (type === 'shard' && !meta.shards && !Object.keys(meta.powers).length) toast('Seelensplitter! Für Uralte Mächte');
   if (type === 'golden') toast('Goldener Held! Schnapp ihn dir!', 'goal');
+  if (type === 'gift') toast('Ein Monster kommt dazu!', 'goal');
+  if (type === 'wash') toast('Wasser marsch!', 'goal');
   if (type === 'escape') toast('Der goldene Held ist entwischt');
   if (type === 'over') finish();
 }
 function finish() {
   unpack(); const s = game.s, prev = meta.bests[s.depth] || 0, first = !unlocked(); result = { record: s.wave > prev, before: meta.gold, first: false };
-  meta.bests[s.depth] = Math.max(meta.bests[s.depth] || 0, s.wave); meta.gold += Math.round(s.gold); meta.shards += s.shards; meta.kills += s.kills; earnXp(meta, s.team, result.xp = s.wave - (s.fighting ? 1 : 0)); meta.glut += s.glut; meta.chest = rollChest({ gold: s.gold, waves: result.xp, depth: s.depth }); running = false; result.first = first && unlocked(); save();
+  meta.bests[s.depth] = Math.max(meta.bests[s.depth] || 0, s.wave); meta.gold += Math.round(s.gold); meta.shards += s.shards; meta.kills += s.kills; earnXp(meta, s.team, result.xp = s.wave - (s.fighting ? 1 : 0)); meta.glut += s.glut; meta.chest = rollChest({ gold: s.gold, waves: result.xp, depth: s.depth }); if (meta.chest && s.relics.includes(9)) meta.chest.gold = Math.round(meta.chest.gold * 1.25); running = false; result.first = first && unlocked(); save();
 }
 // Labor und Raubzug kommen nach der ersten Runde dazu. Wer schon Fortschritt hat, behält alles
 const unlocked = () => meta.depth > 1 || meta.kills > 0 || Object.values(meta.bests).some(n => n > 0) || meta.raid.team.length > 0 || meta.lab.jobs.length > 0 || Object.keys(meta.lab.lv).length > 0;
@@ -106,7 +111,7 @@ const raidGold = () => { settleRaid(meta); return Math.floor(meta.raid.gold + 1e
 // Ungeöffnete Truhe trotzdem gutschreiben
 const haul = c => [c.gold && `+${short(c.gold)} Gold`, c.shards && `+${c.shards} Splitter`, c.glut && `+${c.glut} Glut`].filter(Boolean).join('  ');
 function unpack() { const c = openChest(meta); if (c) toast(haul(c), 'goal'); }
-function fresh() { unpack(); game.s = newState(pick, meta.up, meta.team, meta.powers, meta.lab.lv, meta.brood.lv); game.s.auto = !!(meta.auto && meta.lab.lv.auto); buildPowers(); running = true; paused = false; page = null; ui.sel = -1; ui.drag = ui.aim = null; ui.trap = false; view.clear(); }
+function fresh() { unpack(); game.s = newState(pick, meta.up, meta.team, meta.powers, meta.lab.lv, meta.brood.lv, meta.relics); game.s.auto = !!(meta.auto && meta.lab.lv.auto); buildPowers(); running = true; paused = false; page = null; ui.sel = -1; ui.drag = ui.aim = null; ui.trap = false; view.clear(); }
 const toMenu = () => { unpack(); game.s = newState(pick); page = null; };
 const open = p => () => { page = p; };
 
@@ -123,7 +128,7 @@ const TABS = [['team', 'blob', 'Monster'], ['up', 'up', 'Ausbau'], ['home', 'gat
 // Seite mit Währungen oben und Leiste unten; während einer Runde stattdessen mit Zurück-Knopf
 function screen(name, title, body, wire, cls = '') {
   if (!title.startsWith('<')) title = `<h2>${title}</h2>`;
-  const tab = name === 'goals' ? 'home' : name === 'brood' ? 'team' : name;
+  const tab = name === 'goals' || name === 'relics' ? 'home' : name === 'brood' ? 'team' : name;
   const all = { ...wire, back: open(null), 'tab-home': () => { page = null; if (game.s.over) toMenu(); } };
   const shut = id => (id === 'lab' || id === 'raid') && !unlocked();
   for (const t of ['team', 'up', 'lab', 'raid']) all['tab-' + t] = shut(t) ? () => toast('Erst eine Runde spielen!') : open(t);
@@ -180,9 +185,9 @@ const pages = {
     const ready = readyGoals(meta), sum = { gold: ready.reduce((n, g) => n + g.gold, 0), shards: ready.reduce((n, g) => n + g.shards, 0) }, wire = { all: take() };
     const track = (title, note, goals) => `<div class="card" style="margin-bottom:9px"><div class="head"><b>${title}</b><span>${note}</span></div><div class="goals">${goals.map(g => { if (g.state === 'ready') wire[g.id] = take(g.id); return `<button data-a="${g.id}" class="goal ${g.state}"${g.state === 'ready' ? '' : ' disabled'}><b>${short(g.need)}</b>${g.state === 'done' ? icon('check', 22) : prize(g, '</span><span>').replace(/^/, '<span>') + '</span>'}</button>`; }).join('')}</div></div>`;
     let html = '', finished = 0;
-    for (let d = meta.depth; d > 0; d--) { const g = waveGoals(meta, d); if (g.every(x => x.state === 'done')) finished++; else html += track(`Ebene ${d}: Welle`, `Bestwert ${meta.bests[d] || 0}`, g); }
+    for (let d = meta.depth; d > 0; d--) { const g = waveGoals(meta, d), i = Math.max(0, Math.min(g.length - 5, g.findIndex(x => x.state !== 'done') - 1)); if (g.every(x => x.state === 'done')) finished++; else html += track(`Welt ${d}: Welle`, `Bestwert ${meta.bests[d] || 0}`, g.slice(i, i + 5)); }
     for (const [k, v] of Object.entries(D.GOALS)) { const g = listGoals(meta, k); html += track(`${icon(k, 24)}${v.name}`, `Bisher ${short(g[0].have)}`, g); }
-    screen('goals', 'Ziele', `${ready.length ? btn('all', `Alle abholen ${prize(sum)}`, 'pay xl') + '<br>' : ''}${html}${finished ? `<p>${finished === 1 ? '1 Ebene' : `${finished} Ebenen`} komplett abgeschlossen.</p>` : ''}<p>Welle 25 erreichst du im Endlosmodus.</p>`, wire);
+    screen('goals', 'Ziele', `${ready.length ? btn('all', `Alle abholen ${prize(sum)}`, 'pay xl') + '<br>' : ''}${html}${finished ? `<p>${finished === 1 ? '1 Welt' : `${finished} Welten`} komplett abgeschlossen.</p>` : ''}<p>Ab Welle 21 geht es im Endlosmodus weiter, die Ziele reichen bis Welle 500.</p>`, wire);
   },
   lab() {
     const l = meta.lab, wire = { slot: () => { const c = slotCost(l); if (meta.gold >= c) { meta.gold -= c; l.slots++; } } }; let html = '';
@@ -245,7 +250,7 @@ const pages = {
       wire[id] = () => { if (full || meta.shards < cost) return; meta.shards -= cost; meta.powers[id] = n + 1; };
       html2 += row(id, p.name, n, p.desc, n ? p.text(n) : 'Noch gesperrt', full ? '' : p.text(n + 1), full ? DONE : buy(id, 'shard', cost, meta.shards >= cost));
     }
-    screen('up', 'Ausbau', `<h3>Upgrades</h3>${html}<h3>Uralte Mächte</h3><p>Seelensplitter geben besiegte Bosse (Welle 5, 10, 15, 20), auf Ebene ${pick} je ${D.bossShards(pick)}.</p>${html2}<p>Alles gilt ab der nächsten Runde, Raubzug-Gold sofort.</p>`, wire);
+    screen('up', 'Ausbau', `<h3>Upgrades</h3>${html}<h3>Uralte Mächte</h3><p>Seelensplitter geben besiegte Bosse (Welle 5, 10, 15, 20), in Welt ${pick} je ${D.bossShards(pick)}.</p>${html2}<p>Alles gilt ab der nächsten Runde, Raubzug-Gold sofort.</p>`, wire);
   },
   raid() {
     const wire = { collect: () => { const g = collectRaid(meta); if (g) toast(`+${short(g)} Gold`, 'goal'); } }, r = meta.raid; settleRaid(meta);
@@ -259,10 +264,31 @@ const pages = {
     screen('raid', 'Raubzug', `<section class="frame"><div class="tray"><div class="slots three">${slots}</div><div class="bar"><i id="raidBar"></i></div><p><b>${short(raidRate(meta))}</b> Gold pro Stunde · <span id="raidT"></span></p>${btn('collect', '', 'pay')}</div><h3>Wer zieht los? <small>${r.team.length} von ${D.RAID_SLOTS}</small></h3><p>Sie plündern bis zu ${raidHours(meta)} Stunden, auch wenn das Spiel zu ist. In deinen Runden fehlen sie nicht.</p><div class="grid">${cells}</div></section>`, wire);
     raidTick();
   },
+  // Weltkarte: gemalter Weg, jede Plattform ist eine Welt
+  map() {
+    const w = world(pick), best = meta.bests[pick] || 0, wire = { new: fresh, home: () => { page = null; }, relics: open('relics'), deeper: () => { pick = meta.depth; } }, next = Math.min(meta.depth, WORLDS.length);
+    const spots = WORLDS.map((v, i) => { const n = i + 1, shut = n > meta.depth, on = n === pick; wire['world-' + n] = () => { if (shut) toast(`Schaffe erst Welt ${meta.depth}!`); else pick = n; };
+      return `<button data-a="world-${n}" class="isle${shut ? ' shut' : n < meta.depth ? ' done' : ' now'}${on ? ' on' : ''}" style="left:${v.x}%;top:${v.y}%" aria-label="Welt ${n}: ${v.name}${shut ? ', noch zu' : ''}"${on ? ' aria-current="true"' : ''}>${on ? pic(meta.team[0]) : ''}<b>${shut ? icon('lock', 22) : n}</b>${n < meta.depth ? `<span>${STARS.map((_, j) => `<i class="${j < Math.max(1, stars(meta, n)) ? '' : 'no'}">${icon('star', 15)}</i>`).join('')}</span>` : ''}</button>`; }).join('');
+    const mine = pick < meta.depth, goal = STARS.find(x => x > D.WIN_WAVE && best < x);
+    overlay('map', `<div class="top">${btn('home', '‹')}<h2>${REALM}</h2>${btn('relics', `${icon('relic10', 24)}Relikte`)}</div><div class="body atlas"><div class="chart"><img src="assets/sprites/map_1.webp" alt="" decoding="sync"><i class="fog" style="height:${next < WORLDS.length ? WORLDS[next].y + 1 : 0}%"></i>${spots}</div></div>
+      <div class="gatebar plan"><div class="about2"><b>Welt ${pick}: ${w.name}</b><small>Boss: ${w.boss}${best ? ` · Bestwert ${best}` : ''}${mine && goal ? ` · Stern: Welle ${goal}` : ''}</small><p>${nb(w.rule)}</p></div>
+      ${w.relic ? `<div class="prize${mine ? ' mine' : ''}">${icon('relic' + pick, 34)}<div><b>${w.relic}</b><small>${nb(w.gain)}</small></div><span>${mine ? icon('check', 22) : `Welle ${D.WIN_WAVE}`}</span></div>` : ''}${meta.depth > WORLDS.length && pick <= WORLDS.length ? btn('deeper', `Tiefer: Welt ${meta.depth}`) : ''}${btn('new', 'Kämpfen', 'go xl')}</div>`, wire, 'page');
+    retry(); const b = $('card').querySelector('.atlas'), at = $('card').querySelector('.isle.on'); if (mapFor !== pick && at) { b.scrollTop = at.offsetTop - b.clientHeight / 2; mapFor = pick; }
+  },
+  relics() {
+    const wire = {}, have = owned(meta);
+    const cards = WORLDS.map((v, i) => { const n = i + 1, own = have.includes(n), on = meta.relics.includes(n); wire['relic-' + n] = () => { if (!own) toast(`Schaffe Welle ${D.WIN_WAVE} in Welt ${n}`); else if (!wear(meta, n)) toast('Alle Plätze belegt'); };
+      return `<button class="mon relic${on ? ' on' : ''}${own ? '' : ' un'}" data-a="relic-${n}" aria-pressed="${on}"><div class="pic">${icon('relic' + n, 58)}</div><b>${own ? v.relic : '???'}</b><small>${own ? nb(v.gain) : `Welt ${n}: ${v.name}`}</small>${on ? `<span class="tick">${icon('check', 18)}</span>` : ''}</button>`; }).join('');
+    const slots = Array.from({ length: SLOTS }, (_, i) => meta.relics[i] ? `<div class="slot fill">${icon('relic' + meta.relics[i], 48)}</div>` : '<div class="slot">Platz<br>frei</div>').join('');
+    wire.map = open('map'); screen('relics', 'Relikte', `<section class="frame"><div class="tray"><div class="slots three">${slots}</div><p>Drei Relikte kommen mit in die Runde. Tippe sie an, um zu tauschen.</p></div><h3>Gefunden <small>${have.length} von ${WORLDS.length}</small></h3><p>Jede geschaffte Welt gibt dir ihr Relikt.</p><div class="grid two2">${cards}</div></section>${btn('map', `${icon('map', 26)}Zur Weltkarte`)}`, wire);
+  },
   book: () => screen('book', 'Monsterbuch', bookHtml(), {}),
 };
 const take = id => () => { const g = claim(meta, id); if (g.n) toast([g.gold && `+${short(g.gold)} Gold`, g.shards && `+${g.shards} Splitter`].filter(Boolean).join('  '), 'goal'); };
 // Startseite: der Dungeon im Querschnitt. Jeder Raum ist ein Knopf, die Monster wohnen darin
+let mapFor = 0; // für diese Welt ist die Karte schon richtig gescrollt
+// Handynetz verschluckt manchmal ein Bild: nochmal versuchen
+function retry() { for (const m of $('card').querySelectorAll('img')) { let n = 0; m.addEventListener('error', () => setTimeout(() => { if (m.isConnected) m.src = m.src.split('?')[0] + '?' + ++n; }, Math.min(20000, 1000 * 2 ** n))); } }
 let deep = 0; // wie weit nach unten gescrollt war
 const crowd = list => `<span class="crowd">${list.map(k => pic(k)).join('')}</span>`;
 const spot = (id, act, name, { sub = '', mark, shut, who = [], glow = '' } = {}) => `<button class="spot ${id}${shut ? ' shut' : ''}" data-a="${act}" aria-label="${name}${shut ? ', noch zu' : ''}">${glow ? `<i class="glow" style="--g:${glow}"></i>` : ''}${who.length ? crowd(who) : ''}${shut ? icon('lock', 34) : ''}<span class="sign"><b>${name}</b>${sub && !shut ? `<small>${sub}</small>` : ''}${!shut && mark ? badge(mark) : ''}</span></button>`;
@@ -270,7 +296,7 @@ const floor = (id, html) => `<div class="floor f-${id}"><img src="assets/sprites
 function home() {
   if (shown === 'home') return;
   const best = meta.bests[pick] || 0, goals = waveGoals(meta, pick), goal = goals.find(g => g.state === 'ready') || goals.find(g => g.state === 'open'), shut = !unlocked(), job = meta.brood.job, works = meta.lab.jobs.length ? Math.min(...meta.lab.jobs.map(j => j.end)) : 0, sack = shut ? 0 : raidGold();
-  const wire = { ...doors, new: fresh, team: open('team'), goals: open('goals'), pit: () => toast('Hier schläft etwas sehr Großes …'), less: () => { pick = Math.max(1, pick - 1); }, more: () => { pick = Math.min(meta.depth, pick + 1); } };
+  const wire = { ...doors, new: fresh, team: open('team'), goals: open('goals'), map: open('map'), pit: () => toast('Hier schläft etwas sehr Großes …'), less: () => { pick = Math.max(1, pick - 1); }, more: () => { pick = Math.min(meta.depth, pick + 1); } };
   if (goal?.state === 'ready') wire[goal.id] = take(goal.id);
   for (const t of ["up", "lab", "raid", "team"]) wire["tab-" + t] = (t === "lab" || t === "raid") && shut ? () => toast('Erst eine Runde spielen!') : open(t);
   const aim = !goal ? '' : goal.state === 'ready' ? `<button class="aim ready" data-a="${goal.id}">${icon('trophy', 24)}<b>Welle ${goal.need} geschafft!</b><span>${prize(goal)}</span></button>`
@@ -280,9 +306,9 @@ function home() {
     ${floor('mid', spot('egg', 'room-brood', 'Brutkammer', { glow: '#ffb52e', sub: job ? `<span data-end="${job.end}">${span(job.end - Date.now())}</span>` : '', mark: !!readyMon(), who: job ? [job.k] : [] }) + spot('brew', 'tab-lab', 'Labor', { glow: '#5dff5a', shut, sub: works ? `<span data-end="${works}">${span(works - Date.now())}</span>` : '', mark: canBuy.lab() }))}
     ${floor('low', spot('vault', 'tab-up', 'Ausbau', { glow: '#ffc93a', mark: canBuy.up() }) + spot('cart', 'tab-raid', 'Raubzug', { shut, sub: sack ? `${icon('coin', 14)}${short(sack)}` : '', mark: canBuy.raid(), who: shut ? [] : meta.raid.team.slice(0, 2) }) + spot('den', 'tab-team', 'Monster', { glow: '#ff5a6a', mark: D.BASE.some(k => !meta.own.includes(k) && meta.gold >= mon(k).price), who: meta.own.filter(k => !meta.team.includes(k)).slice(0, 2) }))}
     ${floor('pit', spot('bones', 'pit', '???', { glow: '#ff6a1e' }))}
-    </div><div class="gatebar">${aim}<div class="depth">${btn('less', '‹', pick > 1 ? '' : 'off')}<div><b>Ebene ${pick}</b><small>${best ? `Bestwert ${best}` : 'Noch neu'}${pick > 1 ? `<br>${short(D.goldMult(pick) * 100)} % Gold` : ''}</small></div>${btn('more', '›', pick < meta.depth ? '' : 'off')}</div>${btn('new', 'Kämpfen', 'go xl')}</div>`, wire, 'page');
+    </div><div class="gatebar">${aim}<div class="depth">${btn('less', '‹', pick > 1 ? '' : 'off')}<button data-a="map" aria-label="Weltkarte öffnen">${icon('map', 26)}<b>Welt ${pick}</b><small>${world(pick).name}</small></button>${btn('more', '›', pick < meta.depth ? '' : 'off')}</div>${btn('new', 'Kämpfen', 'go xl')}</div>`, wire, 'page');
   const b = $('card').querySelector('.body'); b.scrollTop = deep; b.addEventListener('scroll', () => { deep = b.scrollTop; }, { passive: true });
-  for (const m of b.querySelectorAll('img')) { let n = 0; m.addEventListener('error', () => setTimeout(() => { if (m.isConnected) m.src = m.src.split('?')[0] + '?' + ++n; }, Math.min(20000, 1000 * 2 ** n))); }
+  retry();
 }
 function labTick() {
   const done = settleLab(meta);
@@ -290,6 +316,7 @@ function labTick() {
   const grown = settleBrood(meta);
   if (grown) { toast(meta.brood.lv[grown] > 1 ? `${D.EVO[grown].name} ist jetzt Stufe ${meta.brood.lv[grown]}` : 'Die Brutkammer ist fertig!', 'goal'); if (['brood', 'team', 'home'].includes(shown)) shown = undefined; save(); }
   if (meta.brood.news.length && ready && !running && !popped) { const k = meta.brood.news.shift(), e = D.EVO[k]; save(); ask(`<h2>${e.name}!</h2><div class="rays grow">${figure(k)}${figure('evo_' + k)}</div><p>${D.MONSTERS[k].name} hat sich entwickelt.</p><p class="fresh">${nb(`${e.gain}, +${Math.round(D.EVO_FIRST * 100 - 100)} % Schaden`)}</p>${btn('ok', 'Stark!', 'go xl')}`, { ok: refresh }); }
+  if (meta.relicNews && ready && !running && !popped) { meta.relicNews = false; save(); const l = owned(meta); ask(`<h2>${l.length > 1 ? `${l.length} Relikte` : 'Ein Relikt'} für dich!</h2><div class="rays">${icon('relic' + l.at(-1), 110)}</div><p>Jede geschaffte Welt gibt jetzt ein Relikt mit Bonus. Deine bisherigen Siege zählen schon mit.</p>${btn('ok', 'Ansehen', 'go xl')}`, { ok: () => { page = 'relics'; refresh(); } }); }
   for (const e of $('card').querySelectorAll('[data-end]')) e.textContent = span(e.dataset.end - Date.now());
   for (const e of $('card').querySelectorAll('[data-stop]')) e.style.width = Math.min(100, (Date.now() - e.dataset.start) / (e.dataset.stop - e.dataset.start) * 100) + '%';
 }
@@ -317,10 +344,10 @@ const loots = c => `<b>${c.jackpot ? 'Jackpot!' : TIERS[c.tier]}</b><div>${[['co
 function over(s) {
   if (shown === 'over') return; const r = result || {}, win = s.won && !s.endless, grow = readyMon(), x = grow ? { k: grow, cost: 0, name: mon(grow).name, note: meta.brood.lv[grow] ? 'Kann stärker werden!' : 'Kann sich entwickeln!' } : nextBuy(), left = x ? x.cost - meta.gold : 0, again = last$ === 'over', gold = Math.round(s.gold), near = nearly(s.depth);
   const step = !x ? '' : `<div class="goalrow">${x.k ? `<div class="pic" style="--t:${mon(x.k).color}">${pic(x.k)}</div>` : tile(x.id)}<div><b>${x.name}</b>${left > 0 ? `<div class="bar"><i style="width:${meta.gold / x.cost * 100}%"></i></div><p>Noch ${short(Math.ceil(left))} Gold</p>` : `<p>${x.note || x.k ? x.note || 'Neues Monster!' : x.id ? change(D.UPGRADES[x.id].text(meta.up[x.id] || 0), D.UPGRADES[x.id].text((meta.up[x.id] || 0) + 1)) : ''}</p>`}</div>${left > 0 ? '' : x.k ? btn('buy', 'Ansehen', 'go') : btn('buy', `${icon('coin', 20)}${short(x.cost)}`, 'go')}</div>`;
-  overlay('over', `<h2>${win ? 'Beute gesichert!' : s.quit ? 'Runde beendet' : 'Schatz geplündert!'}</h2>${r.record ? `<div class="record${again ? ' still' : ''}">Neuer Rekord!</div>` : ''}<p>Ebene ${s.depth} · Bestwert Welle ${meta.bests[s.depth]}${r.xp ? `<br>Dein Team: +${r.xp} Erfahrung` : ''}</p><div class="loot"><div>Welle<b data-n="${s.wave}"></b></div><div>Beute<b>${icon('coin', 22)}<span data-n="${gold}"></span></b></div><div>Splitter<b>${icon('shard', 22)}<span data-n="${s.shards}"></span></b></div></div>${meta.chest ? `<button class="chest t${meta.chest.tier}" data-a="chest"><i>${pic('chest')}</i><span><b>${TIERS[meta.chest.tier]}</b>Tippen zum Öffnen</span></button>` : r.open ? `<div class="chest open t${r.open.tier}${r.open.jackpot ? ' jack' : ''}"><i>${pic('chest')}</i><span>${loots(r.open)}</span></div>` : ''}${r.first || r.note ? `<p class="fresh">${r.note || 'Neu: Labor und Raubzug sind jetzt offen!'}</p>` : ''}${step}${near.length ? `<div class="near">${near.map(n => `<div><i>${n.pics}</i><b>${n.name}</b><span>${n.left}</span><div class="bar"><i style="width:${n.q * 100}%"></i></div></div>`).join('')}</div>` : ''}${win ? btn('next', `Weiter zu Ebene ${s.depth + 1}`, 'go xl') : btn('new', 'Nochmal', 'go xl')}<div class="two trio3">${btn('up', `Ausbau${canBuy.up() ? badge(true) : ''}`)}${btn('goals', `Ziele${badge(readyGoals(meta).length)}`)}${btn('menu', 'Menü')}</div>`, {
+  overlay('over', `<h2>${win ? 'Beute gesichert!' : s.quit ? 'Runde beendet' : 'Schatz geplündert!'}</h2>${r.record ? `<div class="record${again ? ' still' : ''}">Neuer Rekord!</div>` : ''}<p>Welt ${s.depth}: ${world(s.depth).name} · Bestwert Welle ${meta.bests[s.depth]}${r.xp ? `<br>Dein Team: +${r.xp} Erfahrung` : ''}</p><div class="loot"><div>Welle<b data-n="${s.wave}"></b></div><div>Beute<b>${icon('coin', 22)}<span data-n="${gold}"></span></b></div><div>Splitter<b>${icon('shard', 22)}<span data-n="${s.shards}"></span></b></div></div>${meta.chest ? `<button class="chest t${meta.chest.tier}" data-a="chest"><i>${pic('chest')}</i><span><b>${TIERS[meta.chest.tier]}</b>Tippen zum Öffnen</span></button>` : r.open ? `<div class="chest open t${r.open.tier}${r.open.jackpot ? ' jack' : ''}"><i>${pic('chest')}</i><span>${loots(r.open)}</span></div>` : ''}${r.first || r.note ? `<p class="fresh">${r.note || 'Neu: Labor und Raubzug sind jetzt offen!'}</p>` : ''}${step}${near.length ? `<div class="near">${near.map(n => `<div><i>${n.pics}</i><b>${n.name}</b><span>${n.left}</span><div class="bar"><i style="width:${n.q * 100}%"></i></div></div>`).join('')}</div>` : ''}${win ? btn('next', `Weiter zu Welt ${s.depth + 1}`, 'go xl') : btn('new', 'Nochmal', 'go xl')}<div class="two trio3">${btn('up', `Ausbau${canBuy.up() ? badge(true) : ''}`)}${btn('goals', `Ziele${badge(readyGoals(meta).length)}`)}${btn('menu', 'Menü')}</div>`, {
     chest: () => { r.open = openChest(meta); },
     buy: () => { if (x.k) { page = 'brood'; return; } if (meta.gold < x.cost) return; settleRaid(meta); meta.gold -= x.cost; meta.up[x.id] = (meta.up[x.id] || 0) + 1; r.note = `${x.name} ist jetzt Stufe ${meta.up[x.id]}`; r.first = false; },
-    up: open('up'), goals: open('goals'), new: () => { pick = s.depth; fresh(); }, next: () => { pick = Math.min(meta.depth, s.depth + 1); fresh(); }, menu: toMenu });
+    up: open('up'), goals: open('goals'), new: () => { pick = s.depth; fresh(); }, next: () => { toMenu(); pick = Math.min(meta.depth, s.depth + 1); page = 'map'; }, menu: toMenu });
   $('card').querySelectorAll('[data-n]').forEach((e, i) => again ? e.textContent = short(+e.dataset.n) : roll(e, 0, +e.dataset.n, 650, 150 + i * 180));
 }
 // Gemeinsame Wörter nur einmal zeigen: „+0 → +10 % Schaden“
@@ -335,9 +362,9 @@ function sync() {
   if (page) return shown === page ? undefined : pages[page]();
   if (s.over) return over(s);
   if (!running) return home();
-  if (paused) return overlay('pause', `<h2>Pause</h2><p>Ebene ${s.depth}, Welle ${s.wave}. Alles ist gespeichert, du kannst die App einfach schließen.</p>${btn('go', 'Weiterspielen', 'go xl')}${unlocked() ? `<div class="two">${btn('lab', `${icon('flask')}Labor${canBuy.lab() ? badge(true) : ''}`)}${btn('raid', `${icon('sack')}Raubzug${canBuy.raid() ? badge(true) : ''}`)}</div>` : ''}${btn('book', `${icon('blob')}Hybride`)}${btn('quit', 'Runde aufgeben', 'red')}`, { go: () => { paused = false; }, lab: open('lab'), raid: open('raid'), book: open('book'), quit: () => ask(`<h2>Runde aufgeben?</h2><p>Deine Beute${s.gold >= 1 ? ` (${short(Math.round(s.gold))} Gold)` : ''} behältst du, die Monster auf dem Brett sind weg.</p>${btn('no', 'Weiterspielen', 'go xl')}${btn('yes', 'Aufgeben', 'red')}`, { no: () => { paused = false; }, yes: () => { s.over = s.quit = true; finish(); } }) });
+  if (paused) return overlay('pause', `<h2>Pause</h2><p><b>${world(s.depth).name}</b>, Welle ${s.wave}.${s.rule > 1 ? `<br>${world(s.depth).rule}` : ''}</p><p>Alles ist gespeichert, du kannst die App einfach schließen.</p>${btn('go', 'Weiterspielen', 'go xl')}${unlocked() ? `<div class="two">${btn('lab', `${icon('flask')}Labor${canBuy.lab() ? badge(true) : ''}`)}${btn('raid', `${icon('sack')}Raubzug${canBuy.raid() ? badge(true) : ''}`)}</div>` : ''}${btn('book', `${icon('blob')}Hybride`)}${btn('quit', 'Runde aufgeben', 'red')}`, { go: () => { paused = false; }, lab: open('lab'), raid: open('raid'), book: open('book'), quit: () => ask(`<h2>Runde aufgeben?</h2><p>Deine Beute${s.gold >= 1 ? ` (${short(Math.round(s.gold))} Gold)` : ''} behältst du, die Monster auf dem Brett sind weg.</p>${btn('no', 'Weiterspielen', 'go xl')}${btn('yes', 'Aufgeben', 'red')}`, { no: () => { paused = false; }, yes: () => { s.over = s.quit = true; finish(); } }) });
   if (popup) { const m = mon(popup); return overlay('found', `<h2>Neuer Hybrid!</h2><div class="rays">${pic(popup)}</div><h2>${m.name}</h2><p>${m.desc}</p>${btn('ok', 'Stark!', 'go xl')}`, { ok: () => { popup = null; } }); }
-  if (s.won && !s.endless) return overlay('won', `<h2>Ebene ${s.depth} geschafft!</h2><div class="rays">${icon('trophy', 120)}</div><p>Ebene ${s.depth + 1} ist offen: stärkere Helden, mehr Gold. Oder du sammelst hier im Endlosmodus weiter.</p>${btn('end', 'Beute sichern', 'go xl')}${btn('more', 'Endlos weiter')}`, { more: () => { s.endless = true; }, end: () => { s.over = true; finish(); } });
+  if (s.won && !s.endless) return overlay('won', `<h2>${s.prize ? 'Relikt gefunden!' : `Welt ${s.depth} geschafft!`}</h2><div class="rays">${icon(s.prize ? 'relic' + s.prize : 'trophy', 120)}</div>${s.prize ? `<h2>${world(s.prize).relic}</h2><p class="fresh">${nb(world(s.prize).gain)}</p>` : ''}<p>Welt ${s.depth + 1} ist offen: ${world(s.depth + 1).name}. Oder du sammelst hier im Endlosmodus weiter.</p>${btn('end', 'Beute sichern', 'go xl')}${btn('more', 'Endlos weiter')}`, { more: () => { s.endless = true; }, end: () => { s.over = true; finish(); } });
   if (s.choosePact) {
     const wire = { none: () => game.pickPact(null) }; for (const id in D.PACTS) wire[id] = () => game.pickPact(id);
     return overlay('pact', `<h2>Dunkler Pakt</h2><p>Gilt bis zum Ende der Runde.</p>${Object.entries(D.PACTS).filter(([id]) => id !== 'blood' || s.lives > 3).map(([id, p]) => `<button class="pact" data-a="${id}">${tile(id)}<span><b>${p.name}${s.pacts[id] ? ` (${s.pacts[id]}×)` : ''}</b><span class="good">${nb(p.good)}</span><span class="bad">${nb(p.bad)}</span></span></button>`).join('')}${btn('none', 'Kein Pakt')}`, wire);
@@ -430,7 +457,7 @@ function hint() {
 const put = (id, t) => { t = String(t); if ($(id).textContent !== t) $(id).textContent = t; };
 function hud() {
   const s = game.s;
-  put('wave', s.endless ? s.wave : `${s.wave}/${D.WIN_WAVE}`); $('waveBar').style.width = Math.min(100, s.wave / D.WIN_WAVE * 100) + '%'; put('depth', `Ebene ${s.depth}${s.endless ? ' · endlos' : ''}`); put('lives', s.lives); put('gold', short(s.gold)); put('mana', Math.floor(s.mana)); put('cost', game.cost); put('speed', speed + '×'); $('auto').hidden = !meta.lab.lv.auto; $('auto').classList.toggle('on', s.auto); $('auto').setAttribute('aria-pressed', s.auto);
+  put('wave', s.endless ? s.wave : `${s.wave}/${D.WIN_WAVE}`); $('waveBar').style.width = Math.min(100, s.wave / D.WIN_WAVE * 100) + '%'; put('depth', `Welt ${s.depth}${s.endless ? ' · endlos' : ''}`); put('lives', s.lives); put('gold', short(s.gold)); put('mana', Math.floor(s.mana)); put('cost', game.cost); put('speed', speed + '×'); $('auto').hidden = !meta.lab.lv.auto; $('auto').classList.toggle('on', s.auto); $('auto').setAttribute('aria-pressed', s.auto);
   const poor = s.mana < game.cost, full = !s.units.includes(null);
   $('summon').classList.toggle('off', poor || full); $('summon').classList.toggle('poor', poor); put('why', full ? 'Kein Platz' : ''); $('why').hidden = !full; $('price').hidden = full;
   $('manaBar').style.transform = `scaleX(${Math.min(1, s.mana / game.cost)})`; $('manaRow').classList.toggle('full', !poor);
@@ -446,8 +473,8 @@ function hud() {
   const low = !s.over && s.lives <= 3; $('danger').classList.toggle('low', low); $('lifeChip').classList.toggle('low', low);
   const boss = s.heroes.find(h => h.k === 'boss'); $('waveBox').classList.toggle('boss', !!boss);
   if (boss) {
-    const q = Math.ceil(boss.hp / boss.max * 100) / 100; if (q !== bossQ) $('bossBar').firstChild.style.transform = `scaleX(${bossQ = q})`; put('depth', `Ebene ${s.depth} · Welle ${s.wave}`);
-    if (boss.d < 12 && bossId !== boss.id && !busy()) { bossId = boss.id; view.shake = 0.4; $('warn').animate(calm ? [{ visibility: 'visible', opacity: 1 }, { visibility: 'visible', opacity: 1 }] : [{ visibility: 'visible', opacity: 0, transform: 'scaleY(0)' }, { visibility: 'visible', opacity: 1, transform: 'none', offset: 0.12 }, { visibility: 'visible', opacity: 1, transform: 'none', offset: 0.82 }, { visibility: 'visible', opacity: 0, transform: 'scaleY(0)' }], 1500); }
+    const q = Math.ceil(boss.hp / boss.max * 100) / 100; if (q !== bossQ) $('bossBar').firstChild.style.transform = `scaleX(${bossQ = q})`; put('depth', `Welt ${s.depth} · Welle ${s.wave}`);
+    if (boss.d < 12 && bossId !== boss.id && !busy()) { bossId = boss.id; $('warn').firstChild.textContent = world(s.depth).boss; view.shake = 0.4; $('warn').animate(calm ? [{ visibility: 'visible', opacity: 1 }, { visibility: 'visible', opacity: 1 }] : [{ visibility: 'visible', opacity: 0, transform: 'scaleY(0)' }, { visibility: 'visible', opacity: 1, transform: 'none', offset: 0.12 }, { visibility: 'visible', opacity: 1, transform: 'none', offset: 0.82 }, { visibility: 'visible', opacity: 0, transform: 'scaleY(0)' }], 1500); }
   } else bossId = 0;
   hint();
 }

@@ -1,5 +1,5 @@
 import * as D from './data.js';
-import { posAt as flatAt, cellPos, reaches, waveQueue, nearestOnPath, pathDist, PATH_LEN } from './sim.js';
+import { posAt as flatAt, cellPos, reaches, waveQueue, SPOTS, nearestOnPath, pathDist, PATH_LEN } from './sim.js';
 import { drawFigure, drawGold, background, footing } from './art.js';
 import { poses, stills, spriteOf } from './sprites.js';
 import { form, mon } from './brood.js';
@@ -106,6 +106,9 @@ export class View {
       }
       case 'glut': { const p = posAt(e.d); this.text('+1 Glut', p.x, p.y - 40, '#ffb04a', 24, 1.8, 40, 0, true); this.shape('beam', p.x, p.y + 22, 40, '#ffe07a', 0.7); this.shape('ring', p.x, p.y, 80, '#ffd84a', 0.7); this.burst(p.x, p.y - 20, '#ffc62e', 24, 190, 1.1, 260, 5); break; }
       case 'boost': for (const c of e.cells) { const p = POS[c]; this.pop(c, 0.35); this.joyA[c] = 0.24; this.shape('beam', p.x, p.y + 22, 24, '#8fd0ff', 0.45); } break;
+      case 'gift': { const p = POS[e.cell]; this.pop(e.cell, 0.4); this.joyA[e.cell] = 0.3; this.shape('beam', p.x, p.y + 22, 30, '#ffe07a', 0.7); this.shape('ring', p.x, p.y + 12, 46, '#ffd84a', 0.5); this.burst(p.x, p.y, '#c9d2da', 12, 120, 0.7, 260, 4); break; }
+      case 'spore': { const p = posAt(e.d); this.burst(p.x, p.y - 8, '#8dffb0', 6, 55, 0.6, 20, 3); break; }
+      case 'wash': for (let i = 0; i < 9; i++) { const p = posAt(120 + i * 105); this.shape('ring', p.x, p.y + 6, 34, '#7fd6ff', 0.4 + i * 0.05); this.burst(p.x, p.y, '#7fd6ff', 5, 90, 0.7, 200, 4); } break;
       case 'boom': e = project(e.x, e.y); this.burst(e.x, e.y, '#ffb03a', 9, 110, 0.45); this.shape('ring', e.x, e.y, D.BOOM_R * e.s, '#ff7a3d', 0.4); break;
       case 'spawn': this.pop(e.cell, 0.25); break;
       case 'shard': { const p = posAt(e.d); this.text(`+${e.n} Splitter`, p.x, p.y - 40, '#8fe9ff', 24, 1.8, 40, 0, true); this.shape('ring', p.x, p.y, 70, '#8fe9ff', 0.7); break; }
@@ -142,6 +145,7 @@ export class View {
 
     // Ebene 1: Boden
     this.slots(g, game, ui);
+    if (SPOTS[s.rule]) for (const d of SPOTS[s.rule]) this.spot(g, s.rule, posAt(d));
     for (const p of s.pools) this.puddle(g, p);
     if (s.hole) this.hole(g, s.hole);
     this.range(g, s, ui);
@@ -152,7 +156,7 @@ export class View {
     this.actors.clear(); this.order.length = 0;
     const box = project(339, 24); this.actor('chest', box.y + 8, null, 0, box.x, box.y);
     for (let i = 0; i < CELLS; i++) if (s.units[i] && ui.drag?.cell !== i) this.actor('unit', FEET[i].y, s.units[i], i, FEET[i].x, FEET[i].y);
-    for (const h of s.heroes) { const p = posAt(h.d); this.actor('hero', p.y + LANE * p.s + (h.k === 'boss' ? 34 : 0), h, p.s, p.x, p.y + LANE * p.s); }
+    for (const h of s.heroes) { const p = posAt(h.d); this.actor('hero', p.y + LANE * p.s + (h.k === 'boss' ? 34 : 0), h, p.s, p.x + (h.wob && !this.calm ? 7 * Math.sin(h.wob * 3.1) : 0), p.y + LANE * p.s); }
     for (const m of s.minions) { const p = posAt(m.d); this.actor('minion', p.y + LANE * p.s, m, p.s, p.x, p.y + LANE * p.s); }
     this.order.sort(byDepth);
     for (const a of this.order) { // erst alle Schatten, damit keiner auf einer Figur liegt
@@ -196,7 +200,7 @@ export class View {
   }
   // In der Pause stehen die nächsten Helden als Vorschau auf dem Weg, mit Anzahl
   preview(g, s, dt) {
-    const key = s.wave * 100 + s.depth; if (this.nextKey !== key) { this.nextKey = key; this.next = {}; for (const k of waveQueue(s.wave + 1, s.depth)) this.next[k] = (this.next[k] || 0) + 1; }
+    const key = s.wave * 100 + s.depth; if (this.nextKey !== key) { this.nextKey = key; this.next = {}; for (const k of waveQueue(s.wave + 1, s.depth, s.rule)) this.next[k] = (this.next[k] || 0) + 1; }
     this.show = Math.min(1, this.show + dt * 3); let d = 96;
     for (const k of ['knight', 'thief', 'healer', 'boss']) {
       if (!this.next[k]) continue; const p = posAt(d), size = (k === 'boss' ? 56 : 41) * p.s, y = p.y + 8 - (this.calm ? 0 : Math.abs(Math.sin(this.t * 2.6 + d)) * 2);
@@ -221,6 +225,22 @@ export class View {
       g.globalAlpha = 0.28; g.fillStyle = c; g.fill(); g.globalAlpha = 1; g.lineWidth = 5; g.strokeStyle = '#141b2299'; g.stroke(); g.lineWidth = 2.5; g.strokeStyle = '#ffe0d8'; g.stroke();
     }
     g.lineWidth = 3; g.strokeStyle = '#ffffff'; g.beginPath(); for (const [a, b] of [[-9, 0], [9, 0], [0, -6], [0, 6]]) { g.moveTo(q.x + a * 0.4, q.y + b * 0.4); g.lineTo(q.x + a, q.y + b); } g.stroke();
+  }
+  // Besonderheiten der Welt auf dem Weg: giftige Pilze und Spinnennetze
+  spot(g, rule, p) {
+    g.save(); g.translate(p.x, p.y + 8); g.lineJoin = g.lineCap = 'round';
+    if (rule === 8) {
+      g.scale(1, 0.72); g.strokeStyle = '#f2f6ffb8'; g.lineWidth = 1.6; const R = 31;
+      for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4 + 0.2; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a) * R, Math.sin(a) * R); g.stroke(); }
+      for (const r of [9, 17, 25]) { g.beginPath(); for (let i = 0; i <= 8; i++) { const a = i * Math.PI / 4 + 0.2, b = a - Math.PI / 8; i ? g.quadraticCurveTo(Math.cos(b) * r * 0.78, Math.sin(b) * r * 0.78, Math.cos(a) * r, Math.sin(a) * r) : g.moveTo(Math.cos(a) * r, Math.sin(a) * r); } g.stroke(); }
+    } else {
+      const w = 74 + (this.calm ? 0 : 5 * Math.sin(this.t * 3)); g.globalAlpha = 0.6; g.drawImage(glow('#5dffb0'), -w / 2, -w / 2 - 6, w, w); g.globalAlpha = 1;
+      for (const [x, y, k, c] of [[-17, 3, 0.75, '#4fb4e8'], [16, 6, 0.65, '#b06fe0'], [0, 0, 1.1, '#3fd67a']]) {
+        g.save(); g.translate(x, y); g.scale(k, k); g.lineWidth = 2.6; g.strokeStyle = '#141b22'; g.fillStyle = '#f0ead2'; g.beginPath(); g.roundRect(-4, -10, 8, 13, 3); g.fill(); g.stroke();
+        g.fillStyle = c; g.beginPath(); g.moveTo(-13, -9); g.bezierCurveTo(-12, -26, 12, -26, 13, -9); g.quadraticCurveTo(0, -5, -13, -9); g.fill(); g.stroke(); g.fillStyle = '#ffffffc0'; for (const [a, b, r] of [[-5, -15, 2.2], [3, -18, 1.8], [7, -12, 1.6]]) { g.beginPath(); g.arc(a, b, r, 0, 7); g.fill(); } g.restore();
+      }
+    }
+    g.restore();
   }
   puddle(g, o) {
     const q = project(o.x, o.y), p = { ...o, x: Math.max(o.r, Math.min(VW - o.r, q.x)), y: q.y - 4, r: o.r };
@@ -259,7 +279,8 @@ export class View {
   }
   heroBar(g, h, x, y, s) {
     const boss = h.k === 'boss', size = D.HEROES[h.k].size * s * HERO, y0 = y; y -= size * 0.42; const w = boss ? 46 : 27, top = y - size * 0.62 - 6, q = Math.max(0, h.hp / h.max);
-    if ((q < 1 || boss) && top > 0) { // unverletzte Helden brauchen keinen Balken, das hält den Eingang übersichtlich
+    if (h.sh > 0 && top > 0) { g.lineWidth = 2; g.strokeStyle = '#0b0a0c'; g.fillStyle = '#7cc4ff'; const X = x + w / 2 + 7, Y = top + 2; g.beginPath(); g.moveTo(X, Y - 7); g.quadraticCurveTo(X + 4, Y - 5, X + 6, Y - 5); g.quadraticCurveTo(X + 6, Y + 4, X, Y + 8); g.quadraticCurveTo(X - 6, Y + 4, X - 6, Y - 5); g.quadraticCurveTo(X - 4, Y - 5, X, Y - 7); g.fill(); g.stroke(); }
+    if ((q < 1 || boss || h.sh > 0) && top > 0) { // unverletzte Helden brauchen keinen Balken, das hält den Eingang übersichtlich
       const t = boss ? 8 : 6; g.fillStyle = '#0b0a0c'; g.beginPath(); g.roundRect(x - w / 2 - 2, top - 2, w + 4, t + 4, t); g.fill(); g.fillStyle = '#4a4449'; g.beginPath(); g.roundRect(x - w / 2, top, w, t, t / 2); g.fill();
       if (q > 0) { const l = Math.max(t, w * q); g.fillStyle = boss ? '#ffb020' : q > 0.5 ? '#7ee04a' : q > 0.25 ? '#ffc42e' : '#ff5650'; g.beginPath(); g.roundRect(x - w / 2, top, l, t, t / 2); g.fill(); g.fillStyle = '#ffffff73'; g.fillRect(x - w / 2 + 2, top + 1, l - 4, 1.6); }
     }
