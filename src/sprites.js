@@ -9,7 +9,7 @@ export const ASSETS = {
   evo_slime: 'evo_slime', evo_fire: 'evo_fire', evo_skeleton: 'evo_skeleton', evo_bat: 'evo_bat', evo_mushroom: 'evo_mushroom',
   slime_fire: 'hybrid_lava', slime_skeleton: 'hybrid_bone', fire_skeleton: 'hybrid_hellknight', slime_bat: 'hybrid_sticky', slime_mushroom: 'hybrid_swamp',
   fire_bat: 'hybrid_ember', fire_mushroom: 'hybrid_spore', skeleton_bat: 'hybrid_vampire', skeleton_mushroom: 'hybrid_rot', bat_mushroom: 'hybrid_dream',
-  knight: 'hero_knight', thief: 'hero_thief', healer: 'hero_healer', boss: 'hero_boss', boss_1: 'boss_1', boss_2: 'boss_2', boss_3: 'boss_3', boss_4: 'boss_4', boss_5: 'boss_5', boss_6: 'boss_6', boss_7: 'boss_7', boss_8: 'boss_8', boss_9: 'boss_9', boss_10: 'boss_10', minion: 'minion', chest: 'chest', dungeon: 'background',
+  knight: 'hero_knight', thief: 'hero_thief', healer: 'hero_healer', boss: 'hero_boss', boss_1: 'boss_1', boss_2: 'boss_2', boss_3: 'boss_3', boss_4: 'boss_4', boss_5: 'boss_5', boss_6: 'boss_6', boss_7: 'boss_7', boss_8: 'boss_8', boss_9: 'boss_9', boss_10: 'boss_10', minion: 'minion', dragon: 'dragon_baby', chest: 'chest', dungeon: 'background',
 };
 const MAX = 512, sprites = {};
 const NONE = { shadow: 1 };

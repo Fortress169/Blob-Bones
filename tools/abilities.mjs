@@ -142,3 +142,43 @@ const foe = (k = 'knight', o = {}) => ({ id: 1, k, hp: 1000, max: 1000, d: 300, 
   { const m = w({ 10: 1 }, { 'fluegel-10': 'B' }); m.raid = { team: ['bat'], gold: 0, hours: 0, since: 0 }; assert.equal(raidFinds(m, 8 * H).bones, 1); assert.equal(m.dig.bones, 1); }
   const all = Object.fromEntries(Array.from({ length: 11 }, (_, i) => [i, 1])), d = w(all); assert.equal(dreamChests(d, 0.9), null); assert.equal(dreamChests(d, 9).n, 3); assert.equal(dreamChests(w({}), 9), null); }
 console.log('Alle Fähigkeiten funktionieren');
+// Schädel, Rippen und Nest des Drachen
+{
+  const { perks, newDig, PARTS, grow, awake } = await import('../src/dig.js'), { PATH_LEN, NEST } = await import('../src/sim.js'), { broodTime, broodCost, jobsOf, xpFor } = await import('../src/brood.js');
+  const game = (perk, o = {}) => { const got = [], g = new Game(newState(1, {}, undefined, o.powers || {}, {}, {}, [], perk), (t, e) => got.push(t), o.rnd || (() => 0.5)), s = g.s; s.wave = o.wave || 5; s.fighting = true; s.queue = ['knight']; s.spawnT = 99;
+    (o.ds || []).forEach((d, i) => s.heroes.push({ id: i, k: o.k || 'knight', hp: o.hp || 1e6, max: 1e6, d, slow: 0, slowT: 0, stunT: 0, immT: 0 })); return { g, s, got, wait: t => { for (let i = 0; i < t * 30; i++) g.step(1 / 30); } }; };
+  const lost = s => 1e6 - s.heroes[0].hp; let a, b;
+  // Schädel
+  a = game({ cast: 'A' }, { powers: { hail: 1 }, ds: [300, 500] }); assert(a.g.power('hail')); assert.equal(a.s.pcd.hail, 40, 'doppelt so schnell'); assert(a.s.heroes.every(h => h.hp < 1e6), 'Knochenregen trifft alle');
+  b = game({ cast: 'B' }, { powers: { hail: 1 }, ds: [300] }); b.g.power('hail'); assert(Math.abs(lost(b.s) / lost(a.s) - 2) < 1e-6, 'doppelt so stark');
+  a = game({ twice: 'A' }, { powers: { hail: 1 }, ds: [10] }); const hits = []; for (let i = 0; i < 3; i++) { const x = a.s.heroes[0].hp; a.s.pcd.hail = 0; a.g.power('hail'); hits.push(x - a.s.heroes[0].hp); } assert(Math.abs(hits[2] / hits[0] - 2) < 1e-6 && Math.abs(hits[1] - hits[0]) < 1e-6, 'jede dritte doppelt');
+  a = game({ echo: 20 }, { powers: { rush: 1 }, rnd: () => 0.1 }); a.g.power('rush'); assert.equal(a.s.pcd.rush, 0, 'Echo');
+  a = game({ after: 1, vein: 2 }, { powers: { rush: 1 } }); a.s.units[0] = { t: 'slime', lv: 1, cd: 0 }; const d0 = a.g.damage(a.s.units[0]); a.g.power('rush'); assert.equal(a.s.rush, 10); assert.equal(a.g.damage(a.s.units[0]), d0 * 1.5, 'Nachbeben'); a.wait(5.2); assert.equal(a.g.damage(a.s.units[0]), d0);
+  a = game({ breath: 1 }, { k: 'boss', ds: [PATH_LEN / 2 + 5] }); a.wait(3); assert.equal(a.got.filter(t => t === 'breath').length, 1, 'einmal je Welle');
+  a = game({ selfcast: 1 }, { powers: { hail: 1, rush: 1 }, ds: [100, 110, 120, 130, 140, 150] }); a.wait(3); assert(!a.got.includes('power'), 'ohne Auto nichts'); a.s.auto = true; a.wait(3); assert(a.got.filter(t => t === 'power').length === 2);
+  // Rippen
+  assert.equal(game({ wood: 5 }).s.lives, 15); assert.equal(game({ wood: 5, fort: 'A' }).s.lives, 30); assert.equal(game({ wood: 5, fort: 'B' }).s.lives, 1);
+  a = game({}, { ds: [300] }); b = game({ jaw: 'A', snap: 1 }, { ds: [300] }); a.g.trap(40, 280); b.g.trap(40, 280); assert(Math.abs(lost(b.s) / lost(a.s) - 3) < 1e-6); b.wait(2.2); assert(Math.abs(lost(b.s) / lost(a.s) - 6) < 0.01, 'schnappt zweimal zu');
+  a = game({ jaw: 'B' }, { ds: [300] }); a.g.trap(40, 280); a.wait(2.5); assert.equal(Math.round(a.s.heroes[0].d), 300, 'hält fest');
+  a = game({ cage: 1 }, { ds: [PATH_LEN - 1, PATH_LEN - 2] }); a.wait(1); assert(a.s.lives === 10 && a.got.filter(t => t === 'cage').length === 1 && a.s.heroes.every(h => h.d < PATH_LEN * 0.6), 'prallen ab');
+  a.s.cageT = 0; a.s.heroes[0].d = PATH_LEN - 1; a.wait(0.5); assert.equal(a.s.lives, 9, 'erst nach 10 Wellen wieder');
+  a = game({ second: 1, fort: 'B' }, { ds: [PATH_LEN - 1] }); a.wait(0.3); assert(!a.s.over && a.s.lives === 1); a.s.heroes.push({ id: 9, k: 'knight', hp: 1, max: 1, d: PATH_LEN - 1, slow: 0, slowT: 0, stunT: 0, immT: 0 }); a.wait(0.3); assert(a.s.over, 'nur eine zweite Chance');
+  a = game({ lock: 20 }, { ds: [PATH_LEN - 1], rnd: () => 0.1 }); a.wait(0.3); assert(a.s.lives === 10 && !a.s.heroes.length); a = game({ bite: 1 }, { ds: [PATH_LEN - 80] }); a.wait(0.5); assert(lost(a.s) > 0, 'beißt');
+  a = game({ finder: 20 }, { ds: [100, PATH_LEN - 1] }); const p1 = a.g.purse(); a.wait(0.3); assert(Math.abs(p1 / a.g.purse() - 1.2) < 1e-9, 'Finderlohn');
+  // Nest
+  a = game({ early: 1 }); a.s.units.fill(null); a.s.units[0] = { t: 'slime', lv: 2, cd: 0 }; a.s.units[1] = { t: 'fire', lv: 2, cd: 0 }; assert.equal(a.g.move(0, 1), 'hybrid'); assert.deepEqual([a.s.units[0], a.s.units[1].lv], [null, 1]);
+  a = game({ stay: 20, strong: 20 }, { rnd: () => 0.1 }); a.s.units[0] = { t: 'slime', lv: 3, cd: 0 }; a.s.units[1] = { t: 'fire', lv: 3, cd: 0 }; a.g.move(0, 1); assert(a.s.units[0] && a.s.units[1].lv === 2);
+  a = game({ line: 'A' }); for (let i = 0; i < 3; i++) { a.s.units[0] = { t: 'slime', lv: 1, cd: 0 }; a.s.units[1] = { t: 'slime', lv: 1, cd: 0 }; a.g.move(0, 1); assert.equal(a.s.units[1].lv, i === 2 ? 3 : 2); }
+  a = game({ line: 'B', genes: 10, kin: 'B' }); a.s.units[0] = { t: 'slime', lv: 1, cd: 0 }; const u0 = a.g.damage(a.s.units[0]); a.s.units[1] = { t: 'slime_fire', lv: 1, cd: 0 }; assert(Math.abs(a.g.damage(a.s.units[0]) / u0 - 1.15) < 1e-9); assert(Math.abs(a.g.damage(a.s.units[1]) - 55 * 1.1 * 1.35) < 1e-6);
+  a = game({ hatch: 1, baby: 11 }, { ds: [] }); assert.equal(a.s.units[NEST].t, 'dragon'); a.g.release(NEST); assert(a.s.units[NEST], 'bleibt da'); assert(Math.abs(a.g.damage(a.s.units[NEST]) - 70 * 1.22) < 1e-6); a.s.queue = []; a.wait(0.1); assert.equal(a.s.units[NEST].lv, 2, 'wächst nach dem Boss');
+  // Jeder Knochen lässt sich wachsen, jeder Teil erwacht, zweites Nest und Rabatt
+  const m = { dig: { ...newDig(), n: 1, bones: 1e9 }, powers: {}, gold: 1e6, shards: 99, depth: 1, own: ['slime', 'fire', 'skeleton'], found: ['slime_fire'], brood: { xp: { slime: 60, fire: 60, skeleton: 60 }, lv: {}, job: null, news: [] } };
+  assert(startBrood(m, 'slime', 0) && !startBrood(m, 'fire', 0), 'ein Nest');
+  for (const p in PARTS) { assert(PARTS[p].bones.length === 11 && PARTS[p].at.length === 11 && PARTS[p].up.length === 11, p); for (let i = 0; i < 11; i++) while (grow(m, p, i)); assert(awake(m, p), p); }
+  assert.equal(m.powers.hail, 1); assert(startBrood(m, 'fire', 0) && !startBrood(m, 'skeleton', 0) && jobsOf(m).length === 2, 'zwei Nester');
+  assert(broodTime('fire', 0, m) < broodTime('fire', 0) && broodCost('fire', 0, m).gold < broodCost('fire', 0).gold && xpFor(m, 20) === 30); assert.equal(settleBrood(m, 1e9), 'slime'); assert.equal(settleBrood(m, 1e9), 'fire'); assert.equal(settleBrood(m, 1e9), null);
+  const all = perks(m, 1); assert(all.breath && all.cage && all.hatch && all.baby === 88 && all.kinds === 1); assert.equal(new Set(Object.values(PARTS).flatMap(p => [p.key, ...p.bones.map(b => b[2])])).size, 96, 'Schlüssel eindeutig');
+  // Alles zusammen: ganze Runde ohne Fehler, Zustand bleibt speicherbar
+  const w = new Game(newState(3, { dmg: 10 }, undefined, { hole: 3, rush: 3, time: 3, hail: 2 }, { auto: 1 }, {}, [], all)); w.s.auto = true; for (let i = 0; i < 30 * 600 && !w.s.over; i++) { if (w.s.choosePact) w.pickPact(null); if (w.s.won) w.s.endless = true; w.step(1 / 30); if (i % 900 === 0) assert.deepEqual(JSON.parse(JSON.stringify(w.s)).lives, w.s.lives); } assert(w.s.wave > 10);
+}
+console.log('Schädel, Rippen und Nest funktionieren');

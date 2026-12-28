@@ -24,6 +24,7 @@ export const MONSTERS = {
   skeleton_bat:   { name: 'Vampirfürst', desc: 'Wird mit jedem Kill stärker', color: '#d23b6a', hybrid: true, dmg: 185, rate: 1.0, range: 130, grow: 0.02 },
   skeleton_mushroom: { name: 'Moderkönig', desc: 'Schickt kleine Skelette auf den Weg', color: '#9db06a', hybrid: true, dmg: 330, rate: 0.65, range: 130, minion: true },
   bat_mushroom:   { name: 'Traumfalter', desc: 'Lässt Helden rückwärts laufen', color: '#c79bff', hybrid: true, dmg: 105, rate: 0.9, range: 150, fear: 1.1 },
+  dragon:         { name: 'Drachling', desc: 'Spuckt Feuer und wächst mit jedem Boss', color: '#ff8a3a', pet: true, dmg: 70, rate: 0.9, range: 170, splash: 46 }, // schlüpft, wenn das Nest erwacht
 };
 // Brutkammer: entwickelte Formen. Alles, was hier nicht steht, bleibt wie bei der Grundform
 export const EVO_XP = 60, EVO_SHARDS = 5, EVO_MAX = 10, EVO_DMG = 1.06, EVO_FIRST = 1.2;
@@ -77,6 +78,7 @@ export const POWERS = {
   hole: { name: 'Schwarzes Loch', cost: 3, cd: 60, r: n => 130 + n * 20, dps: n => 0.08 + n * 0.04, desc: 'Tippe auf den Weg: zieht Helden 4 Sekunden zusammen', text: n => `${Math.round((0.08 + n * 0.04) * 100)} % Schaden pro Sekunde, Sog ${130 + n * 20}` },
   rush: { name: 'Goldrausch', cost: 4, cd: 75, dur: n => 6 + n * 2, desc: 'Kurzzeitig dreifaches Gold und doppeltes Mana', text: n => `${6 + n * 2} Sekunden` },
   time: { name: 'Zeitriss', cost: 5, cd: 70, back: n => 180 + n * 40, desc: 'Wirft alle Helden zurück, Bosse halb so weit', text: n => `${Math.round((180 + n * 40) / 12.4)} % des Weges` },
+  hail: { name: 'Knochenregen', cost: 3, cd: 80, hit: n => 0.6 + n * 0.3, desc: 'Knochen prasseln auf alle Helden zugleich', text: n => `${Math.round((0.6 + n * 0.3) * 100)} % eines Ritterlebens` }, // nur mit dem Knochen im Schädel
 };
 export const powerCost = (id, n) => POWERS[id].cost + n * 3;
 export const bossShards = depth => Math.ceil((depth + 1) / 2);

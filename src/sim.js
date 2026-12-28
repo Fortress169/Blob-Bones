@@ -46,6 +46,7 @@ export const reaches = (type, cell) => {
   return nearestOnPath(p.x, p.y).dist <= D.MONSTERS[type].range;
 };
 
+export const NEST = 12; // Feld, auf dem der Drachling anfängt
 export const newState = (depth = 1, up = {}, team = D.BASE.slice(0, D.TEAM), powers = {}, lab = {}, evo = {}, relics = [], perk = {}, jump = skipped(depth, perk)) => ({
   ahead: jump.n, owed: jump.owed, due: Math.max(0, Math.floor(jump.n / D.PACT_EVERY) - 1), // Vorsprung, due = noch offene Pakte
   perk: { ...perk }, goal: perk.goal || D.WIN_WAVE, fury: 0, claw: 30, lastT: null, // Knochen des Drachenskeletts (dig.js), goal = Welle zum Sieg
@@ -55,8 +56,8 @@ export const newState = (depth = 1, up = {}, team = D.BASE.slice(0, D.TEAM), pow
   powers: { ...powers }, pcd: {}, hole: null, rush: 0, shards: 0,
   depth, team: [...team], minions: [], dmgUp: up.dmg || 0,
   v: 1, wave: jump.n, breakT: 10, fighting: false, queue: [], spawnT: 0,
-  mana: D.START_MANA + (up.mana || 0) * 10 + (perk.mana || 0) + (perk.flow === 'B' ? 100 : 0) + jump.mana, lives: D.LIVES + (up.lives || 0) + (relics.includes(1) ? 2 : 0), gold: 0, kills: 0, summons: 0,
-  units: Array(D.COLS * D.ROWS).fill(null), heroes: [], pools: [],
+  mana: D.START_MANA + (up.mana || 0) * 10 + (perk.mana || 0) + (perk.flow === 'B' ? 100 : 0) + jump.mana, lives: perk.fort === 'B' ? 1 : (D.LIVES + (up.lives || 0) + (relics.includes(1) ? 2 : 0) + (perk.wood || 0)) * (perk.fort === 'A' ? 2 : 1), gold: 0, kills: 0, summons: 0,
+  units: Array.from({ length: D.COLS * D.ROWS }, (_, i) => perk.hatch && i === NEST ? { t: 'dragon', lv: Math.min(D.MAX_LEVEL, 1 + Math.floor(jump.n / 5)), cd: 0.3 } : null), heroes: [], pools: [],
   pacts: { blood: 0, greed: 0, wild: 0 }, trapCd: 0,
   choosePact: jump.n >= D.PACT_EVERY, won: false, endless: false, over: false, id: 1,
 });
@@ -104,11 +105,16 @@ export class Game {
     const s = this.s, p = s.perk; let k = (1 + (p.dmg || 0) / 100) * (1 + (p.paths || 0));
     if (p.five === 'A' && u.lv >= 5) k *= 2; if (p.five === 'B' && u.lv <= 3) k *= 1.35;
     if (p.style === 'B' && !s.auto) k *= 1.25;
+    if (s.frenzy > 0) k *= 1.5;
+    if (p.alive) k *= 1 + 0.02 * (p.kinds || 0);
+    const m = D.MONSTERS[u.t]; if (m.hybrid) k *= (1 + (p.genes || 0) / 100) * (p.kin === 'B' ? 1.35 : 1); else if (p.kin === 'A') k *= 1.5;
+    if (m.pet) k *= 1 + 0.02 * (p.baby || 0);
     if (p.flow === 'A') k *= 1 + 0.05 * Math.min(5, Math.floor(s.mana / 100));
-    if (p.pack) {
-      const i = s.units.indexOf(u), c = i % D.COLS; let n = 0;
-      if (i >= 0) for (const j of [i - D.COLS, i + D.COLS, c > 0 ? i - 1 : -1, c < D.COLS - 1 ? i + 1 : -1]) if (s.units[j]?.t === u.t) n++;
-      k *= p.pack === 'A' ? 1 + 0.2 * n : i >= 0 && !n ? 1.3 : 1;
+    if (p.pack || p.line === 'B') {
+      const i = s.units.indexOf(u), c = i % D.COLS; let n = 0, kin = 0;
+      if (i >= 0) for (const j of [i - D.COLS, i + D.COLS, c > 0 ? i - 1 : -1, c < D.COLS - 1 ? i + 1 : -1]) { const w = s.units[j]; if (w?.t === u.t) n++; if (w && D.MONSTERS[w.t].hybrid) kin++; }
+      if (p.pack) k *= p.pack === 'A' ? 1 + 0.2 * n : i >= 0 && !n ? 1.3 : 1;
+      if (p.line === 'B') k *= 1 + 0.15 * kin;
     }
     return k;
   }
@@ -138,21 +144,23 @@ export class Game {
     const x = this.s.units[a], y = this.s.units[b];
     if (a === b || !x || !y) return null;
     if (x.t === y.t) return x.lv === y.lv && x.lv < D.MAX_LEVEL ? 'level' : null;
-    if (Math.min(x.lv, y.lv) >= D.HYBRID_FROM && D.hybridOf(x.t, y.t)) return 'hybrid';
+    if (Math.min(x.lv, y.lv) >= (this.s.perk.early ? D.HYBRID_FROM - 1 : D.HYBRID_FROM) && D.hybridOf(x.t, y.t)) return 'hybrid';
     return null;
   }
   move(a, b) {
     const u = this.s.units, kind = this.mergeKind(a, b);
     if (this.blocked || a === b || !u[a]) return null;
+    const pk = this.s.perk;
     if (kind === 'level') {
-      const skip = this.rnd() < 1 - Math.pow(0.75, this.s.pacts.wild) * (1 - 0.03 * (this.s.lab.luck || 0)) ? 2 : 1;
+      if (pk.line === 'A') this.s.merges = (this.s.merges || 0) + 1;
+      const skip = pk.line === 'A' && this.s.merges % 3 === 0 || this.rnd() < 1 - Math.pow(0.75, this.s.pacts.wild) * (1 - 0.03 * (this.s.lab.luck || 0)) ? 2 : 1;
       u[b] = { t: u[b].t, lv: Math.min(D.MAX_LEVEL, u[b].lv + skip), cd: 0.2, kills: Math.max(u[a].kills || 0, u[b].kills || 0) };
       u[a] = null;
       this.emit('merge', { cell: b, skip: skip === 2 });
     } else if (kind === 'hybrid') {
       const t = D.hybridOf(u[a].t, u[b].t);
-      u[b] = { t, lv: Math.min(u[a].lv, u[b].lv) - D.HYBRID_FROM + 1, cd: 0.2 };
-      u[a] = null;
+      u[b] = { t, lv: Math.min(D.MAX_LEVEL, Math.max(1, Math.min(u[a].lv, u[b].lv) - D.HYBRID_FROM + 1) + (pk.strong && this.rnd() < pk.strong / 100 ? 1 : 0)), cd: 0.2 };
+      if (!(pk.stay && this.rnd() < pk.stay / 100)) u[a] = null;
       this.emit('hybrid', { cell: b, t });
     } else {
       [u[a], u[b]] = [u[b], u[a]];
@@ -164,7 +172,7 @@ export class Game {
   refund(u) { return Math.round(5 * Math.pow(2, u.lv - 1) * (D.MONSTERS[u.t].hybrid ? 8 : 1)); }
   release(cell) {
     const u = this.s.units[cell];
-    if (!u || this.blocked) return;
+    if (!u || this.blocked || D.MONSTERS[u.t].pet) return;
     this.s.mana += this.refund(u); this.s.units[cell] = null;
   }
   pickPact(id) {
@@ -177,15 +185,19 @@ export class Game {
     const s = this.s;
     if (this.blocked || s.trapCd > 0) return false;
     const p = nearestOnPath(x, y);
-    s.trapCd = D.TRAP_CD * (1 - 0.08 * (s.lab.trap || 0)) * (this.has(5) ? 0.8 : 1);
-    this.emit('trap', p);
+    s.trapCd = D.TRAP_CD * (1 - 0.08 * (s.lab.trap || 0)) * (this.has(5) ? 0.8 : 1) / (1 + (s.perk.spring || 0) / 100);
+    this.snap(p); if (s.perk.snap) s.snap = { x: p.x, y: p.y, t: 2 };
+    return true;
+  }
+  // Die Falle schnappt zu
+  snap(p) {
+    const s = this.s, pk = s.perk; this.emit('trap', p);
     for (const h of [...s.heroes]) {
       const q = posAt(h.d);
       if (Math.hypot(q.x - p.x, q.y - p.y) > D.TRAP_R) continue;
-      h.slow = 0.5; h.slowT = 2;
-      this.hurt(h, D.heroHp(Math.max(1, s.wave), s.depth) * 0.8);
+      h.slow = 0.5; h.slowT = 2 + (pk.glue || 0); if (pk.jaw === 'B') h.stunT = Math.max(h.stunT, h.k === 'boss' ? 1.2 : 3);
+      this.hurt(h, D.heroHp(Math.max(1, s.wave), s.depth) * 0.8 * (1 + (pk.teeth || 0) / 100) * (pk.jaw === 'A' ? 3 : 1));
     }
-    return true;
   }
   // Auto-Modus: ab ★★★ bleibt das Verschmelzen dem Spieler (Hybride!), außer das Feld ist voll
   // Stärkster oder noch unbekannter Hybrid, der gerade möglich ist
@@ -205,6 +217,15 @@ export class Game {
     for (const h of s.heroes) { const p = posAt(h.d); if (h.d < 40) continue; const n = s.heroes.filter(o => { const q = posAt(o.d); return Math.hypot(q.x - p.x, q.y - p.y) <= D.TRAP_R; }).length + (h.k === 'boss' ? 2 : 0) + (h.d > PATH_LEN * 0.75 ? 3 : 0); if (n >= 3 && (!best || n > best.n)) best = { n, p }; }
     if (best) this.trap(best.p.x, best.p.y);
   }
+  // Mächte von selbst: je Takt höchstens eine, und nur wenn sie sich lohnt
+  autoCast() {
+    const s = this.s, can = id => s.powers[id] && !(s.pcd[id] > 0), near = s.heroes.some(h => !h.au && h.d > PATH_LEN * 0.75), many = s.heroes.length;
+    if (!s.fighting || !many) return;
+    if (near && can('time')) return this.power('time');
+    if ((near || many >= 6) && can('hail')) return this.power('hail');
+    if (can('hole')) for (const h of s.heroes) if (near ? h.d > PATH_LEN * 0.75 : s.heroes.filter(o => Math.abs(o.d - h.d) <= 110).length >= 4) { const p = posAt(h.d); return this.power('hole', p.x, p.y); }
+    if (many >= 5 && can('rush')) this.power('rush');
+  }
   autoPlay() {
     const s = this.s, full = !s.units.includes(null);
     let best = null;
@@ -223,10 +244,14 @@ export class Game {
     const s = this.s, n = s.powers[id], P = D.POWERS[id];
     if (!n || this.blocked || s.pcd[id] > 0) return false;
     if (id !== 'rush' && !s.heroes.length) { this.emit('msg', 'Noch keine Helden da'); return false; }
-    s.pcd[id] = P.cd * (1 - 0.06 * (s.lab.cd || 0));
-    if (id === 'hole') { const p = nearestOnPath(x, y); s.hole = { x: p.x, y: p.y, d: pathDist(p.x, p.y), r: P.r(n), t: D.HOLE_T, tick: 0.5, dps: P.dps(n) }; }
-    if (id === 'rush') s.rush = P.dur(n);
-    if (id === 'time') for (const h of s.heroes) { const from = h.d; h.d = Math.max(0, h.d - P.back(n) * (h.k === 'boss' ? 0.5 : 1)); this.emit('rewind', { from, to: h.d }); }
+    const pk = s.perk; let k = pk.cast === 'B' ? 2 : 1; if (pk.twice === 'A' && (s.casts = (s.casts || 0) + 1) % 3 === 0) k *= 2;
+    s.pcd[id] = P.cd * (1 - 0.06 * (s.lab.cd || 0)) / (1 + (pk.calm || 0) / 100) * (pk.cast === 'A' ? 0.5 : 1);
+    if (pk.echo && this.rnd() < pk.echo / 100) { s.pcd[id] = 0; this.emit('echo', { id }); }
+    if (pk.after) s.frenzy = 5;
+    if (id === 'hole') { const p = nearestOnPath(x, y); s.hole = { x: p.x, y: p.y, d: pathDist(p.x, p.y), r: P.r(n) * (1 + (pk.sog || 0) / 100), t: D.HOLE_T, tick: 0.5, dps: P.dps(n) * k }; }
+    if (id === 'rush') s.rush = (P.dur(n) + (pk.vein || 0)) * k;
+    if (id === 'time') for (const h of s.heroes) { const from = h.d; h.d = Math.max(0, h.d - P.back(n) * (1 + (pk.memory || 0) / 100) * k * (h.k === 'boss' ? 0.5 : 1)); this.emit('rewind', { from, to: h.d }); }
+    if (id === 'hail') { this.emit('hail', { ds: s.heroes.map(h => h.d) }); for (const h of [...s.heroes]) this.hurt(h, D.heroHp(Math.max(1, s.wave), s.depth) * P.hit(n) * k, '#f6ecd2'); }
     this.emit('power', { id });
     return true;
   }
@@ -251,8 +276,8 @@ export class Game {
     if (h.hp > 0) return;
     const k = D.HEROES[h.k], i = s.heroes.indexOf(h);
     if (i >= 0) s.heroes.splice(i, 1);
-    const p = s.perk, mana = (1 + (p.drip || 0) / 100) * k.mana * Math.pow(1.5, s.pacts.greed) * (s.rush > 0 ? 2 : 1);
-    if (h.k === 'boss' && s.paid !== s.wave) { s.paid = s.wave; const n = D.bossShards(s.depth) + (p.shard && this.rnd() < p.shard / 100 ? 1 : 0); if (p.fury) s.fury = 10; if (s.owed) { s.gold += s.owed.gold * this.purse(); s.shards += s.owed.shards; s.owed = null; } s.shards += n; this.emit('shard', { d: h.d, n }); }
+    const p = s.perk, mana = (1 + (p.drip || 0) / 100) * k.mana * Math.pow(1.5, s.pacts.greed) * (s.rush > 0 ? 2 : 1) * (p.twice === 'B' ? 1.25 : 1);
+    if (h.k === 'boss' && s.paid !== s.wave) { s.paid = s.wave; const n = D.bossShards(s.depth) + (p.shard && this.rnd() < p.shard / 100 ? 1 : 0) + this.extra(D.bossShards(s.depth) * (p.soul || 0) / 100); if (p.fury) s.fury = 10; if (s.owed) { s.gold += s.owed.gold * this.purse(); s.shards += s.owed.shards; s.owed = null; } s.shards += n; this.emit('shard', { d: h.d, n }); }
     if (h.au) { s.glut += p.glow ? 2 : 1; this.emit('glut', { d: h.d }); }
     s.mana += mana; s.gold += k.gold * (h.au ? D.GOLDEN.gold : 1) * Math.pow(1.6, s.pacts.greed) * (s.rush > 0 ? 3 : 1) * D.goldMult(s.depth) * (this.has(10) ? 1.12 : 1) * (s.rule === 7 && h.k === 'knight' ? 1.4 : 1) * this.purse(); s.kills++;
     this.emit('kill', { d: h.d, k: h.k, mana, au: h.au });
@@ -264,10 +289,22 @@ export class Game {
     return true;
   }
 
+  // Bruchteile zufällig runden
+  extra(x) { return x ? Math.floor(x) + (this.rnd() < x % 1 ? 1 : 0) : 0; }
   // Gold durch das Skelett
   purse() {
     const s = this.s, p = s.perk;
-    return (1 + (p.gold || 0) / 100) * (1 + (p.deep || 0) * s.depth / 100) * (p.book === 'A' ? 1 + 0.02 * (p.pages || 0) : 1) * (s.auto ? (1 + (p.habit || 0) / 100) * (p.style === 'A' ? 1.4 : 1) : 1) * (p.rain === 'A' ? 1.3 : p.rain === 'B' && this.rnd() < 0.04 ? 10 : 1);
+    return (1 + (p.gold || 0) / 100) * (1 + (p.deep || 0) * s.depth / 100) * (p.book === 'A' ? 1 + 0.02 * (p.pages || 0) : 1) * (s.auto ? (1 + (p.habit || 0) / 100) * (p.style === 'A' ? 1.4 : 1) : 1) * (p.rain === 'A' ? 1.3 : p.rain === 'B' && this.rnd() < 0.04 ? 10 : 1) * (p.twice === 'B' ? 1.25 : 1) * (p.fort === 'B' ? 2 : 1) * (s.robbed ? 1 : 1 + (p.finder || 0) / 100);
+  }
+
+  // Schädel und Rippen: Feueratem, zweites Zuschnappen, bissige Truhe, Käfig
+  guard(dt) {
+    const s = this.s, p = s.perk, hp = D.heroHp(Math.max(1, s.wave), s.depth);
+    if (s.frenzy > 0) s.frenzy -= dt;
+    if (s.cageT > 0) s.cageT -= dt;
+    if (s.snap && (s.snap.t -= dt) <= 0) { const at = { x: s.snap.x, y: s.snap.y }; s.snap = null; this.snap(at); }
+    if (p.bite && s.fighting && (s.biteT = (s.biteT || 0) - dt) <= 0) { const near = s.heroes.filter(h => h.d > PATH_LEN - 90); if (near.length) { s.biteT = 2; this.emit('bite', {}); for (const h of near) this.hurt(h, hp * 0.6, '#ffc45c'); } }
+    if (p.breath && s.breathW !== s.wave && s.heroes.some(h => h.k === 'boss' && h.d > PATH_LEN / 2)) { s.breathW = s.wave; this.emit('breath', {}); for (const h of [...s.heroes]) this.hurt(h, hp * 4, '#ff9a3a'); }
   }
 
   step(dt) {
@@ -277,7 +314,8 @@ export class Game {
     s.rush = Math.max(0, s.rush - dt);
     s.fury = Math.max(0, s.fury - dt);
     if (s.perk.claw && s.fighting && (s.claw -= dt) <= 0 && s.heroes.length) { s.claw = 30; this.emit('claw', {}); for (const h of [...s.heroes]) this.hurt(h, D.heroHp(s.wave, s.depth) * 0.8, '#ff9a7a'); }
-    if (s.auto && !this.hold && (s.autoT -= dt) <= 0) { s.autoT = D.AUTO_EVERY / (1 + (s.perk.quick || 0) / 100); this.autoPlay(); if (s.perk.trapper) this.autoTrap(); }
+    if (s.auto && !this.hold && (s.autoT -= dt) <= 0) { s.autoT = D.AUTO_EVERY / (1 + (s.perk.quick || 0) / 100); this.autoPlay(); if (s.perk.trapper) this.autoTrap(); if (s.perk.selfcast) this.autoCast(); }
+    this.guard(dt); if (this.blocked) return;
     for (const id in s.pcd) s.pcd[id] = Math.max(0, s.pcd[id] - dt);
     if (s.hole) {
       const o = s.hole; o.t -= dt; o.tick -= dt;
@@ -321,10 +359,18 @@ export class Game {
       else if (h.stunT <= 0) h.d += D.HEROES[h.k].speed * (h.slowT > 0 ? 1 - h.slow : 1) * (o ? 0.4 : 1) * pace * dt;
       if (s.rule === 6) SPOTS[6].forEach((d, i) => { if (was < d && h.d >= d && !((h.sp || 0) & 1 << i)) { h.sp = (h.sp || 0) | 1 << i; (h.psn ??= []).push({ dps: h.max * (h.k === 'boss' ? 0.015 : 0.05), t: 3 }); this.emit('spore', { d }); } });
       if (h.d >= PATH_LEN) {
+        const pk = s.perk;
+        if (pk.cage && !h.au) {
+          if (!(s.cageT > 0) && s.wave >= (s.cageW || 0)) { s.cageT = 10; s.cageW = s.wave + 10; this.emit('cage', {}); }
+          if (s.cageT > 0) { h.d = PATH_LEN / 2; continue; }
+        }
         s.heroes.splice(s.heroes.indexOf(h), 1);
         if (h.au) { this.emit('escape', {}); continue; }
+        if (pk.lock && this.rnd() < pk.lock / 100) { this.emit('lock', {}); continue; }
+        if (pk.finder) s.robbed = 1;
         s.lives = Math.max(0, s.lives - D.HEROES[h.k].steal);
         this.emit('steal', {});
+        if (!s.lives && pk.second && !s.saved) { s.saved = 1; s.lives = 1; this.emit('saved', {}); }
         if (!s.lives) { s.over = true; this.emit('over', {}); return; }
       }
     }
@@ -408,6 +454,7 @@ export class Game {
     });
     if (s.fighting && !s.queue.length && !s.heroes.length) {
       s.fighting = false; s.breakT = 6 * (1 - (s.perk.short || 0) / 100); s.mana += 12 + s.wave * 3 + (s.perk.tide || 0) + Math.min(50, s.mana * (s.perk.bank || 0) / 100); if (s.perk.gift && s.wave % 2 === 0) this.gift(1);
+      if (s.perk.hatch && s.wave % 5 === 0) { const c = s.units.findIndex(u => u?.t === 'dragon'); if (c >= 0 && s.units[c].lv < D.MAX_LEVEL) { s.units[c].lv++; this.emit('grown', { cell: c }); } }
       if (s.wave >= s.goal && !s.won) { s.won = true; this.emit('won', {}); }
       else if (s.wave % D.PACT_EVERY === 0) { s.choosePact = true; this.emit('pact', {}); }
     }

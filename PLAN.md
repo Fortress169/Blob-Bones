@@ -19,7 +19,7 @@ Jeder Schritt ist für sich spielbar. Erst testen, dann der nächste.
    ✅ Aufgeräumt: vier Reiter (Dungeon, Monster, Verbessern, Beute), genau ein Hinweis „Lohnt sich jetzt“, Listen statt Kacheln, Bereiche tauchen nach und nach auf. Neue Bereiche kommen in `AREAS` und `OPEN` in `src/main.js`, nie als eigener Knopf auf die Startseite
 - **Holz-Look und Stufen auf einen Blick** (fertig): Menüs aus Holz, farbige Monsterkarten, dicke dunkle Ränder. Alles mit Stufen (Ausbau, Mächte, Labor, Brutkammer, Knochen) zeigt überall gleich: Stufe n/max, Leiste mit einem Kästchen je Stufe, Jetzt → Danach, Preis oder was noch fehlt. Antippen zeigt die nächsten Stufen und die letzte. Bausteine: `card()`, `meter()`, `gain()`, `pay()`, `about()`.
 - **Schlichter Look** (fertig, ersetzt Holz): eine glatte steinblaue Fläche, keine Muster, keine Ränder. Grün heißt immer: jetzt möglich, Fortschritt oder ausgewählt. Jede Verbesserung ist eine Zeile: Bild, Name, Jetzt → Danach, Stufe, Preis. Startseite nur Team, Welt, Kämpfen. Roter Punkt statt Hinweiszeile zeigt, wo es Neues gibt.
-6. Skelett komplett: Schädel, Rippen, Nest, Körperteile erwachen
+6. ✅ Skelett komplett: Schädel (vierte Macht Knochenregen), Rippen, Nest (Drachling kämpft mit). Das Bild des Drachlings ist noch das Ei (`dragon_baby.webp`), bis der Posenbogen da ist
 7. Sammlung: Monsterbuch mit Boni, Relikte ausrüsten, schillernde Monster
 8. Reich 2: Königsküche
 9. Entwickelte Hybride und dritte Formen

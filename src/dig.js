@@ -24,9 +24,19 @@ export const PARTS = {
     wake: 'Warst du über eine Stunde weg, bringen deine Räuber bis zu drei Truhen mit', key: 'dream',
     at: [[400, 740], [285, 795], [305, 665], [290, 562], [95, 635], [34, 716], [110, 722], [50, 905], [85, 1072], [188, 790], [190, 1008]],
     bones: [['Weite Schwingen', 'k', 'far', 1, 'Raubzüge dauern # Std. länger'], ['Schwere Beute', 'k', 'haul', 5, '+# % Raubzug-Gold'], ['Vierter Räuber', 'G', 'fourth', 1, 'Ein Monster mehr geht auf Raubzug'], ['Eingespieltes Rudel', 'k', 'bond', 3, '+# % Raubzug-Gold je entwickeltem Räuber'], ['Spürnase', 'k', 'nose', 1, '# % Chance auf eine Truhe je Raubzug-Stunde'], ['Oft oder lang', 'H', 'trip', 1, 'Die ersten 2 Stunden bringen dreifaches Gold', 'Raubzüge dauern 12 Std. länger'], ['Rückenwind', 'k', 'wind', 3, 'Das Labor forscht # % schneller'], ['Traumkampf', 'G', 'school', 1, 'Räuber sammeln unterwegs Erfahrung, 1 je Stunde'], ['Fernblick', 'k', 'scout', 1, '# % Chance auf einen Splitter je Raubzug-Stunde'], ['Extra-Kessel', 'G', 'bench', 1, 'Das Labor forscht an einer Sache mehr gleichzeitig'], ['Schatzflug oder Knochenflug', 'H', 'cargo', 1, 'Alle 8 Raubzug-Stunden 1 Glut', 'Alle 8 Raubzug-Stunden Urknochen, tiefere Welten bringen mehr']] },
+  schaedel: { name: 'Schädel', topic: 'Uralte Mächte', color: '#c99bff', sign: [430, 330], zoom: 2.34, up: [-1, 0, 1, 2, 3, 4, 1, 6, 7, 8, 3],
+    wake: 'Kommt ein Boss über die Hälfte des Weges, speit der Drache Feuer auf alle Helden', key: 'breath',
+    at: [[530, 375], [470, 322], [500, 260], [545, 203], [615, 172], [664, 112], [400, 335], [345, 400], [408, 425], [442, 492], [465, 125]],
+    bones: [['Klarer Kopf', 'k', 'calm', 3, 'Mächte laden # % schneller'], ['Tiefer Sog', 'k', 'sog', 4, 'Schwarzes Loch wird # % größer'], ['Nachbeben', 'G', 'after', 1, 'Nach jeder Macht machen alle Monster 5 Sekunden lang +50 % Schaden'], ['Goldader', 'k', 'vein', 0.5, 'Goldrausch hält # Sek. länger'], ['Lange Erinnerung', 'k', 'memory', 3, 'Zeitriss wirft # % weiter zurück'], ['Schnell oder gewaltig', 'H', 'cast', 1, 'Mächte laden doppelt so schnell', 'Mächte wirken doppelt so stark'], ['Splitterspürer', 'k', 'soul', 3, '+# % Splitter von Bossen'], ['Knochenregen', 'G', 'hail', 1, 'Eine vierte Macht: Knochen prasseln auf alle Helden zugleich'], ['Echo', 'k', 'echo', 2, '# % Chance, dass eine Macht sofort wieder bereit ist'], ['Von selbst', 'G', 'selfcast', 1, 'Der Auto-Modus setzt auch deine Mächte ein'], ['Doppelzauber oder Dauerzauber', 'H', 'twice', 1, 'Jede dritte Macht wirkt doppelt', 'Immer +25 % Gold und Mana von Helden']] },
+  rippen: { name: 'Rippen', topic: 'Schatz und Falle', color: '#ffc45c', sign: [600, 960], zoom: 2.1, up: CHAIN,
+    wake: 'Greift jemand nach dem Schatz, schließen sich die Rippen: 10 Sekunden prallen alle ab. Alle 10 Wellen einmal', key: 'cage',
+    at: [[604, 796], [530, 832], [470, 890], [458, 972], [512, 1040], [596, 1066], [626, 984], [554, 936], [640, 896], [780, 925], [812, 1000]],
+    bones: [['Dickes Holz', 'k', 'wood', 1, '+# Schatz-Leben'], ['Spitze Zähne', 'k', 'teeth', 8, 'Die Falle macht +# % Schaden'], ['Doppelt zugeschnappt', 'G', 'snap', 1, 'Die Falle schnappt nach 2 Sekunden am selben Platz noch einmal zu'], ['Kleber', 'k', 'glue', 0.3, 'Die Falle bremst # Sek. länger'], ['Finderlohn', 'k', 'finder', 2, '+# % Gold, solange noch nichts gestohlen wurde'], ['Stachel oder Kleister', 'H', 'jaw', 1, 'Die Falle macht dreifachen Schaden', 'Die Falle hält alle 3 Sekunden lang fest'], ['Zähes Schloss', 'k', 'lock', 2, '# % Chance, dass ein Diebstahl misslingt'], ['Bissige Truhe', 'G', 'bite', 1, 'Die Truhe beißt alle, die ihr zu nahe kommen'], ['Schnell gespannt', 'k', 'spring', 3, 'Die Falle lädt # % schneller'], ['Zweite Chance', 'G', 'second', 1, 'Einmal je Runde bleibt dir 1 Leben, statt zu verlieren'], ['Festung oder Risiko', 'H', 'fort', 1, 'Doppelt so viele Schatz-Leben', 'Nur 1 Schatz-Leben, dafür doppeltes Gold']] },
+  nest: { name: 'Nest', topic: 'Zucht und Hybride', color: '#ff9fd0', sign: [580, 1830], zoom: 2.34, up: [-1, 0, 1, 2, 3, 4, 5, 1, 7, 8, 8],
+    wake: 'Dein Drachling kämpft in jeder Runde mit. Er wächst mit jedem Boss und mit jedem Knochen des Skeletts', key: 'hatch',
+    at: [[452, 1572], [422, 1646], [452, 1718], [525, 1756], [605, 1762], [685, 1740], [742, 1684], [500, 1650], [580, 1640], [662, 1622], [600, 1555]],
+    bones: [['Warmes Stroh', 'k', 'straw', 3, 'Die Brutkammer arbeitet # % schneller'], ['Schnelle Schüler', 'k', 'pupil', 5, '+# % Erfahrung nach jeder Runde'], ['Zweites Nest', 'G', 'twoeggs', 1, 'Zwei Monster entwickeln sich gleichzeitig'], ['Gute Gene', 'k', 'genes', 3, '+# % Schaden für Hybride'], ['Starker Wurf', 'k', 'strong', 2, '# % Chance, dass ein neuer Hybrid einen Stern mehr hat'], ['Rein oder gemischt', 'H', 'kin', 1, 'Monster, die keine Hybride sind, machen +50 % Schaden', 'Hybride machen +35 % Schaden'], ['Sparsame Pflege', 'k', 'care', 2, 'Entwickeln kostet # % weniger'], ['Frühe Hybride', 'G', 'early', 1, 'Hybride gehen schon ab ★★'], ['Treue Eltern', 'k', 'stay', 2, '# % Chance, dass beim Hybrid ein Elternteil bleibt'], ['Lebendes Buch', 'G', 'alive', 1, 'Jeder entdeckte Hybrid gibt allen Monstern +2 % Schaden'], ['Eifer oder Familie', 'H', 'line', 1, 'Jedes dritte Verschmelzen überspringt eine Stufe', 'Hybride machen ihre Nachbarn 15 % stärker']] },
 };
-// Teile, die noch schlafen
-export const ASLEEP = { Schädel: [430, 330], Rippen: [600, 960], Nest: [580, 1790] };
 export const HEART = [640, 860];
 
 export const newDig = () => ({ n: 0, bones: 0, lv: {}, side: {} }); // n = wie oft neu gegraben
@@ -41,7 +51,7 @@ export const canGrow = (meta, p, i) => isOpen(meta, p, i) && level(meta, p, i) <
 export const anyGrow = meta => Object.keys(PARTS).some(p => PARTS[p].bones.some((_, i) => canGrow(meta, p, i)));
 export function grow(meta, p, i) {
   if (!canGrow(meta, p, i)) return false; const n = level(meta, p, i); meta.dig.bones -= boneCost(p, i, n); (meta.dig.lv[p] ??= {})[i] = n + 1;
-  if (PARTS[p].bones[i][1] === 'H') meta.dig.side[`${p}-${i}`] = 'A'; return true;
+  if (PARTS[p].bones[i][1] === 'H') meta.dig.side[`${p}-${i}`] = 'A'; if (PARTS[p].bones[i][2] === 'hail' && meta.powers) meta.powers.hail ||= 1; return true;
 }
 export const sideOf = (meta, p, i) => level(meta, p, i) ? meta.dig.side[`${p}-${i}`] || 'A' : '';
 
@@ -57,6 +67,8 @@ export function perks(meta, depth = 0) {
   }
   if (meta.dig.n) out.paths = PATHS * (deepest(meta) - 1); // Alte Pfade
   if (out.book === 'A') out.pages = meta.found.length + Object.keys(meta.brood.lv).length;
+  if (out.alive) out.kinds = meta.found.length;
+  if (out.hatch) out.baby = Object.keys(PARTS).reduce((n, p) => n + grown(meta, p), 0);
   if (out.mixer === 'B') out.known = [...meta.found];
   if (depth && depth === meta.depth && depth < (meta.top || 0)) out.goal = SHORT; // Rückweg nach dem Graben: Abkürzung
   return out;

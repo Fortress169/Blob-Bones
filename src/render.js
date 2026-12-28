@@ -7,6 +7,7 @@ import { VW, VH, project, unproject } from './proj.js';
 import { paintWorld, levelBadge, flicker } from './world.js';
 import { Pool, glow, shadow, label, spring, short } from './fx.js';
 import { attack } from './hits.js';
+import { iconCanvas } from './icons.js';
 export { short };
 
 const CELLS = D.COLS * D.ROWS, FLASH = 0.11, FLASH_GAP = 0.2;
@@ -20,7 +21,7 @@ const LANE = 8; // Helden laufen in der Wegmitte, ihr Bild ist auf die Füße be
 const byDepth = (a, b) => a.y - b.y;
 
 // Angriffsart je Monster: Schleimklecks, Feuerball, Hieb, Schallwelle oder Sporenwolke
-const STYLE = { slime: 'goo', slime_skeleton: 'goo', slime_bat: 'goo', slime_mushroom: 'goo', fire: 'flame', slime_fire: 'flame', fire_bat: 'flame', skeleton: 'slash', fire_skeleton: 'slash', skeleton_bat: 'slash', bat: 'wave', bat_mushroom: 'wave', mushroom: 'spore', fire_mushroom: 'spore' };
+const STYLE = { slime: 'goo', slime_skeleton: 'goo', slime_bat: 'goo', slime_mushroom: 'goo', fire: 'flame', slime_fire: 'flame', fire_bat: 'flame', skeleton: 'slash', fire_skeleton: 'slash', skeleton_bat: 'slash', bat: 'wave', bat_mushroom: 'wave', mushroom: 'spore', fire_mushroom: 'spore', dragon: 'flame' };
 const SUM = 0.3; // so lange werden Treffer auf denselben Helden zu einer Zahl zusammengezählt
 
 export class View {
@@ -96,12 +97,12 @@ export class View {
         this.number('+' + short(e.mana), p.x, p.y + 12, '#7fd6ff', 13); break;
       }
       case 'summon': { const p = POS[e.cell]; this.pop(e.cell, 0.35); this.joyA[e.cell] = 0.24; this.shape('ring', p.x, p.y + 8, 34, '#c8ff8a', 0.35); break; }
-      case 'merge': case 'hybrid': {
-        const p = POS[e.cell], hy = type === 'hybrid', c = hy ? '#ffb04a' : '#f4ff9a';
+      case 'merge': case 'hybrid': case 'grown': {
+        const p = POS[e.cell], hy = type !== 'merge', c = hy ? '#ffb04a' : '#f4ff9a';
         this.pop(e.cell, 0.4); this.lift[e.cell] = 1; this.joyA[e.cell] = 0;
         this.shape('beam', p.x, p.y + 22, hy ? 34 : 26, c, hy ? 0.6 : 0.42); this.shape('ring', p.x, p.y + 20, hy ? 52 : 40, c, 0.45);
         this.burst(p.x, p.y + 8, c, hy ? 14 : 8, hy ? 95 : 70, 0.6, 130, 3);
-        if (hy) this.burst(p.x, p.y + 8, mon(e.t).color, 10, 75, 0.7, 110, 3.5);
+        if (hy) this.burst(p.x, p.y + 8, mon(e.t || 'dragon').color, 10, 75, 0.7, 110, 3.5);
         if (e.skip) this.text('Doppelt!', p.x, p.y - 10, '#a6ff7a', 18, 1.2, 30, 0, true); break;
       }
       case 'glut': { const p = posAt(e.d); this.text('+1 Glut', p.x, p.y - 40, '#ffb04a', 24, 1.8, 40, 0, true); this.shape('beam', p.x, p.y + 22, 40, '#ffe07a', 0.7); this.shape('ring', p.x, p.y, 80, '#ffd84a', 0.7); this.burst(p.x, p.y - 20, '#ffc62e', 24, 190, 1.1, 260, 5); break; }
@@ -110,6 +111,11 @@ export class View {
       case 'spore': { const p = posAt(e.d); this.burst(p.x, p.y - 8, '#8dffb0', 6, 55, 0.6, 20, 3); break; }
       case 'wash': for (let i = 0; i < 9; i++) { const p = posAt(120 + i * 105); this.shape('ring', p.x, p.y + 6, 34, '#7fd6ff', 0.4 + i * 0.05); this.burst(p.x, p.y, '#7fd6ff', 5, 90, 0.7, 200, 4); } break;
       case 'claw': for (let i = 0; i < 3; i++) this.shape('claw', 105 + i * 90, 250, 210, '#ff7b5c', 0.5, 0, 0, i * 0.05); this.shake = Math.max(this.shake, 0.25); break;
+      case 'breath': for (let i = 0; i < 14; i++) { const p = posAt(PATH_LEN * (1 - i / 14)); this.shape('flame!', p.x, p.y - 10, 34, '#ff7a22', 0.5, p.x, p.y, i * 0.04); this.burst(p.x, p.y - 8, i & 1 ? '#ffd34a' : '#ff7a22', 4, 90, 0.8, -60, 5); } this.shake = Math.max(this.shake, 0.35); break;
+      case 'hail': for (const d of e.ds) { const p = posAt(d); this.shape('bone', p.x, p.y - 8, 15, '#f6ecd2', 0.34, 0, 0, Math.random() * 0.12); this.shape('ring', p.x, p.y, 26, '#f6ecd2', 0.4, 0, 0, 0.3); } this.shake = Math.max(this.shake, 0.2); break;
+      case 'cage': { const p = project(339, 24); this.shape('ring', p.x, p.y, 90, '#ffc45c', 0.6); this.burst(p.x, p.y, '#f1e8cf', 14, 130, 0.8, 220, 4); break; }
+      case 'bite': this.biteT = 0.35; this.shape('ring', 345, posAt(PATH_LEN - 40).y, 44, '#ffc45c', 0.35); break;
+      case 'saved': { const p = project(339, 24); this.shape('beam', p.x, p.y + 22, 50, '#ffe07a', 0.9); this.burst(p.x, p.y, '#ffd84a', 20, 170, 1, 240, 5); break; }
       case 'boom': e = project(e.x, e.y); this.burst(e.x, e.y, '#ffb03a', 9, 110, 0.45); this.shape('ring', e.x, e.y, D.BOOM_R * e.s, '#ff7a3d', 0.4); break;
       case 'spawn': this.pop(e.cell, 0.25); break;
       case 'shard': { const p = posAt(e.d); this.text(`+${e.n} Splitter`, p.x, p.y - 40, '#8fe9ff', 24, 1.8, 40, 0, true); this.shape('ring', p.x, p.y, 70, '#8fe9ff', 0.7); break; }
@@ -169,7 +175,7 @@ export class View {
       else shadow(g, a.x, a.y, 24, 0.6);
     }
     for (const a of this.order) {
-      if (a.kind === 'chest') this.chest(g, s.lives, a.x, a.py);
+      if (a.kind === 'chest') { this.biteT = Math.max(0, (this.biteT || 0) - dt); this.chest(g, s.lives, a.x, a.py - (this.calm ? 0 : Math.sin(this.biteT / 0.35 * Math.PI) * 14)); if (s.cageT > 0) this.cage(g, a.x, a.py, s.cageT); }
       else if (a.kind === 'unit') this.unit(g, a.o, a.x, a.py, a.i, dt);
       else if (a.kind === 'hero') this.hero(g, a.o, a.x, a.py, dt, a.i);
       else drawFigure(g, 'minion', a.x, a.py - 12 * a.i - Math.abs(Math.sin(a.o.d * 0.2)) * 4, 28 * a.i);
@@ -220,7 +226,7 @@ export class View {
   aim(g, s, ui) {
     const hole = ui.trap === 'hole', p = nearestOnPath(ui.aim.x, ui.aim.y), c = hole ? '#c79bff' : '#ff6b5a', q = project(p.x, p.y); g.lineJoin = g.lineCap = 'round';
     if (hole) {
-      const r = D.POWERS.hole.r(s.powers.hole), d = pathDist(p.x, p.y), a = Math.max(0, d - r), b = Math.min(PATH_LEN, d + r); g.beginPath(); for (let i = 0; i <= 40; i++) { const m = posAt(a + (b - a) * i / 40); g.lineTo(m.x, m.y); }
+      const r = D.POWERS.hole.r(s.powers.hole) * (1 + (s.perk.sog || 0) / 100), d = pathDist(p.x, p.y), a = Math.max(0, d - r), b = Math.min(PATH_LEN, d + r); g.beginPath(); for (let i = 0; i <= 40; i++) { const m = posAt(a + (b - a) * i / 40); g.lineTo(m.x, m.y); }
       g.globalAlpha = 0.38; g.lineWidth = 34 * q.s; g.strokeStyle = c; g.stroke(); g.globalAlpha = 1;
     } else {
       g.beginPath(); for (let i = 0; i < 48; i++) { const a = i / 24 * Math.PI, m = project(p.x + Math.cos(a) * D.TRAP_R, p.y + Math.sin(a) * D.TRAP_R); g.lineTo(m.x, m.y); } g.closePath();
@@ -261,6 +267,11 @@ export class View {
   tile(g, i, m) { // Umriss eines Feldes, gekippt
     const h = D.CELL / 2 - m, c = CELL[i], q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([a, b]) => project(c.x + a * h, c.y + b * h)), mid = (a, b) => [(a.x + b.x) / 2, (a.y + b.y) / 2];
     g.beginPath(); g.moveTo(...mid(q[3], q[0])); for (let n = 0; n < 4; n++) g.arcTo(q[n].x, q[n].y, ...mid(q[n], q[(n + 1) % 4]), 9); g.closePath();
+  }
+  // Rippen des Drachen um den Schatz, solange sie geschlossen sind
+  cage(g, x, y, left) {
+    const k = this.calm ? 1 : Math.min(1, (10 - left) * 4) * Math.min(1, left * 3); g.lineCap = 'round';
+    for (const [w, c] of [[8, '#2a1c14'], [4.6, '#f1e8cf']]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); for (const i of [-1, 0, 1]) for (const s of [-1, 1]) { const by = y + 12 + i * 5; g.moveTo(x + s * 36, by); g.quadraticCurveTo(x + s * (40 - i * 4), by - 44 * k, x + s * (26 - 22 * k), by - 46 * k); } g.stroke(); }
   }
   chest(g, lives, x, y) {
     y += 14; if (this.hurtT > 0 && !this.calm) x += Math.sin(this.t * 60) * this.hurtT * 6; drawFigure(g, 'chest', x, y - 4 - 55 * 0.42, 55); g.strokeStyle = '#8a5a14'; g.lineWidth = 1.3;
@@ -375,6 +386,7 @@ export class View {
       else if (f.k === 'fall') { g.save(); g.globalAlpha = t > 0.6 ? (1 - t) / 0.4 : 1; g.translate(f.x + t * 26, f.y - Math.sin(Math.min(1, t * 1.5) * Math.PI) * 34); g.rotate(Math.min(1, t * 1.5) * 1.5); drawFigure(g, f.c, 0, -f.r * 0.42, f.r, 0, Math.max(0, 1 - t * 3)); g.restore(); }
       else if (f.k === 'beam') { g.globalAlpha = (1 - t) * 0.55; g.drawImage(glow(f.c), f.x - f.r * (1 - t * 0.5), f.y - 78, f.r * 2 * (1 - t * 0.5), 92); }
       else if (f.k === 'claw') { const q = Math.min(1, t * 2.6), len = f.r * q; g.globalAlpha = Math.min(1, (1 - t) * 2); g.lineCap = 'round'; for (const [w, c] of [[22, '#141b22'], [15, f.c], [6, '#fff4d8']]) { g.lineWidth = w * (1 - t * 0.5); g.strokeStyle = c; g.beginPath(); g.moveTo(f.x + 40, f.y - f.r / 2); g.quadraticCurveTo(f.x + 34, f.y - f.r / 2 + len * 0.5, f.x + 40 - 70 * q, f.y - f.r / 2 + len); g.stroke(); } g.globalAlpha = 1; }
+      else if (f.k === 'bone') { const im = this.boneImg ??= iconCanvas('ur', 96), y = f.y - 150 * (1 - t) * (1 - t); g.globalAlpha = 1; g.save(); g.translate(f.x, y); g.rotate(t * 5); g.drawImage(im, -f.r, -f.r, f.r * 2, f.r * 2); g.restore(); }
       else if (f.k === 'spikes') { g.fillStyle = '#dfe6f0'; g.strokeStyle = '#0b0a0c'; g.lineWidth = 2; const up = Math.min(1, t * 6); for (let i = 0; i < 9; i++) { const x = f.x - 15 + (i % 3) * 15, y = f.y - 16 + (i / 3 | 0) * 19; g.beginPath(); g.moveTo(x - 6.5, y); g.lineTo(x, y - 28 * up); g.lineTo(x + 6.5, y); g.closePath(); g.fill(); g.stroke(); } }
     });
     this.bits.each(b => {
