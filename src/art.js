@@ -89,7 +89,7 @@ const draw = {
 };
 // Jede Figur wird einmal groß gerendert (normal und ganz in Weiß) und danach nur noch kopiert
 // und dabei auf ihren sichtbaren Teil zugeschnitten, denn durchsichtige Fläche kostet beim Kopieren genauso viel.
-const BOX = 176, RES = 2, FOOT = 43.68, cache = {};
+const BOX = 224, RES = 2, FOOT = 43.68, cache = {};
 // row und i wählen eine Pose aus dem Animationsbogen, gezeichnete Figuren haben nur eine
 // Schillernde Fassung: gleiche Figur in anderen Farben. glossy(true) gilt, bis glossy(false) kommt
 let shimmer = false; export const glossy = v => { shimmer = !!v; };
