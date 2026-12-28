@@ -89,7 +89,7 @@ export class View {
         this.burst(p.x, p.y, '#ffd84a', e.k === 'boss' ? 18 : 6, e.k === 'boss' ? 130 : 75, 0.5);
         if (e.k === 'boss') { // großer Abgang: Blitz, Ringe, Münzen und Splitter
           this.shape('fall', p.x, p.y + LANE, D.HEROES.boss.size * p.s * HERO, 'boss', 1.1); this.shape('beam', p.x, p.y + 22, 60, '#fff0a8', 0.8); this.shape('ring', p.x, p.y, 90, '#ffe07a', 0.6); this.shape('ring', p.x, p.y, 130, '#8fe9ff', 0.9);
-          this.burst(p.x, p.y - 20, '#ffb628', 22, 190, 1.1, 260, 5); this.burst(p.x, p.y - 30, '#7fe2ff', 24, 230, 1.3, 260, 5.5); this.shake = this.calm ? 0 : 0.5;
+          this.burst(p.x, p.y - 20, '#ffb628', 22, 190, 1.1, 260, 5); this.burst(p.x, p.y - 30, '#7fe2ff', 24, 230, 1.3, 260, 5.5); this.shake = 0.4;
         }
         if (gold > 0) this.number('+' + short(Math.max(1, gold)) + '●', p.x, p.y, '#ffd23f', e.k === 'boss' ? 26 : 17, true);
         this.number('+' + short(e.mana), p.x, p.y + 12, '#7fd6ff', 13); break;
@@ -107,10 +107,10 @@ export class View {
       case 'spawn': this.pop(e.cell, 0.25); break;
       case 'shard': { const p = posAt(e.d); this.text(`+${e.n} Splitter`, p.x, p.y - 40, '#8fe9ff', 24, 1.8, 40, 0, true); this.shape('ring', p.x, p.y, 70, '#8fe9ff', 0.7); break; }
       case 'rewind': { const q = posAt(e.to); for (let i = 0; i < 4; i++) { const m = posAt(e.from + (e.to - e.from) * i / 4); this.shape('ring', m.x, m.y, 16, '#7fd6ff', 0.35 + i * 0.12); } this.burst(q.x, q.y, '#7fd6ff', 5, 60, 0.5); break; }
-      case 'power': this.shake = 0.3; break;
+      case 'power': break;
       case 'heal': { const p = posAt(e.d); this.shape('ring', p.x, p.y, e.r * p.s, '#8dff9a', 0.5); this.text('✚', p.x, p.y - 14, '#8dff9a', 20, 0.7, 26, 0, true); break; }
-      case 'trap': e = project(e.x, e.y); this.shape('spikes', e.x, e.y, 0, '', 0.7); this.shake = 0.25; break;
-      case 'steal': this.text('−Schatz', 300, 150, '#ff6b6b', 18, 1.2, 26, 0, true); this.shake = 0.35; this.hurtT = 0.6; this.burst(352, 100, '#ffd23f', 8, 90, 0.6); break;
+      case 'trap': e = project(e.x, e.y); this.shape('spikes', e.x, e.y, 0, '', 0.7); break;
+      case 'steal': this.text('−Schatz', 300, 150, '#ff6b6b', 18, 1.2, 26, 0, true); this.hurtT = 0.6; this.burst(352, 100, '#ffd23f', 8, 90, 0.6); break;
     }
   }
 
@@ -135,7 +135,7 @@ export class View {
     g.setTransform(this.scale, 0, 0, this.scale, 0, 0);
     flicker(g, s.depth, this.calm ? 0 : this.t);
     if (s.rush > 0) { g.fillStyle = `rgba(255,205,60,${0.1 + 0.04 * Math.sin(this.t * 7)})`; g.fillRect(0, 0, VW, VH); }
-    if (this.shake > 0 && !this.calm) g.translate((Math.random() - 0.5) * 6, (Math.random() - 0.5) * 6);
+    if (this.shake > 0 && !this.calm) { const q = this.shake * 6; g.translate(Math.sin(this.t * 34) * q, Math.sin(this.t * 27) * q * 0.6); } // nur beim Boss, weich ausklingend
 
     // Ebene 1: Boden
     this.slots(g, game, ui);

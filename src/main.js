@@ -150,6 +150,17 @@ for (const t of ['pointerup', 'pointercancel', 'pointerleave']) $('card').addEve
 $('card').addEventListener('scroll', unhold, true);
 $('card').addEventListener('click', e => { const i = e.target.closest('.info'); if (held || i) { e.stopPropagation(); e.preventDefault(); if (i && !held) monsterCard(i.closest('[data-k]').dataset.k); held = false; } }, true);
 addEventListener('contextmenu', e => e.preventDefault());
+// Kein versehentliches Zoomen mit zwei Fingern, und der Bildschirm bleibt an, solange eine Runde läuft
+for (const n of ['gesturestart', 'gesturechange']) document.addEventListener(n, e => e.preventDefault(), { passive: false });
+let awake = null, asking = false;
+async function stayAwake() {
+  const want = running && !paused && !busy() && !document.hidden;
+  if (!want) { awake?.release().catch(() => {}); awake = null; return; }
+  if (awake || asking || !navigator.wakeLock) return; asking = true;
+  try { awake = await navigator.wakeLock.request('screen'); awake.addEventListener('release', () => { awake = null; }); } catch { /* geht hier nicht */ }
+  setTimeout(() => { asking = false; }, 3000);
+}
+setInterval(stayAwake, 1000);
 
 const pages = {
   goals() {
@@ -342,10 +353,11 @@ addEventListener('resize', () => { if (shown === 'home') paintScene(); });
 
 // ---------- Anzeige ----------
 let hintText = '';
+const high = b => b.querySelector('.txt').offsetHeight > b.clientHeight - 5;
 function hint() {
   const s = game.s, u = s.units[ui.sel]; let h;
   if (ui.trap) h = ui.aim ? 'Loslassen löst aus, nach unten ziehen bricht ab' : ui.trap === 'hole' ? 'Tippe auf den Weg: Dort öffnet sich das Schwarze Loch' : 'Tippe auf den Weg, um die Falle auszulösen';
-  else if (u) { const m = D.MONSTERS[u.t]; h = `<span class="tip">${icon('info', 22)}<span><b>${m.name} ${'★'.repeat(u.lv)}</b> · ${m.desc}${m.grow ? ` (+${Math.round(m.grow * 100 * Math.min(D.GROW_MAX, u.kills || 0))} %)` : ''}</span></span><button class="btn red${ui.sure === u ? ' sure' : ''}" id="free">${ui.sure === u ? 'Sicher?' : `Freilassen +${game.refund(u)}`}</button>`; }
+  else if (u) { const m = D.MONSTERS[u.t]; h = `<span class="tip">${icon('info', 22)}<span class="txt"><b>${m.name} ${'★'.repeat(u.lv)}</b> · ${m.desc}${m.grow ? ` (+${Math.round(m.grow * 100 * Math.min(D.GROW_MAX, u.kills || 0))} %)` : ''}</span></span><button class="btn red${ui.sure === u ? ' sure' : ''}" id="free">${ui.sure === u ? 'Sicher?' : `Freilassen +${game.refund(u)}`}</button>`; }
   else {
     const n = s.units.filter(Boolean), has = k => s.units.some((_, i) => s.units.some((_, j) => game.mergeKind(i, j) === k));
     if (n.some(u => u.st > 0)) h = `Umgesetzte Monster sind im Kampf ${D.MOVE_STUN} Sekunden betäubt`;
@@ -355,7 +367,9 @@ function hint() {
     else if (s.wave < 4) h = 'Dunkles Monster mit „zZz“? Es erreicht den Weg nicht, zieh es näher ran';
     else h = 'Tipp: ★★★ + ein anderes ★★★ ergibt einen Hybrid';
   }
-  if (h !== hintText) { hintText = h; $('hint').innerHTML = h; }
+  if (h !== hintText) { // Die Zeile behält immer ihre Höhe, sonst springt das Spielfeld. Lange Texte werden dafür etwas kleiner
+    hintText = h; const b = $('hint'); b.innerHTML = h[0] === '<' ? h : `<span class="txt">${h}</span>`; b.style.fontSize = ''; for (let f = 12.5; f >= 10.5 && high(b); f -= 0.5) b.style.fontSize = f + 'px';
+  }
 }
 const put = (id, t) => { t = String(t); if ($(id).textContent !== t) $(id).textContent = t; };
 function hud() {
@@ -377,7 +391,7 @@ function hud() {
   const boss = s.heroes.find(h => h.k === 'boss'); $('waveBox').classList.toggle('boss', !!boss);
   if (boss) {
     const q = Math.ceil(boss.hp / boss.max * 100) / 100; if (q !== bossQ) $('bossBar').firstChild.style.transform = `scaleX(${bossQ = q})`; put('depth', `Ebene ${s.depth} · Welle ${s.wave}`);
-    if (boss.d < 12 && bossId !== boss.id && !busy()) { bossId = boss.id; view.shake = 0.5; $('warn').animate(calm ? [{ visibility: 'visible', opacity: 1 }, { visibility: 'visible', opacity: 1 }] : [{ visibility: 'visible', opacity: 0, transform: 'scaleY(0)' }, { visibility: 'visible', opacity: 1, transform: 'none', offset: 0.12 }, { visibility: 'visible', opacity: 1, transform: 'none', offset: 0.82 }, { visibility: 'visible', opacity: 0, transform: 'scaleY(0)' }], 1500); }
+    if (boss.d < 12 && bossId !== boss.id && !busy()) { bossId = boss.id; view.shake = 0.4; $('warn').animate(calm ? [{ visibility: 'visible', opacity: 1 }, { visibility: 'visible', opacity: 1 }] : [{ visibility: 'visible', opacity: 0, transform: 'scaleY(0)' }, { visibility: 'visible', opacity: 1, transform: 'none', offset: 0.12 }, { visibility: 'visible', opacity: 1, transform: 'none', offset: 0.82 }, { visibility: 'visible', opacity: 0, transform: 'scaleY(0)' }], 1500); }
   } else bossId = 0;
   hint();
 }
