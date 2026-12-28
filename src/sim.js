@@ -45,7 +45,7 @@ export const reaches = (type, cell) => {
 };
 
 export const newState = (depth = 1, up = {}, team = D.BASE.slice(0, D.TEAM), powers = {}, lab = {}, evo = {}) => ({
-  evo: { ...evo },
+  evo: { ...evo }, boost: {}, glut: 0,
   lab: { ...lab }, auto: false, autoT: 0,
   powers: { ...powers }, pcd: {}, hole: null, rush: 0, shards: 0,
   depth, team: [...team], minions: [], dmgUp: up.dmg || 0,
@@ -67,7 +67,7 @@ export function waveQueue(wave, depth) {
 
 export class Game {
   constructor(state = newState(), emit = () => {}, rnd = Math.random) {
-    this.s = state; this.emit = emit; this.rnd = rnd;
+    this.s = state; this.emit = emit; this.rnd = rnd; this.golden = D.GOLDEN.chance;
   }
   // Spiel wartet auf eine Entscheidung
   get blocked() { const s = this.s; return s.over || s.choosePact || (s.won && !s.endless); }
@@ -76,7 +76,7 @@ export class Game {
     return Math.round((D.SUMMON_COST + s.summons * D.SUMMON_STEP) * Math.pow(1.3, s.pacts.wild) * (1 - 0.04 * (s.lab.brood || 0)));
   }
   damage(u) {
-    return D.MONSTERS[u.t].dmg * Math.pow(D.LEVEL_MULT, u.lv - 1) * Math.pow(1.4, this.s.pacts.blood) * Math.pow(1.1, this.s.dmgUp) * D.training(u.t, this.s.evo)
+    return D.MONSTERS[u.t].dmg * Math.pow(D.LEVEL_MULT, u.lv - 1) * Math.pow(1.4, this.s.pacts.blood) * Math.pow(1.1, this.s.dmgUp) * D.training(u.t, this.s.evo) * D.boosted(u.t, this.s.boost)
       * (1 + (D.MONSTERS[u.t].grow || 0) * Math.min(D.GROW_MAX, u.kills || 0));
   }
 
@@ -95,6 +95,12 @@ export class Game {
     return true;
   }
 
+  // Eine Monsterart für den Rest der Runde stärker machen
+  strengthen(t) {
+    const s = this.s, cost = D.boostCost(s.boost[t] || 0); if (this.blocked || !s.team.includes(t)) return false;
+    if (s.mana < cost) { this.emit('msg', 'Zu wenig Mana'); return false; }
+    s.mana -= cost; s.boost[t] = (s.boost[t] || 0) + 1; this.emit('boost', { t, cells: s.units.flatMap((u, i) => u && u.t.split('_').includes(t) ? [i] : []) }); return true;
+  }
   // Was passiert, wenn Monster a auf Feld b gezogen wird?
   mergeKind(a, b) {
     const x = this.s.units[a], y = this.s.units[b];
@@ -159,7 +165,8 @@ export class Game {
       if (!best || v > best.v) best = { a, b, v };
     }));
     if (best) this.move(best.a, best.b);
-    else if (!full && s.mana >= this.cost) this.summon();
+    else if (!full) { if (s.mana >= this.cost) this.summon(); }
+    else { const t = [...s.team].sort((a, b) => (s.boost[a] || 0) - (s.boost[b] || 0))[0]; if (s.mana >= D.boostCost(s.boost[t] || 0)) this.strengthen(t); }
   }
   // Uralte Mächte; x/y braucht nur das Schwarze Loch
   power(id, x, y) {
@@ -190,8 +197,9 @@ export class Game {
     if (i >= 0) s.heroes.splice(i, 1);
     const mana = k.mana * Math.pow(1.5, s.pacts.greed) * (s.rush > 0 ? 2 : 1);
     if (h.k === 'boss') { const n = D.bossShards(s.depth); s.shards += n; this.emit('shard', { d: h.d, n }); }
-    s.mana += mana; s.gold += k.gold * Math.pow(1.6, s.pacts.greed) * (s.rush > 0 ? 3 : 1) * D.goldMult(s.depth); s.kills++;
-    this.emit('kill', { d: h.d, k: h.k, mana });
+    if (h.au) { s.glut++; this.emit('glut', { d: h.d }); }
+    s.mana += mana; s.gold += k.gold * (h.au ? D.GOLDEN.gold : 1) * Math.pow(1.6, s.pacts.greed) * (s.rush > 0 ? 3 : 1) * D.goldMult(s.depth); s.kills++;
+    this.emit('kill', { d: h.d, k: h.k, mana, au: h.au });
     if (h.boom) {
       const p = posAt(h.d);
       this.emit('boom', p);
@@ -219,8 +227,10 @@ export class Game {
       s.spawnT -= dt;
       if (s.spawnT <= 0) {
         const k = s.queue.shift();
-        const hp = D.heroHp(s.wave, s.depth) * D.HEROES[k].hp * Math.pow(1.25, s.pacts.greed);
-        s.heroes.push({ id: s.id++, k, hp, max: hp, d: 0, slow: 0, slowT: 0, stunT: 0, immT: 0 });
+        const au = this.golden && k !== 'boss' && s.wave >= D.GOLDEN.from && this.rnd() < this.golden ? D.GOLDEN.hp : 0;
+        const hp = D.heroHp(s.wave, s.depth) * D.HEROES[k].hp * Math.pow(1.25, s.pacts.greed) * (au || 1);
+        if (au) this.emit('golden', {});
+        s.heroes.push({ ...(au && { au: 1 }), id: s.id++, k, hp, max: hp, d: 0, slow: 0, slowT: 0, stunT: 0, immT: 0 });
         s.spawnT = Math.max(0.6, 1.5 - s.wave * 0.05);
       }
     }
@@ -240,6 +250,7 @@ export class Game {
       else if (h.stunT <= 0) h.d += D.HEROES[h.k].speed * (h.slowT > 0 ? 1 - h.slow : 1) * (o ? 0.4 : 1) * dt;
       if (h.d >= PATH_LEN) {
         s.heroes.splice(s.heroes.indexOf(h), 1);
+        if (h.au) { this.emit('escape', {}); continue; }
         s.lives = Math.max(0, s.lives - D.HEROES[h.k].steal);
         this.emit('steal', {});
         if (!s.lives) { s.over = true; this.emit('over', {}); return; }

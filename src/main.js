@@ -5,6 +5,7 @@ import { raidRate, settleRaid, collectRaid } from './raid.js';
 import { labCost, labTime, slotCost, raidHours, maxSpeed, startJob, settleLab } from './lab.js';
 import { waveGoals, listGoals, readyGoals, claim } from './goals.js';
 import { newBrood, broodNeed, broodCost, broodTime, broodStop, startBrood, settleBrood, earnXp, useForms, form, mon, trained } from './brood.js';
+import { rollChest, openChest, hurry, TIERS } from './loot.js';
 import { icon, loadIcons } from './icons.js';
 import { drawScene } from './scene.js';
 import { VW, VH } from './proj.js';
@@ -13,7 +14,7 @@ import { loadSprites, drawFigure, warm, renew } from './art.js';
 const $ = id => document.getElementById(id), KEY = 'blob-bones';
 const read = () => { try { return JSON.parse(localStorage.getItem(KEY)) || {}; } catch { return {}; } };
 const saved = read();
-const meta = { gold: 0, claimed: {}, kills: 0, shards: 0, powers: {}, brood: newBrood(), lab: { lv: {}, jobs: [], slots: 1, news: [] }, found: [], own: D.BASE.filter(k => !mon(k).price), team: D.BASE.slice(0, D.TEAM), up: {}, depth: 1, bests: {}, raid: { team: [], since: Date.now(), hours: 0, gold: 0 }, ...saved.meta };
+const meta = { gold: 0, claimed: {}, kills: 0, shards: 0, glut: 0, chest: null, powers: {}, brood: newBrood(), lab: { lv: {}, jobs: [], slots: 1, news: [] }, found: [], own: D.BASE.filter(k => !mon(k).price), team: D.BASE.slice(0, D.TEAM), up: {}, depth: 1, bests: {}, raid: { team: [], since: Date.now(), hours: 0, gold: 0 }, ...saved.meta };
 if (meta.best) { meta.bests[1] = Math.max(meta.bests[1] || 0, meta.best); delete meta.best; } // Spielstand vom Prototyp
 const view = new View($('game'), $('wall')), ui = { drag: null, sel: -1, trap: false };
 let page = null, pick = meta.depth, paused = true, speed = saved.speed || 1, toastT, popup = null, popped = false, result = null;
@@ -31,11 +32,13 @@ function onEvent(type, e) {
   if (type === 'won' && game.s.depth === meta.depth) { settleRaid(meta); meta.depth++; pick = meta.depth; save(); }
   if (type === 'steal') { put('lives', game.s.lives); if (!calm) $('danger').animate([{ opacity: 1, visibility: 'visible' }, { opacity: 0, visibility: 'visible' }], 650); }
   if (type === 'shard' && !meta.shards && !Object.keys(meta.powers).length) toast('Seelensplitter! Für Uralte Mächte');
+  if (type === 'golden') toast('Goldener Held! Schnapp ihn dir!', 'goal');
+  if (type === 'escape') toast('Der goldene Held ist entwischt');
   if (type === 'over') finish();
 }
 function finish() {
-  const s = game.s, prev = meta.bests[s.depth] || 0, first = !unlocked(); result = { record: s.wave > prev, before: meta.gold, first: false };
-  meta.bests[s.depth] = Math.max(meta.bests[s.depth] || 0, s.wave); meta.gold += Math.round(s.gold); meta.shards += s.shards; meta.kills += s.kills; earnXp(meta, s.team, result.xp = s.wave - (s.fighting ? 1 : 0)); running = false; result.first = first && unlocked(); save();
+  unpack(); const s = game.s, prev = meta.bests[s.depth] || 0, first = !unlocked(); result = { record: s.wave > prev, before: meta.gold, first: false };
+  meta.bests[s.depth] = Math.max(meta.bests[s.depth] || 0, s.wave); meta.gold += Math.round(s.gold); meta.shards += s.shards; meta.kills += s.kills; earnXp(meta, s.team, result.xp = s.wave - (s.fighting ? 1 : 0)); meta.glut += s.glut; meta.chest = rollChest({ gold: s.gold, waves: result.xp, depth: s.depth }); running = false; result.first = first && unlocked(); save();
 }
 // Labor und Raubzug kommen nach der ersten Runde dazu. Wer schon Fortschritt hat, behält alles
 const unlocked = () => meta.depth > 1 || meta.kills > 0 || Object.values(meta.bests).some(n => n > 0) || meta.raid.team.length > 0 || meta.lab.jobs.length > 0 || Object.keys(meta.lab.lv).length > 0;
@@ -101,8 +104,11 @@ const buy = (id, kind, cost, ok, extra = '') => btn(id, `${icon(kind, 20)}${shor
 const span = ms => { const m = Math.ceil(ms / 60e3); return ms < 60e3 ? `${Math.max(1, Math.ceil(ms / 1000))} Sek.` : m < 60 ? `${m} Min.` : `${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}`; };
 const raidGold = () => { settleRaid(meta); return Math.floor(meta.raid.gold + 1e-4); };
 
-function fresh() { game.s = newState(pick, meta.up, meta.team, meta.powers, meta.lab.lv, meta.brood.lv); game.s.auto = !!(meta.auto && meta.lab.lv.auto); buildPowers(); running = true; paused = false; page = null; ui.sel = -1; ui.drag = ui.aim = null; ui.trap = false; view.clear(); }
-const toMenu = () => { game.s = newState(pick); page = null; };
+// Ungeöffnete Truhe trotzdem gutschreiben
+const haul = c => [c.gold && `+${short(c.gold)} Gold`, c.shards && `+${c.shards} Splitter`, c.glut && `+${c.glut} Glut`].filter(Boolean).join('  ');
+function unpack() { const c = openChest(meta); if (c) toast(haul(c), 'goal'); }
+function fresh() { unpack(); game.s = newState(pick, meta.up, meta.team, meta.powers, meta.lab.lv, meta.brood.lv); game.s.auto = !!(meta.auto && meta.lab.lv.auto); buildPowers(); running = true; paused = false; page = null; ui.sel = -1; ui.drag = ui.aim = null; ui.trap = false; view.clear(); }
+const toMenu = () => { unpack(); game.s = newState(pick); page = null; };
 const open = p => () => { page = p; };
 
 // Monster, das jetzt in die Brutkammer kann, neue Formen zuerst
@@ -169,6 +175,7 @@ setInterval(stayAwake, 1000);
 
 const doors = { 'room-team': () => { page = 'team'; }, 'room-brood': () => { page = 'brood'; } };
 const rooms = on => `<div class="rooms">${[['team', 'blob', 'Team'], ['brood', 'egg', 'Brutkammer']].map(([id, ic, t]) => `<button data-a="room-${id}" class="${id === on ? 'on' : ''}"${id === on ? ' aria-current="page"' : ''}>${icon(ic, 26)}${t}${id === 'brood' && id !== on && canBuy.team() ? badge(true) : ''}</button>`).join('')}</div>`;
+const glutNote = busy => meta.glut < 1 ? `${icon('glut', 18)}Goldene Helden bringen Glut. Damit geht es hier schneller.` : busy ? `${icon('glut', 18)}<b>${meta.glut} Glut</b>: Antippen spart ${D.GLOW_MIN} Min.` : `${icon('glut', 18)}Du hast <b>${meta.glut} Glut</b> zum Beschleunigen`;
 const pages = {
   goals() {
     const ready = readyGoals(meta), sum = { gold: ready.reduce((n, g) => n + g.gold, 0), shards: ready.reduce((n, g) => n + g.shards, 0) }, wire = { all: take() };
@@ -188,11 +195,11 @@ const pages = {
     }
     const slots = D.LAB_SLOTS.map((c, i) => {
       const j = l.jobs[i];
-      if (j) return `<div class="slot fill">${icon(j.id, 38)}<span data-end="${j.end}"></span><u data-start="${j.start}" data-stop="${j.end}"></u></div>`;
+      if (j) { const q = meta.glut > 0; wire['hurry-' + j.id] = () => { hurry(meta, j); }; return `<${q ? `button data-a="hurry-${j.id}" aria-label="${D.LAB[j.id].name} mit 1 Glut beschleunigen"` : 'div'} class="slot fill">${icon(j.id, 38)}<span data-end="${j.end}"></span><u data-start="${j.start}" data-stop="${j.end}"></u>${q ? `<em>${icon('glut', 18)}</em>` : ''}</${q ? 'button' : 'div'}>`; }
       if (i < l.slots) return '<div class="slot">Platz<br>frei</div>';
       return i === l.slots ? `<button class="slot" data-a="slot">${icon('lock', 28)}<span>${icon('coin', 16)} ${short(c)}</span></button>` : `<div class="slot" style="opacity:.5">${icon('lock', 28)}</div>`;
     }).join('');
-    screen('lab', 'Labor', `${news.length ? `<h3>Fertig: ${news.join(', ')}</h3>` : ''}<section class="frame"><div class="tray"><div class="slots">${slots}</div></div>${html}</section><p>Forschung läuft weiter, wenn das Spiel zu ist. Tempo, Auto und Raubzüge gelten sofort, der Rest ab der nächsten Runde.</p>`, wire);
+    screen('lab', 'Labor', `${news.length ? `<h3>Fertig: ${news.join(', ')}</h3>` : ''}<section class="frame"><div class="tray"><div class="slots">${slots}</div><p>${glutNote(l.jobs.length)}</p></div>${html}</section><p>Forschung läuft weiter, wenn das Spiel zu ist. Tempo, Auto und Raubzüge gelten sofort, der Rest ab der nächsten Runde.</p>`, wire);
     labTick();
   },
   team() {
@@ -222,7 +229,8 @@ const pages = {
       const right = full ? DONE : j?.k === k ? `<span class="max" data-end="${j.end}"></span>` : btn('evo-' + k, `<span>${icon('coin', 18)}${short(cost.gold)}</span><span>${icon('shard', 18)}${cost.shards}</span><small>${span(broodTime(k, n))}</small>`, 'cost2 ' + (stop ? 'off' : 'go'));
       html += `<div class="card brut">${pics}<div><b>${m.name}${n ? ` <em>Stufe ${n}</em>` : ''}</b>${n ? `<p>${nb(e.gain)}</p><p class="now">${change(dmg(n), full ? '' : dmg(n + 1))}</p>` : `<p>Wird zu: <strong>${e.name}</strong></p><p class="now">${nb(`${e.gain}, ${dmg(1)}`)}</p>`}</div>${right}${full || j?.k === k ? '' : `<div class="xp"><div class="bar"><i style="width:${xp / need * 100}%"></i></div><span>${xp >= need ? 'Bereit!' : `Erfahrung ${xp}/${need}`}</span></div>`}</div>`;
     }
-    const up = j && b.lv[j.k], nest = j ? `<div class="nest on">${figure('evo_' + j.k, !up)}</div><h3>${up ? `${D.EVO[j.k].name} wird stärker` : `${D.MONSTERS[j.k].name} verwandelt sich`}</h3><div class="bar"><u data-start="${j.start}" data-stop="${j.end}"></u></div><p>Fertig in <b data-end="${j.end}"></b></p>` : `<div class="nest">${icon('egg', 74)}</div><p>Die Brutkammer ist frei. Such dir unten ein Monster aus.</p>`;
+    const up = j && b.lv[j.k], nest = j ? `<div class="nest on">${figure('evo_' + j.k, !up)}</div><h3>${up ? `${D.EVO[j.k].name} wird stärker` : `${D.MONSTERS[j.k].name} verwandelt sich`}</h3><div class="bar"><u data-start="${j.start}" data-stop="${j.end}"></u></div><p>Fertig in <b data-end="${j.end}"></b></p>${meta.glut > 0 ? btn('hurry', `${icon('glut', 22)}1 Glut: −${D.GLOW_MIN} Min. <small>(noch ${meta.glut})</small>`, 'pay') : `<p>${glutNote(true)}</p>`}` : `<div class="nest">${icon('egg', 74)}</div><p>Die Brutkammer ist frei. Such dir unten ein Monster aus.</p>`;
+    wire.hurry = () => { hurry(meta, j); };
     screen('brood', 'Monster', `${rooms('brood')}<section class="frame"><div class="tray">${nest}</div>${html}</section><p>Jedes Monster in deinem Team bekommt 1 Erfahrung je geschaffter Welle. Die Brutkammer läuft weiter, wenn das Spiel zu ist, und gilt ab der nächsten Runde. Hybride erben den Schaden ihrer Eltern.</p>`, wire);
     labTick();
   },
@@ -287,10 +295,20 @@ function nextBuy() {
     ...Object.keys(D.UPGRADES).filter(k => (meta.up[k] || 0) < D.UPGRADES[k].max && (k !== 'raid' || meta.raid.team.length)).map(k => ({ id: k, cost: D.upCost(k, meta.up[k] || 0), name: D.UPGRADES[k].name }))].sort((a, b) => a.cost - b.cost);
   const can = list.filter(x => x.cost <= meta.gold); return can.find(x => x.k) || can.find(x => x.id === 'dmg') || can[0] || list[0];
 }
+// Die nächsten Ziele, denen am wenigsten fehlt
+function nearly(depth) {
+  const list = [], add = (name, have, need, left, pics) => { if (have < need && have / need >= 0.3) list.push({ name, q: have / need, left, pics }); };
+  for (const k of meta.own) { const n = meta.brood.lv[k] || 0, need = broodNeed(k, n), have = meta.brood.xp[k] || 0; if (n < D.EVO_MAX && meta.brood.job?.k !== k && meta.team.includes(k)) add(n ? `${mon(k).name} Stufe ${n + 1}` : D.EVO[k].name, have, need, `noch ${need - have} ${need - have > 1 ? 'Wellen' : 'Welle'}`, pic(k)); }
+  const w = waveGoals(meta, depth).find(g => g.state === 'open'); if (w) add(`Ziel: Welle ${w.need}`, meta.bests[depth] || 0, w.need, prize(w), icon('trophy', 26));
+  for (const [k, v] of Object.entries(D.GOALS)) { const g = listGoals(meta, k).find(g => g.state === 'open'); if (g) add(v.name, g.have, g.need, `${short(g.have)}/${short(g.need)}`, icon(k, 26)); }
+  return list.sort((a, b) => b.q - a.q).slice(0, 2);
+}
+const loots = c => `<b>${c.jackpot ? 'Jackpot!' : TIERS[c.tier]}</b><div>${[['coin', c.gold], ['shard', c.shards], ['glut', c.glut]].filter(x => x[1]).map(([i, n], j) => `<span style="animation-delay:${0.12 + j * 0.14}s">${icon(i, 24)}${short(n)}</span>`).join('')}</div>`;
 function over(s) {
-  if (shown === 'over') return; const r = result || {}, win = s.won && !s.endless, grow = readyMon(), x = grow ? { k: grow, cost: 0, name: mon(grow).name, note: meta.brood.lv[grow] ? 'Kann stärker werden!' : 'Kann sich entwickeln!' } : nextBuy(), left = x ? x.cost - meta.gold : 0, again = last$ === 'over', gold = Math.round(s.gold);
+  if (shown === 'over') return; const r = result || {}, win = s.won && !s.endless, grow = readyMon(), x = grow ? { k: grow, cost: 0, name: mon(grow).name, note: meta.brood.lv[grow] ? 'Kann stärker werden!' : 'Kann sich entwickeln!' } : nextBuy(), left = x ? x.cost - meta.gold : 0, again = last$ === 'over', gold = Math.round(s.gold), near = nearly(s.depth);
   const step = !x ? '' : `<div class="goalrow">${x.k ? `<div class="pic" style="--t:${mon(x.k).color}">${pic(x.k)}</div>` : tile(x.id)}<div><b>${x.name}</b>${left > 0 ? `<div class="bar"><i style="width:${meta.gold / x.cost * 100}%"></i></div><p>Noch ${short(Math.ceil(left))} Gold</p>` : `<p>${x.note || x.k ? x.note || 'Neues Monster!' : x.id ? change(D.UPGRADES[x.id].text(meta.up[x.id] || 0), D.UPGRADES[x.id].text((meta.up[x.id] || 0) + 1)) : ''}</p>`}</div>${left > 0 ? '' : x.k ? btn('buy', 'Ansehen', 'go') : btn('buy', `${icon('coin', 20)}${short(x.cost)}`, 'go')}</div>`;
-  overlay('over', `<h2>${win ? 'Beute gesichert!' : s.quit ? 'Runde beendet' : 'Schatz geplündert!'}</h2>${r.record ? `<div class="record${again ? ' still' : ''}">Neuer Rekord!</div>` : ''}<p>Ebene ${s.depth} · Bestwert Welle ${meta.bests[s.depth]}${r.xp ? `<br>Dein Team: +${r.xp} Erfahrung` : ''}</p><div class="loot"><div>Welle<b data-n="${s.wave}"></b></div><div>Beute<b>${icon('coin', 22)}<span data-n="${gold}"></span></b></div><div>Splitter<b>${icon('shard', 22)}<span data-n="${s.shards}"></span></b></div></div>${r.first || r.note ? `<p class="fresh">${r.note || 'Neu: Labor und Raubzug sind jetzt offen!'}</p>` : ''}${step}${win ? btn('next', `Weiter zu Ebene ${s.depth + 1}`, 'go xl') : btn('new', 'Nochmal', 'go xl')}<div class="two">${btn('up', `${icon('up')}Ausbau${canBuy.up() ? badge(true) : ''}`)}${btn('goals', `${icon('trophy')}Ziele${badge(readyGoals(meta).length)}`)}</div>${btn('menu', 'Zum Menü')}`, {
+  overlay('over', `<h2>${win ? 'Beute gesichert!' : s.quit ? 'Runde beendet' : 'Schatz geplündert!'}</h2>${r.record ? `<div class="record${again ? ' still' : ''}">Neuer Rekord!</div>` : ''}<p>Ebene ${s.depth} · Bestwert Welle ${meta.bests[s.depth]}${r.xp ? `<br>Dein Team: +${r.xp} Erfahrung` : ''}</p><div class="loot"><div>Welle<b data-n="${s.wave}"></b></div><div>Beute<b>${icon('coin', 22)}<span data-n="${gold}"></span></b></div><div>Splitter<b>${icon('shard', 22)}<span data-n="${s.shards}"></span></b></div></div>${meta.chest ? `<button class="chest t${meta.chest.tier}" data-a="chest"><i>${pic('chest')}</i><span><b>${TIERS[meta.chest.tier]}</b>Tippen zum Öffnen</span></button>` : r.open ? `<div class="chest open t${r.open.tier}${r.open.jackpot ? ' jack' : ''}"><i>${pic('chest')}</i><span>${loots(r.open)}</span></div>` : ''}${r.first || r.note ? `<p class="fresh">${r.note || 'Neu: Labor und Raubzug sind jetzt offen!'}</p>` : ''}${step}${near.length ? `<div class="near">${near.map(n => `<div><i>${n.pics}</i><b>${n.name}</b><span>${n.left}</span><div class="bar"><i style="width:${n.q * 100}%"></i></div></div>`).join('')}</div>` : ''}${win ? btn('next', `Weiter zu Ebene ${s.depth + 1}`, 'go xl') : btn('new', 'Nochmal', 'go xl')}<div class="two trio3">${btn('up', `Ausbau${canBuy.up() ? badge(true) : ''}`)}${btn('goals', `Ziele${badge(readyGoals(meta).length)}`)}${btn('menu', 'Menü')}</div>`, {
+    chest: () => { r.open = openChest(meta); },
     buy: () => { if (x.k) { page = 'brood'; return; } if (meta.gold < x.cost) return; settleRaid(meta); meta.gold -= x.cost; meta.up[x.id] = (meta.up[x.id] || 0) + 1; r.note = `${x.name} ist jetzt Stufe ${meta.up[x.id]}`; r.first = false; },
     up: open('up'), goals: open('goals'), new: () => { pick = s.depth; fresh(); }, next: () => { pick = Math.min(meta.depth, s.depth + 1); fresh(); }, menu: toMenu });
   $('card').querySelectorAll('[data-n]').forEach((e, i) => again ? e.textContent = short(+e.dataset.n) : roll(e, 0, +e.dataset.n, 650, 150 + i * 180));
@@ -363,7 +381,7 @@ $('next').onclick = () => { if (!busy()) game.startWave(); };
 $('pause').onclick = () => { if (running) { paused = true; sync(); save(); } };
 $('speed').onclick = () => { speed = speed >= maxSpeed(meta) ? 1 : speed + 1; save(); };
 $('auto').onclick = () => { if (busy()) return; meta.auto = game.s.auto = !game.s.auto; toast(game.s.auto ? 'Auto an: Hybride machst du selbst' : 'Auto aus'); save(); };
-$('hint').addEventListener('click', e => { if (e.target.closest('.tip') && !busy()) { const u = game.s.units[ui.sel]; if (u) monsterCard(u.t, u); return; } if (e.target.id === 'free' && !busy()) { const u = game.s.units[ui.sel]; if (u && (u.lv >= D.HYBRID_FROM || mon(u.t).hybrid) && ui.sure !== u) { ui.sure = u; clearTimeout(sureT); sureT = setTimeout(() => { ui.sure = null; }, 2500); return hint(); } ui.sure = null; if (u) view.leave(ui.sel, u); game.release(ui.sel); ui.sel = -1; hintText = ''; } });
+$('hint').addEventListener('click', e => { const up = e.target.closest('[data-b]'); if (up) { if (!busy() && game.strengthen(up.dataset.b)) { toast(`${mon(up.dataset.b).name}: +${Math.round(D.BOOST * 100 * game.s.boost[up.dataset.b])} % Schaden`); save(); } return; } if (e.target.closest('.tip') && !busy()) { const u = game.s.units[ui.sel]; if (u) monsterCard(u.t, u); return; } if (e.target.id === 'free' && !busy()) { const u = game.s.units[ui.sel]; if (u && (u.lv >= D.HYBRID_FROM || mon(u.t).hybrid) && ui.sure !== u) { ui.sure = u; clearTimeout(sureT); sureT = setTimeout(() => { ui.sure = null; }, 2500); return hint(); } ui.sure = null; if (u) view.leave(ui.sel, u); game.release(ui.sel); ui.sel = -1; hintText = ''; } });
 // Zurück nach einer Pause: zeigen, was die Räuber inzwischen erbeutet haben
 let hiddenAt = Date.now();
 function welcome(seen) {
@@ -390,13 +408,14 @@ function hint() {
     const n = s.units.filter(Boolean), has = k => s.units.some((_, i) => s.units.some((_, j) => game.mergeKind(i, j) === k));
     if (n.some(u => u.st > 0)) h = `Umgesetzte Monster sind im Kampf ${D.MOVE_STUN} Sekunden betäubt`;
     else if (n.length < 2 && s.wave < 2) h = 'Beschwöre Monster, bevor die Helden kommen';
-    else if (has('hybrid')) h = 'Zwei verschiedene ab ★★★: Zieh sie aufeinander!';
+    else if (has('hybrid') && meta.found.length < 3) h = 'Zwei verschiedene ab ★★★: Zieh sie aufeinander!';
     else if (has('level') && s.wave < 4) h = 'Zieh zwei gleiche Monster aufeinander';
     else if (s.wave < 4) h = 'Dunkles Monster mit „zZz“? Es erreicht den Weg nicht, zieh es näher ran';
+    else if (s.wave >= 4 && !s.over) h = `<span class="boosts">${s.team.map(t => { const n = s.boost[t] || 0, c = D.boostCost(n); return `<button data-b="${t}" class="${s.mana < c ? 'off' : ''}" aria-label="${mon(t).name} für die Runde verstärken">${pic(t)}<span><b>+${Math.round(D.BOOST * 100)} %</b>${icon('mana', 13)}${c}</span>${n ? `<em>${n}</em>` : ''}</button>`; }).join('')}</span>`;
     else h = 'Tipp: ★★★ + ein anderes ★★★ ergibt einen Hybrid';
   }
   if (h !== hintText) { // Die Zeile behält immer ihre Höhe, sonst springt das Spielfeld. Lange Texte werden dafür etwas kleiner
-    hintText = h; const b = $('hint'); b.innerHTML = h[0] === '<' ? h : `<span class="txt">${h}</span>`; b.style.fontSize = ''; for (let f = 12.5; f >= 10.5 && high(b); f -= 0.5) b.style.fontSize = f + 'px';
+    hintText = h; const b = $('hint'); b.innerHTML = h[0] === '<' ? h : `<span class="txt">${h}</span>`; b.style.fontSize = ''; paintPics(b); if (b.querySelector('.txt')) for (let f = 12.5; f >= 10.5 && high(b); f -= 0.5) b.style.fontSize = f + 'px';
   }
 }
 const put = (id, t) => { t = String(t); if ($(id).textContent !== t) $(id).textContent = t; };
@@ -448,5 +467,5 @@ function arrived(id) { if (id === 'dungeon') view.bgDepth = 0; else renew(id); i
 await Promise.all([loadSprites(arrived), Promise.race([document.fonts.load('40px Titan'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
 document.body.classList.remove('load'); ready = true;
 [...Object.keys(D.MONSTERS), ...D.BASE.map(k => 'evo_' + k)].forEach((k, i) => setTimeout(() => warm(k), 300 + i * 60));
-buildPowers(); place(); sync(); welcome(lastSeen); requestAnimationFrame(frame);
+buildPowers(); place(); if (!running) unpack(); sync(); welcome(lastSeen); requestAnimationFrame(frame);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});

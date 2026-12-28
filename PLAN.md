@@ -1,0 +1,25 @@
+# Langzeitplan
+
+Jeder Schritt ist für sich spielbar. Erst testen, dann der nächste.
+
+## Leitlinien
+- **Belohnungs-Schleife:** Auslöser, schnelle Handlung, manchmal überraschende Belohnung, Einsatz, der sich später auszahlt. Belohnung statt Druck: nichts verfällt, keine Energie, keine Countdown-Angebote.
+- **Entspannt:** sammeln, freischalten, verbessern, neu starten, stärker werden. Mit der Zeit läuft mehr von selbst.
+- **Stimmig:** Ideen aus anderen Spielen nur, wenn sie zu Dungeon, Monstern und dem Drachen passen.
+- **Spielstände bleiben immer erhalten.**
+
+## Schritte
+1. ✅ Bessere Runden: Beutetruhe, „Fast geschafft“, goldene Helden mit Glut, Monsterart mit Mana verstärken
+2. Der Dungeon als Menü (neuer Look nach Zielbild)
+3. Weltkarte und Reich 1 (Welten 1 bis 10), Relikte, Endlosziele
+4. Neu graben: Urknochen und Drachenskelett (Krallen, Rückgrat, Hinterbeine)
+5. Bequemlichkeit: Schwanz und Flügel, Wunschliste für Pakte
+6. Skelett komplett: Schädel, Rippen, Nest, Körperteile erwachen
+7. Sammlung: Monsterbuch mit Boni, Relikte ausrüsten, schillernde Monster
+8. Reich 2: Königsküche
+9. Entwickelte Hybride und dritte Formen
+10. Reich 3: Blubberkanal
+11. Sternenriss: zweiter Neustart mit Sternbildern
+12. Reiche 4 bis 7: Frosthöhlen, Kristallminen, Schlummergruft, Drachenschmiede
+13. Ur-Ei und Spezial-Dungeons
+14. Reiche 8 bis 10 (Bibliothek, Himmelsruinen, Sternenabgrund) und Finale in Welt 100

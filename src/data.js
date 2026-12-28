@@ -38,6 +38,14 @@ const EVOLVED = Object.fromEntries(Object.entries(EVO).map(([k, e]) => [k, { ...
 export const kind = (k, lv) => lv?.[k] ? EVOLVED[k] : MONSTERS[k];
 // Schaden aus der Brutkammer. Hybride erben den Durchschnitt ihrer Eltern
 export const training = (k, lv) => k.includes('_') ? k.split('_').reduce((n, x) => n + training(x, lv) / 2, 0) : lv?.[k] ? EVO_FIRST * Math.pow(EVO_DMG, lv[k] - 1) : 1;
+// Goldene Helden: selten, zäher, stehlen nichts. Beute = Vielfaches eines normalen Helden und 1 Glut
+export const GOLDEN = { chance: 0.004, from: 3, hp: 1.6, gold: 20 }, GLOW_MIN = 30;
+// Beutetruhe: Anteil an der Beute der Runde, Chance auf Splitter und Glut
+export const CHESTS = [{ gold: 0.12, shards: 0.12, glut: 0.1 }, { gold: 0.2, shards: 0.25, glut: 0.2 }, { gold: 0.3, shards: 0.45, glut: 0.35 }];
+// Monsterart mit Mana für die ganze Runde verstärken
+export const BOOST = 0.2;
+export const boostCost = n => Math.round(60 * Math.pow(1.6, n));
+export const boosted = (k, b) => k.includes('_') ? k.split('_').reduce((n, x) => n + boosted(x, b) / 2, 0) : 1 + BOOST * (b?.[k] || 0);
 export const BASE = ['slime', 'fire', 'skeleton', 'bat', 'mushroom'];
 export const TEAM = 3, MINION_SPEED = 62, BOOM_R = 60, GROW_MAX = 50;
 export const HYBRIDS = Object.keys(MONSTERS).filter(k => MONSTERS[k].hybrid);

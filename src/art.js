@@ -109,6 +109,13 @@ export function drawFigure(g, key, x, y, size, squash = 0, white = 0, row = 'idl
   g.drawImage(p.c, l, t, w, h);
   if (white > 0.02) { const a = g.globalAlpha; g.globalAlpha = a * Math.min(1, white); g.drawImage(p.w, l, t, w, h); g.globalAlpha = a; }
 }
+// Goldene Fassung einer Heldenfigur
+export function drawGold(g, key, x, y, size, squash = 0, white = 0) {
+  const p = sprite(key, 'idle', 0);
+  if (!p.gold) { const c = document.createElement('canvas'); c.width = p.c.width; c.height = p.c.height; const h = c.getContext('2d'); h.drawImage(p.c, 0, 0); h.globalCompositeOperation = 'color'; h.fillStyle = '#ffb400'; h.fillRect(0, 0, c.width, c.height); h.globalCompositeOperation = 'soft-light'; h.fillStyle = '#ffd84a'; h.fillRect(0, 0, c.width, c.height); h.globalCompositeOperation = 'destination-in'; h.drawImage(p.c, 0, 0); p.gold = c; }
+  const k = size / 104, kx = k * (1 + squash), ky = k * (1 - squash), l = x + p.x * kx, t = y + size * 0.42 + p.y * ky; g.drawImage(p.gold, l, t, p.sw * kx, p.sh * ky);
+  if (white > 0.02) { const a = g.globalAlpha; g.globalAlpha = a * Math.min(1, white); g.drawImage(p.w, l, t, p.sw * kx, p.sh * ky); g.globalAlpha = a; }
+}
 // Alle Posen einer Figur vorab zeichnen, damit im Kampf nichts nachgeladen wird
 // Nachgeladenes Bild ersetzt die Platzhalterfigur
 export function renew(key) { for (const id in cache) if (id.startsWith(key)) delete cache[id]; warm(key); }

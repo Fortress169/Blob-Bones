@@ -1,6 +1,6 @@
 import * as D from './data.js';
 import { posAt as flatAt, cellPos, reaches, waveQueue, nearestOnPath, pathDist, PATH_LEN } from './sim.js';
-import { drawFigure, background, footing } from './art.js';
+import { drawFigure, drawGold, background, footing } from './art.js';
 import { poses, stills, spriteOf } from './sprites.js';
 import { form, mon } from './brood.js';
 import { VW, VH, project, unproject } from './proj.js';
@@ -104,6 +104,8 @@ export class View {
         if (hy) this.burst(p.x, p.y + 8, mon(e.t).color, 10, 75, 0.7, 110, 3.5);
         if (e.skip) this.text('Doppelt!', p.x, p.y - 10, '#a6ff7a', 18, 1.2, 30, 0, true); break;
       }
+      case 'glut': { const p = posAt(e.d); this.text('+1 Glut', p.x, p.y - 40, '#ffb04a', 24, 1.8, 40, 0, true); this.shape('beam', p.x, p.y + 22, 40, '#ffe07a', 0.7); this.shape('ring', p.x, p.y, 80, '#ffd84a', 0.7); this.burst(p.x, p.y - 20, '#ffc62e', 24, 190, 1.1, 260, 5); break; }
+      case 'boost': for (const c of e.cells) { const p = POS[c]; this.pop(c, 0.35); this.joyA[c] = 0.24; this.shape('beam', p.x, p.y + 22, 24, '#8fd0ff', 0.45); } break;
       case 'boom': e = project(e.x, e.y); this.burst(e.x, e.y, '#ffb03a', 9, 110, 0.45); this.shape('ring', e.x, e.y, D.BOOM_R * e.s, '#ff7a3d', 0.4); break;
       case 'spawn': this.pop(e.cell, 0.25); break;
       case 'shard': { const p = posAt(e.d); this.text(`+${e.n} Splitter`, p.x, p.y - 40, '#8fe9ff', 24, 1.8, 40, 0, true); this.shape('ring', p.x, p.y, 70, '#8fe9ff', 0.7); break; }
@@ -243,14 +245,15 @@ export class View {
     for (let i = 0; i < Math.min(lives, 15); i++) { const cx = x - 25 + (i * 13) % 52, cy = y + 1 - (i % 3) * 4; g.fillStyle = i % 2 ? '#ffd23f' : '#ffb628'; g.beginPath(); g.ellipse(cx, cy, 6.5, 5, 0, 0, 7); g.fill(); g.stroke(); }
   }
   hero(g, h, x, y, dt, s) {
-    const size = D.HEROES[h.k].size * s * HERO; y -= size * 0.42; const hop = h.stunT > 0 ? 0 : Math.abs(Math.sin(h.d * 0.16)) * 5;
+    const size = D.HEROES[h.k].size * s * HERO * (h.au ? 1.2 : 1); y -= size * 0.42; const hop = h.stunT > 0 ? 0 : Math.abs(Math.sin(h.d * 0.16)) * 5;
     let m = this.marks.get(h.id);
     if (!m) { m = this.spare.pop() || {}; m.hp = h.hp; m.f = 0; m.wait = 0; this.marks.set(h.id, m); }
     m.seen = this.frame; m.f = Math.max(0, m.f - dt); m.wait = Math.max(0, m.wait - dt);
     if (h.hp < m.hp - 0.01 && !m.wait) { m.f = FLASH; m.wait = FLASH_GAP; } // Abstand verhindert Dauerflackern
     m.hp = h.hp;
     const f = m.f / FLASH;
-    const walk = h.stunT > 0 || this.calm ? 0 : Math.sin(h.d * 0.16) * 0.09, come = Math.min(1, Math.max(0, (h.d - 4) / 26)); g.save(); g.globalAlpha = come; g.translate(x, y + size * 0.42 - hop); g.rotate(walk); drawFigure(g, h.k, 0, -size * 0.42, size, f * 0.08, f * 0.9); g.restore();
+    const walk = h.stunT > 0 || this.calm ? 0 : Math.sin(h.d * 0.16) * 0.09, come = Math.min(1, Math.max(0, (h.d - 4) / 26)); g.save(); g.globalAlpha = come; g.translate(x, y + size * 0.42 - hop); g.rotate(walk); if (h.au) { const w = size * 1.9; g.globalAlpha = come * (0.55 + 0.15 * Math.sin(this.t * 5)); g.drawImage(glow('#fff6b0'), -w / 2, -size * 0.45 - w / 2, w, w); g.globalAlpha = come; } (h.au ? drawGold : drawFigure)(g, h.k, 0, -size * 0.42, size, f * 0.08, f * 0.9); g.restore();
+    if (h.au) for (let i = 0; i < 4; i++) { const a = (this.t * 0.9 + i / 4) % 1, r = 5 * Math.sin(a * Math.PI), X = x + Math.sin(i * 2.4 + 1) * size * 0.42, Y = y + size * 0.2 - ((i * 0.37 + a * 0.3) % 1) * size * 0.8; g.fillStyle = '#fffbe0'; g.beginPath(); g.moveTo(X, Y - r); g.quadraticCurveTo(X, Y, X + r, Y); g.quadraticCurveTo(X, Y, X, Y + r); g.quadraticCurveTo(X, Y, X - r, Y); g.quadraticCurveTo(X, Y, X, Y - r); g.fill(); }
     if (h.slowT > 0) { g.globalAlpha = 0.55; g.fillStyle = '#6fd04a'; g.beginPath(); g.ellipse(x, y + size * 0.4, size * 0.42, 6, 0, 0, 7); g.fill(); g.globalAlpha = 1; }
     if (h.psn?.length) { g.fillStyle = '#b6e05a'; for (let i = 0; i < 3; i++) { const a = (this.t * 1.3 + i / 3) % 1; g.globalAlpha = 1 - a; g.beginPath(); g.arc(x - 12 + i * 12, y + 8 - a * 26, 4, 0, 7); g.fill(); } g.globalAlpha = 1; }
   }

@@ -4,6 +4,7 @@ import { settleLab, startJob, raidHours } from '../src/lab.js';
 import { settleRaid, collectRaid } from '../src/raid.js';
 import { newBrood, startBrood, settleBrood, broodStop, earnXp } from '../src/brood.js';
 import { training } from '../src/data.js';
+import { rollChest, openChest, hurry } from '../src/loot.js';
 import { claim, readyGoals, waveGoals } from '../src/goals.js';
 import { Game, newState } from '../src/sim.js';
 function run(t, hp, heroes = 5, sec = 25, evo = {}) {
@@ -76,4 +77,12 @@ const lost = (t, evo = {}) => { // festgehaltene Helden, damit nur der Angriff z
 const near = (a, b) => assert(Math.abs(a - b) < 0.05, `${a} statt ${b}`);
 near(lost('skeleton', { skeleton: 1 }) / lost('skeleton'), 1.2); near(lost('bat', { bat: 1 }) / lost('bat'), 1.5); assert(lost('mushroom', { mushroom: 1 }) > lost('mushroom') * 1.1);
 r = run('slime', 1e5, 1, 5, { slime: 1 }); assert.equal(r.s.heroes[0].slow, 0.45);
+// Goldene Helden, Verstärken, Beutetruhe und Glut
+const gg = new Game(newState(), undefined, () => 0.5), sg = gg.s; gg.golden = 1; sg.wave = 5; gg.startWave(); for (let i = 0; i < 40; i++) gg.step(1 / 30);
+assert(sg.heroes[0].au, 'golden'); const g0 = sg.gold; gg.hurt(sg.heroes[0], 1e9); assert.deepEqual([sg.gold - g0, sg.glut], [40, 1]);
+const lives = sg.lives; sg.heroes = [{ au: 1, id: 99, k: 'knight', hp: 1, max: 1, d: 1e5, slow: 0, slowT: 0, stunT: 0, immT: 0 }]; sg.queue = []; gg.step(1 / 30); assert.equal(sg.lives, lives, 'stiehlt nichts'); assert(!sg.fighting, 'Welle endet auch so');
+sg.mana = 160; const before = gg.damage({ t: 'slime', lv: 1 }), hyb = gg.damage({ t: 'slime_bat', lv: 1 }); assert(gg.strengthen('slime')); assert.equal(sg.mana, 100); assert(gg.strengthen('slime')); assert(!gg.strengthen('slime') && !gg.strengthen('bat'), 'Mana und Team'); near(gg.damage({ t: 'slime', lv: 1 }) / before, 1.4); near(gg.damage({ t: 'slime_bat', lv: 1 }) / hyb, 1.2);
+assert.equal(rollChest({ gold: 100, waves: 4, depth: 1 }), null); assert.deepEqual(rollChest({ gold: 1000, waves: 20, depth: 1 }, () => 0.5), { tier: 2, jackpot: false, gold: 300, shards: 0, glut: 0 });
+const jp = rollChest({ gold: 1000, waves: 12, depth: 1 }, () => 0); assert.deepEqual(jp, { tier: 2, jackpot: true, gold: 900, shards: 4, glut: 3 });
+const ml = { gold: 0, shards: 0, glut: 0, chest: jp }; assert(openChest(ml)); assert.equal(openChest(ml), null); assert.deepEqual([ml.gold, ml.shards, ml.glut], [900, 4, 3]); const jb = { start: 0, end: 3.6e6 }; assert(hurry(ml, jb)); assert.deepEqual([jb.end, ml.glut], [1.8e6, 2]);
 console.log('Alle Fähigkeiten funktionieren');

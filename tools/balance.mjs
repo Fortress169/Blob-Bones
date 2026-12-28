@@ -28,7 +28,8 @@ function play(b, seed, depth = 1, up = {}, team = undefined, powers = {}, lab = 
       const z = a === undefined ? undefined : [...Array(15).keys()].filter(i => reaches(s.units[a].t, i) && pow(i) < pow(a) && !g.mergeKind(a, i)).sort((x, y) => pow(x) - pow(y) || cellPos(y).y - cellPos(x).y)[0];
       if (z !== undefined) { g.move(a, z); did = true; }
     }
-    if (!did && s.mana >= g.cost && s.units.includes(null)) g.summon();
+    if (!did && s.units.includes(null)) { if (s.mana >= g.cost) g.summon(); }
+    else if (!did && b.merge) { const t = [...s.team].sort((x, y) => (s.boost[x] || 0) - (s.boost[y] || 0))[0]; if (s.mana >= D.boostCost(s.boost[t] || 0)) g.strengthen(t); }
     const lead = s.heroes.reduce((a, h) => !a || h.d > a.d ? h : a, null);
     if (lead && s.heroes.length > 4) { const p = posAt(lead.d - 60); g.power('hole', p.x, p.y); g.power('rush'); }
     if (lead && lead.d > 950) g.power('time');
