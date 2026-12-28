@@ -1,5 +1,5 @@
 // Neueste Version aus dem Netz, ohne Verbindung aus dem Cache.
-const CACHE = 'blob-bones-v4';
+const CACHE = 'blob-bones-v5';
 const CORE = ['./', 'style.css', 'manifest.webmanifest', 'icons/icon-192.png', 'assets/sprites/sprites.json', 'assets/sprites/fire_sheet.webp', 'assets/sprites/fire_sheet.json', ...['background', 'chest', 'slime', 'skeleton', 'bat', 'mushroom', 'hero_knight', 'hero_thief', 'hero_healer', 'hero_boss'].map(f => `assets/sprites/${f}.webp`), 'fonts/titan-one.woff2', 'fonts/nunito.woff2', ...['main', 'data', 'sim', 'render', 'art', 'raid', 'lab', 'fx', 'sprites', 'proj', 'hits', 'goals', 'icons', 'world', 'toon', 'scene'].map(f => `src/${f}.js`)];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(CORE))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(n => n.startsWith('blob-bones-') && n !== CACHE).map(n => caches.delete(n)))).then(() => self.clients.claim())));

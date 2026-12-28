@@ -1,7 +1,7 @@
 import * as D from './data.js';
 import { posAt as flatAt, cellPos, reaches, waveQueue, nearestOnPath, pathDist, PATH_LEN } from './sim.js';
 import { drawFigure, background, footing } from './art.js';
-import { poses, stills } from './sprites.js';
+import { poses, stills, spriteOf } from './sprites.js';
 import { VW, VH, project, unproject } from './proj.js';
 import { paintWorld, levelBadge, flicker } from './world.js';
 import { Pool, glow, shadow, label, spring, short } from './fx.js';
@@ -265,7 +265,7 @@ export class View {
   pose(u, cell) {
     if (stills(u.t)) {
       if (cell < 0) return ['idle', 0]; if (u.st > 0) return ['hit', 0]; if (this.shotA[cell] < 0.36) return ['attack', 0]; if (this.joyA[cell] < 0.95) return ['merge', 0];
-      const n = poses(u.t, 'idle'); return ['idle', this.calm ? 0 : Math.floor((this.t * 4.5 + cell * 1.7) % n)];
+      return ['idle', 0];
     }
     if (cell < 0) return ['idle', 3];
     if (u.st > 0) { const t = D.MOVE_STUN - u.st; return ['hit', t < 0.14 ? 0 : t < 0.34 ? 1 : u.st < 0.3 ? 3 : 2]; }
@@ -297,8 +297,17 @@ export class View {
     else if (j < 0.6) up = Math.abs(Math.sin(j / 0.3 * Math.PI)) * 12 * (1 - j / 0.6) * k;
     else r = Math.sin(t * 1.6) * 0.025 * k;
     if (u.t === 'bat') { up += (7 + Math.sin(t * 4) * 3) * k; sq += Math.sin(t * 13) * 0.045 * k; }
-    g.save(); g.translate(x, y - up); g.rotate(r); if (row === 'attack' && side < 0 && stills(u.t)) g.scale(-1, 1); drawFigure(g, u.t, 0, -size * 0.42, size, sq, white, row, i); g.restore();
+    g.save(); g.translate(x, y - up); g.rotate(r); if (row === 'attack' && side < 0 && stills(u.t)) g.scale(-1, 1);
+    if (row === 'idle' && cell >= 0 && poses(u.t, 'body')) this.limbs(g, u.t, size, sq, white, t, Math.min(a - 0.36, j - 0.95 > 0 ? j - 0.95 : 9), k); else drawFigure(g, u.t, 0, -size * 0.42, size, sq, white, row, i);
+    g.restore();
     if (u.t === 'fire' && cell >= 0 && !this.calm) this.smoke(g, x, y - up, size, t, row === 'attack' ? 2 : 1);
+  }
+  // Ruhepose aus Teilen: Arme pendeln stufenlos, nach Angriff oder Jubel (since = Sekunden danach) federn sie nach unten aus
+  limbs(g, key, size, sq, white, t, since, k) {
+    const out = since > 0 && since < 1.2 ? Math.exp(-since * 6) * Math.max(-0.4, Math.cos(since * 9)) : 0, wave = (Math.sin(t * 2.4) * 0.6 + 0.55) * k; sq += out * 0.05 * k;
+    g.scale(1 + sq, 1 - sq); spriteOf(key).joints.forEach((q, n) => { const x = q.x * size, y = (q.y + 0.032) * size, r = q.r * (wave + out * 7 * k); g.translate(x, y); g.rotate(r); g.translate(-x, -y); drawFigure(g, key, 0, -size * 0.42, size, 0, white, 'arm', n); g.translate(x, y); g.rotate(-r); g.translate(-x, -y); });
+    drawFigure(g, key, 0, -size * 0.42, size, 0, white, 'body', 0);
+    if (key === 'fire') { const w = size * 0.62, a = g.globalAlpha; g.globalAlpha = a * (0.2 + 0.09 * Math.sin(t * 6.1) + 0.06 * Math.sin(t * 9.7)); g.drawImage(glow('#ffae3a', 0.05), -w / 2, -size * 0.3 - w / 2, w, w); g.globalAlpha = a; }
   }
   // Rauch aus dem Schornstein, beim Feuern kräftiger
   smoke(g, x, y, size, t, k) {
