@@ -20,7 +20,17 @@
     "boss_7",
     "boss_8",
     "boss_9",
-    "boss_10"
+    "boss_10",
+    "boss_11",
+    "boss_12",
+    "boss_13",
+    "boss_14",
+    "boss_15",
+    "boss_16",
+    "boss_17",
+    "boss_18",
+    "boss_19",
+    "boss_20"
   ],
   "sheets": [
     "evo_slime",
@@ -98,6 +108,36 @@
     },
     "dragon_baby": {
       "size": 1.24
+    },
+    "boss_11": {
+      "size": 1.3
+    },
+    "boss_12": {
+      "size": 1.4
+    },
+    "boss_13": {
+      "size": 1.3
+    },
+    "boss_14": {
+      "size": 1.3
+    },
+    "boss_15": {
+      "size": 1.3
+    },
+    "boss_16": {
+      "size": 1.3
+    },
+    "boss_17": {
+      "size": 1.3
+    },
+    "boss_18": {
+      "size": 1.3
+    },
+    "boss_19": {
+      "size": 1.3
+    },
+    "boss_20": {
+      "size": 1.45
     }
   }
 }
