@@ -12,11 +12,11 @@ export function tint(g, depth, x, y, w, h) { const c = TINT[(depth - 1) % TINT.l
 // Hintergrund für den ganzen Bildschirm hinter Kopfleiste und Pult. Was über das Bild hinausgeht, wird gespiegelt fortgesetzt.
 export function paintWorld(c, field, depth, img) {
   const R = c.getBoundingClientRect(), F = field.getBoundingClientRect(), k = F.width / 390 || 1, r = Math.min(2.5, window.devicePixelRatio || 1), ox = (F.left - R.left) / k, oy = (F.top - R.top) / k, W = R.width / k, H = R.height / k;
-  c.width = R.width * r; c.height = R.height * r; const g = c.getContext('2d'); g.scale(r * k, r * k); g.translate(ox, oy); g.fillStyle = '#23283a'; g.fillRect(-ox, -oy, W, H); if (!img) return;
+  c.width = R.width * r; c.height = R.height * r; const g = c.getContext('2d'); g.scale(r * k, r * k); g.translate(ox, oy); g.fillStyle = '#0e0b0a'; g.fillRect(-ox, -oy, W, H); if (!img) return;
   const w = ART.w / ART.k, h = ART.h / ART.k, x = -ART.x / ART.k, y = -ART.y / ART.k; g.imageSmoothingQuality = 'high';
   for (const i of [-1, 0, 1]) for (const j of [-1, 0, 1]) { if (x + i * w > W - ox || x + (i + 1) * w < -ox || y + j * h > H - oy || y + (j + 1) * h < -oy) continue; g.save(); g.translate(x + (i + (i ? 0.5 : 0)) * w, y + (j + (j ? 0.5 : 0)) * h); if (i) { g.scale(-1, 1); g.translate(-w / 2, 0); } if (j) { g.scale(1, -1); g.translate(0, -h / 2); } g.drawImage(img, 0, 0, w, h + 0.5); g.restore(); }
   tint(g, depth, -ox, -oy, W, H);
-  const y0 = (1770 - ART.y) / ART.k, v = g.createLinearGradient(0, y0, 0, y0 + 120); v.addColorStop(0, '#1a1e2e00'); v.addColorStop(1, '#1a1e2ecc'); g.fillStyle = v; g.fillRect(-ox, y0, W, H);
+  const y0 = (1770 - ART.y) / ART.k, v = g.createLinearGradient(0, y0, 0, y0 + 120); v.addColorStop(0, '#0e0b0a00'); v.addColorStop(1, '#0e0b0aee'); g.fillStyle = v; g.fillRect(-ox, y0, W, H);
 }
 
 // Abzeichen mit der Stufe: blau, Hybride rot. Ab Stufe 3 ein Stern mit Goldrand

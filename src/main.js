@@ -70,7 +70,7 @@ function overlay(name, html, wire = {}, kind = 'modal') {
 function paintPics(box) {
   for (const c of box.querySelectorAll('canvas[data-m]')) {
     c.width = c.height = 320; const g = c.getContext('2d'); g.scale(320 / 108, 320 / 108); const tall = /^(evo_(?!bat)|boss_)/.test(c.dataset.m); drawFigure(g, c.dataset.m, 54, tall ? 60 : 54, tall ? 78 : 90); // die entwickelten Formen sind höher
-    if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#5d6e7c'; g.fillRect(0, 0, 108, 108); }
+    if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#6b5338'; g.fillRect(0, 0, 108, 108); }
   }
 }
 // Kleines Fenster, das über allem liegt (Rückfragen, Willkommen, Monsterkarte). Das Spiel steht solange
@@ -106,6 +106,8 @@ const prize = (g, sep = ' ') => [g.gold && `${icon('coin', 16)}${short(g.gold)}`
 const TINT = { dmg: '#e2504a', mana: '#3f8df0', lives: '#e29a3a', raid: '#e29a3a', hole: '#8fa3b4', rush: '#6fc93a', time: '#4ab8dc', auto: '#4ab8dc', speed: '#f08a2e', brood: '#6fc93a', luck: '#e8dcb8', cd: '#6fc93a', trap: '#e2504a', blood: '#e89a94', greed: '#e8b83a', wild: '#6fc93a' };
 const tile = (id, lv) => `<div class="tile" style="--t:${TINT[id]}">${icon(id, 36)}${lv === undefined ? '' : `<span class="lv">Stufe ${lv}</span>`}</div>`;
 const row = (id, name, n, desc, now, next, right) => `<div class="card row">${tile(id, n)}<div><b>${name}</b>${desc ? `<p>${desc}</p>` : ''}<p class="now">${change(now, next)}</p></div>${right}</div>`;
+// Kachel im Ausbau: Bild und Stufe oben, darunter Name, Wirkung und Knopf
+const cell = (id, name, n, now, next, right) => `<div class="card cell"><div class="head">${icon(id, 40)}<span>Stufe ${n}</span></div><b>${name}</b><p class="now">${change(now, next)}</p>${right}</div>`;
 const nb = t => t.replace(/ %/g, '\u00a0%'); // Zahl und Prozent bleiben zusammen
 const DONE = '<span class="max">Max</span>';
 const buy = (id, kind, cost, ok, extra = '') => btn(id, `${icon(kind, 20)}${short(cost)}${extra}`, ok ? 'go' : 'off');
@@ -170,7 +172,7 @@ function screen(name, title, body, wire, cls = '') {
   const shut = id => (id === 'lab' || id === 'raid') && !unlocked();
   for (const t of ['team', 'up', 'lab', 'raid']) all['tab-' + t] = shut(t) ? () => toast('Erst eine Runde spielen!') : open(t);
   const nav = running ? '' : `<nav>${TABS.map(([id, ic, t]) => `<button data-a="tab-${id}" class="${id === tab ? 'on' : shut(id) ? 'shut' : ''}"${id === tab ? ' aria-current="page"' : ''}>${icon(shut(id) ? 'lock' : ic, 30)}<span>${t}</span>${id !== tab && !shut(id) && canBuy[id]?.() ? badge(true) : ''}</button>`).join('')}</nav>`;
-  overlay(name, `<div class="top">${money('coin', meta.gold)}${money('shard', meta.shards)}${running ? btn('back', 'Zurück', 'go') : title}</div><div class="body ${cls}">${body}</div>${nav}`, all, 'page');
+  overlay(name, `<div class="top room r-${tab}">${money('coin', meta.gold)}${money('shard', meta.shards)}${running ? btn('back', 'Zurück', 'go') : title}</div><div class="body ${cls}">${body}</div>${nav}`, all, 'page');
 }
 
 const monster = (k, on, tag, sub, info = true) => { const m = mon(k); return `<${tag ? `button data-a="${tag}" aria-pressed="${on}"` : 'div'} data-k="${k}" class="mon${on ? ' on' : ''}" style="--t:${m.color}"><div class="pic">${pic(k)}</div>${info ? `<span class="info" aria-label="Werte">${icon('info', 24)}</span>` : ''}<b>${m.name}</b>${sub || ''}${on ? `<span class="tick">${icon('check', 18)}</span>` : ''}</${tag ? 'button' : 'div'}>`; };
@@ -280,14 +282,14 @@ const pages = {
     for (const [id, u] of Object.entries(D.UPGRADES)) {
       const n = meta.up[id] || 0, cost = upCost(id, n), full = n >= u.max;
       wire[id] = () => { if (full || meta.gold < cost) return; settleRaid(meta); meta.gold -= cost; meta.up[id] = n + 1; };
-      html += row(id, u.name, n, '', u.text(n), full ? '' : u.text(n + 1), full ? DONE : buy(id, 'coin', cost, meta.gold >= cost));
+      html += cell(id, u.name, n, u.text(n), full ? '' : u.text(n + 1), full ? DONE : buy(id, 'coin', cost, meta.gold >= cost));
     }
     for (const [id, p] of Object.entries(D.POWERS)) {
       const n = meta.powers[id] || 0, cost = D.powerCost(id, n), full = n >= D.POWER_MAX;
       wire[id] = () => { if (full || meta.shards < cost) return; meta.shards -= cost; meta.powers[id] = n + 1; };
       html2 += row(id, p.name, n, p.desc, n ? p.text(n) : 'Noch gesperrt', full ? '' : p.text(n + 1), full ? DONE : buy(id, 'shard', cost, meta.shards >= cost));
     }
-    screen('up', 'Ausbau', `<h3>Upgrades</h3>${html}<h3>Uralte Mächte</h3><p>Seelensplitter geben besiegte Bosse (Welle 5, 10, 15, 20), in Welt ${pick} je ${D.bossShards(pick)}.</p>${html2}<p>Alles gilt ab der nächsten Runde, Raubzug-Gold sofort.</p>`, wire);
+    screen('up', 'Ausbau', `<h3>Upgrades</h3><div class="cells">${html}</div><h3>Uralte Mächte</h3><p>Seelensplitter geben besiegte Bosse (Welle 5, 10, 15, 20), in Welt ${pick} je ${D.bossShards(pick)}.</p>${html2}<p>Alles gilt ab der nächsten Runde, Raubzug-Gold sofort.</p>`, wire);
   },
   raid() {
     const wire = { collect: () => { bring(); } }, r = meta.raid, room = raidSlots(meta); settleRaid(meta);
@@ -371,13 +373,13 @@ function home() {
   if (goal?.state === 'ready') wire[goal.id] = take(goal.id);
   for (const t of ["up", "lab", "raid", "team"]) wire["tab-" + t] = (t === "lab" || t === "raid") && shut ? () => toast('Erst eine Runde spielen!') : open(t);
   const aim = !goal ? '' : goal.state === 'ready' ? `<button class="aim ready" data-a="${goal.id}">${icon('trophy', 24)}<b>Welle ${goal.need} geschafft!</b><span>${prize(goal)}</span></button>`
-    : `<div class="aim">${icon('trophy', 22)}<b>Ziel: Welle ${goal.need}</b><span>${prize(goal)}</span><i class="bar"><i style="width:${Math.min(100, best / goal.need * 100)}%"></i></i></div>`;
-  overlay('home', `<div class="top">${money('coin', meta.gold)}${money('shard', meta.shards)}${btn('goals', `${icon('trophy')}Ziele${badge(readyGoals(meta).length)}`)}</div><div class="body home">
+    : `<div class="aim">${icon('trophy', 22)}<b>Ziel: Welle ${goal.need}</b><span>${prize(goal)}</span></div>`;
+  overlay('home', `<div class="top">${money('coin', meta.gold)}${money('shard', meta.shards)}</div><div class="body home">
     ${floor('gate', `<i class="glow t1" style="--g:#ff9a2e"></i><i class="glow t2" style="--g:#ff9a2e"></i><h1 class="logo"><span>Blob</span> <em>&amp;</em> <i>Bones</i></h1><button class="squad" data-a="team" aria-label="Team ändern">${meta.team.map(k => pic(k)).join('')}</button>`)}
     ${floor('mid', spot('egg', 'room-brood', 'Brutkammer', { glow: '#ffb52e', sub: job ? `<span data-end="${job.end}">${span(job.end - Date.now())}</span>` : '', mark: !!readyMon(), who: job ? [job.k] : [] }) + spot('brew', 'tab-lab', 'Labor', { glow: '#5dff5a', shut, sub: works ? `<span data-end="${works}">${span(works - Date.now())}</span>` : '', mark: canBuy.lab() }))}
     ${floor('low', spot('vault', 'tab-up', 'Ausbau', { glow: '#ffc93a', mark: canBuy.up() }) + spot('cart', 'tab-raid', 'Raubzug', { shut, sub: sack ? `${icon('coin', 14)}${short(sack)}` : '', mark: canBuy.raid(), who: shut ? [] : meta.raid.team.slice(0, 2) }) + spot('den', 'tab-team', 'Monster', { glow: '#ff5a6a', mark: D.BASE.some(k => !meta.own.includes(k) && meta.gold >= mon(k).price), who: meta.own.filter(k => !meta.team.includes(k)).slice(0, 2) }))}
     ${floor('pit', spot('bones', 'pit', 'Drachengrube', { glow: '#ff6a1e', sub: meta.dig.n || digGain(meta) ? `${icon('ur', 15)}${meta.dig.bones}` : `ab Welt ${DIG_FROM}`, mark: anyGrow(meta) || (!meta.dig.n && digGain(meta) > 0) }))}
-    </div><div class="gatebar">${aim}<div class="depth">${btn('less', '‹', pick > 1 ? '' : 'off')}<button data-a="map" aria-label="Weltkarte öffnen">${icon('map', 26)}<b>Welt ${pick}</b><small>${world(pick).name}</small></button>${btn('more', '›', pick < meta.depth ? '' : 'off')}</div>${btn('new', 'Kämpfen', 'go xl')}</div>`, wire, 'page');
+    </div><div class="gatebar gate">${aim}<div class="depth">${btn('less', '‹', pick > 1 ? '' : 'off')}<div><b>Welt ${pick}</b><small>${world(pick).name}</small></div>${btn('more', '›', pick < meta.depth ? '' : 'off')}</div><div class="orbs">${btn('map', `${icon('map', 32)}Karte`, 'orb')}<div class="way" style="--m:${goal?.state === 'open' ? Math.min(100, best / goal.need * 100) : 0}%">${btn('new', `${icon('fight', 46)}Kämpfen`, 'go orb')}</div>${btn('goals', `${icon('trophy', 32)}Ziele${badge(readyGoals(meta).length)}`, 'orb')}</div></div>`, wire, 'page');
   const b = $('card').querySelector('.body'); b.scrollTop = deep; b.addEventListener('scroll', () => { deep = b.scrollTop; }, { passive: true });
   retry();
 }
@@ -480,6 +482,7 @@ $('powers').addEventListener('click', e => {
   if (id === 'hole') ui.trap = ui.trap === 'hole' ? false : 'hole';
   else if (game.power(id)) { toast(D.POWERS[id].name + '!'); save(); }
 });
+let ring = -1; // Mana als Ring um Beschwören, in Prozent
 function place() {
   const tip = $('hint').getBoundingClientRect(); $('toast').style.bottom = innerHeight - tip.top + 2 + 'px'; // Meldung schwebt über dem unteren Weg, nie über Monstern
   view.resize(); const c = $('game'), k = c.offsetWidth / VW, b = $('powers').style;
@@ -531,7 +534,7 @@ function hud() {
   put('wave', s.endless ? s.wave : `${s.wave}/${s.goal}`); $('waveBar').style.width = Math.min(100, s.wave / s.goal * 100) + '%'; put('depth', `Welt ${s.depth}${s.endless ? ' · endlos' : ''}`); put('lives', s.lives); put('gold', short(s.gold)); put('mana', Math.floor(s.mana)); put('cost', game.cost); put('speed', speed.toLocaleString('de') + '×'); $('auto').hidden = !meta.lab.lv.auto; $('auto').classList.toggle('on', s.auto); $('auto').setAttribute('aria-pressed', s.auto);
   const poor = s.mana < game.cost, full = !s.units.includes(null);
   $('summon').classList.toggle('off', poor || full); $('summon').classList.toggle('poor', poor); put('why', full ? 'Kein Platz' : ''); $('why').hidden = !full; $('price').hidden = full;
-  $('manaBar').style.transform = `scaleX(${Math.min(1, s.mana / game.cost)})`; $('manaRow').classList.toggle('full', !poor);
+  const m = Math.round(Math.min(1, s.mana / game.cost) * 100); if (m !== ring) { ring = m; $('desk').style.setProperty('--m', m + '%'); } $('desk').classList.toggle('full', !poor);
   const foes = s.heroes.length + s.queue.length; put('foes', foes); $('foeBox').classList.toggle('none', !foes);
   $('trap').classList.toggle('armed', ui.trap === 'trap'); $('trap').classList.toggle('off', s.trapCd > 0);
   put('trapT', ui.trap === 'trap' ? 'Weg tippen' : s.trapCd > 0 ? Math.ceil(s.trapCd) + ' s' : 'bereit');
