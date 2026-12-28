@@ -2,6 +2,7 @@ import * as D from './data.js';
 import { posAt as flatAt, cellPos, reaches, waveQueue, nearestOnPath, pathDist, PATH_LEN } from './sim.js';
 import { drawFigure, background, footing } from './art.js';
 import { poses, stills, spriteOf } from './sprites.js';
+import { form, mon } from './brood.js';
 import { VW, VH, project, unproject } from './proj.js';
 import { paintWorld, levelBadge, flicker } from './world.js';
 import { Pool, glow, shadow, label, spring, short } from './fx.js';
@@ -78,8 +79,8 @@ export class View {
   pop(cell, k) { this.popA[cell] = 0; this.popK[cell] = k; }
   event(type, e, s) {
     switch (type) {
-      case 'shot': { const p = FEET[e.cell], q = project(e.x, e.y), m = D.MONSTERS[e.t], from = e.x0 === undefined ? null : project(e.x0, e.y0); if (!from) { this.pop(e.cell, 0.12); this.shotA[e.cell] = 0; } 
-        const st = STYLE[e.t] || 'goo', big = m.hybrid ? 1.35 : 1, x0 = from ? from.x : p.x, y0 = from ? from.y - 12 : p.y - 26, fly = st === 'slash' ? 0 : st === 'wave' ? 0.13 : 0.18;
+      case 'shot': { const p = FEET[e.cell], q = project(e.x, e.y), m = mon(e.t), from = e.x0 === undefined ? null : project(e.x0, e.y0); if (!from) { this.pop(e.cell, 0.12); this.shotA[e.cell] = 0; } 
+        const st = STYLE[e.t] || 'goo', big = m.hybrid ? 1.35 : e.big ? 1.5 : 1, x0 = from ? from.x : p.x, y0 = from ? from.y - 12 : p.y - 26, fly = st === 'slash' ? 0 : st === 'wave' ? 0.13 : 0.18;
         if (fly) this.shape(st, q.x, q.y - 12, 11 * big, m.color, fly, x0, y0);
         this.shape(st + '!', q.x, q.y - (st === 'goo' || st === 'flame' ? 2 : 12), (e.splash ? Math.max(20, e.splash * 0.75) : st === 'spore' ? 21 : 19) * q.s * big, m.color, st === 'spore' ? 0.5 : st === 'slash' ? 0.24 : 0.32, x0, y0, fly * 0.9);
         if (e.splash) this.shape('ring', q.x, q.y, e.splash * q.s, m.color, 0.3, 0, 0, fly * 0.9); break; }
@@ -100,7 +101,7 @@ export class View {
         this.pop(e.cell, 0.4); this.lift[e.cell] = 1; this.joyA[e.cell] = 0;
         this.shape('beam', p.x, p.y + 22, hy ? 34 : 26, c, hy ? 0.6 : 0.42); this.shape('ring', p.x, p.y + 20, hy ? 52 : 40, c, 0.45);
         this.burst(p.x, p.y + 8, c, hy ? 14 : 8, hy ? 95 : 70, 0.6, 130, 3);
-        if (hy) this.burst(p.x, p.y + 8, D.MONSTERS[e.t].color, 10, 75, 0.7, 110, 3.5);
+        if (hy) this.burst(p.x, p.y + 8, mon(e.t).color, 10, 75, 0.7, 110, 3.5);
         if (e.skip) this.text('Doppelt!', p.x, p.y - 10, '#a6ff7a', 18, 1.2, 30, 0, true); break;
       }
       case 'boom': e = project(e.x, e.y); this.burst(e.x, e.y, '#ffb03a', 9, 110, 0.45); this.shape('ring', e.x, e.y, D.BOOM_R * e.s, '#ff7a3d', 0.4); break;
@@ -171,7 +172,7 @@ export class View {
     this.treasure(g, s.lives, box, dt); if (ui.trap && ui.aim) this.aim(g, s, ui);
     for (const [id, o] of this.sums) if ((o.t += dt) >= SUM) { this.sums.delete(id); if (this.texts.n < 48) { const p = posAt(o.d); this.number(short(Math.max(1, o.n)), p.x, p.y, o.c, 15); } }
     this.effects(g, dt);
-    if (ui.drag && s.units[ui.drag.cell]) { const u = s.units[ui.drag.cell], x = ui.drag.sx, y = ui.drag.sy; shadow(g, x, y + 20, 44 * footing(u.t), 0.5); this.unit(g, u, x, y + 4, -1, dt, 1.12); this.unitInfo(g, u, x, y + 4, -1, 1.12); }
+    if (ui.drag && s.units[ui.drag.cell]) { const u = s.units[ui.drag.cell], x = ui.drag.sx, y = ui.drag.sy; shadow(g, x, y + 20, 44 * footing(form(u.t)), 0.5); this.unit(g, u, x, y + 4, -1, dt, 1.12); this.unitInfo(g, u, x, y + 4, -1, 1.12); }
     this.watch(dt);
   }
   // Bleibt das Bild länger unter etwa 45 FPS, sinkt einmal die Auflösung statt der Bildrate
@@ -263,7 +264,7 @@ export class View {
   }
   // Welche Pose des Animationsbogens gerade dran ist: betäubt, freut sich, greift an oder steht
   pose(u, cell) {
-    if (stills(u.t)) {
+    if (stills(form(u.t))) {
       if (cell < 0) return ['idle', 0]; if (u.st > 0) return ['hit', 0]; if (this.shotA[cell] < 0.36) return ['attack', 0]; if (this.joyA[cell] < 0.95) return ['merge', 0];
       return ['idle', 0];
     }
@@ -274,18 +275,18 @@ export class View {
     if (this.calm) return ['idle', 0]; const t = (this.t + cell * 1.73) % 5.2; return ['idle', t < 0.16 ? 1 : t < 0.4 ? 2 : t < 0.85 ? 3 : t < 1.05 ? 2 : t < 1.2 ? 1 : 0];
   }
   // Ein Monster verlässt das Brett (freigelassen)
-  leave(cell, u) { const p = FEET[cell]; if (poses(u.t, 'death')) this.shape('leave', p.x, p.y, tall(u) * p.s, u.t, 0.7); else this.burst(p.x, p.y - 20, D.MONSTERS[u.t].color, 12, 80, 0.6); }
+  leave(cell, u) { const p = FEET[cell]; if (poses(form(u.t), 'death')) this.shape('leave', p.x, p.y, tall(u) * p.s, form(u.t), 0.7); else this.burst(p.x, p.y - 20, mon(u.t).color, 12, 80, 0.6); }
   unit(g, u, x, y, cell, dt, zoom = 1) {
     if (cell >= 0) { zoom *= FEET[cell].s; this.shotA[cell] += dt; this.joyA[cell] += dt; }
-    let sq = Math.sin(this.t * 3 + cell) * 0.025, white = 0, grow = 1; const m = D.MONSTERS[u.t];
+    let sq = Math.sin(this.t * 3 + cell) * 0.025, white = 0, grow = 1; const m = mon(u.t);
     if (cell >= 0) {
-      const a = this.popA[cell] += dt, k = this.popK[cell]; if (a < k && (stills(u.t) || !poses(u.t, 'attack'))) sq -= Math.sin(a / k * Math.PI) * 0.14;
+      const a = this.popA[cell] += dt, k = this.popK[cell]; if (a < k && (stills(form(u.t)) || !poses(form(u.t), 'attack'))) sq -= Math.sin(a / k * Math.PI) * 0.14;
       const l = this.lift[cell]; if (l > 0) { this.lift[cell] = Math.max(0, l - dt * 2.2); white = Math.max(0, l - 0.55) * 1.6; grow = this.calm ? 1 : 0.75 + 0.25 * spring((1 - l) / 1.6); }
     }
     if (m.hybrid) { g.globalAlpha = 0.34; g.drawImage(glow(m.color), x - 38 * zoom, y - 60 * zoom, 76 * zoom, 76 * zoom); }
     g.globalAlpha = cell >= 0 && !reaches(u.t, cell) ? 0.55 : 1;
     const size = tall(u) * zoom * grow, [row, i] = this.pose(u, cell);
-    if (poses(u.t, 'attack') && !stills(u.t)) drawFigure(g, u.t, x, y - size * 0.42, size, sq, white, row, i);
+    if (poses(form(u.t), 'attack') && !stills(form(u.t))) drawFigure(g, form(u.t), x, y - size * 0.42, size, sq, white, row, i);
     else this.act(g, u, x, y, cell, size, sq, white, row, i);
     g.globalAlpha = 1;
   }
@@ -297,10 +298,10 @@ export class View {
     else if (j < 0.6) up = Math.abs(Math.sin(j / 0.3 * Math.PI)) * 12 * (1 - j / 0.6) * k;
     else r = Math.sin(t * 1.6) * 0.025 * k;
     if (u.t === 'bat') { up += (7 + Math.sin(t * 4) * 3) * k; sq += Math.sin(t * 13) * 0.045 * k; }
-    g.save(); g.translate(x, y - up); g.rotate(r); if (row === 'attack' && side < 0 && stills(u.t)) g.scale(-1, 1);
-    if (row === 'idle' && cell >= 0 && poses(u.t, 'body')) this.limbs(g, u.t, size, sq, white, t, Math.min(a - 0.36, j - 0.95 > 0 ? j - 0.95 : 9), k); else drawFigure(g, u.t, 0, -size * 0.42, size, sq, white, row, i);
+    g.save(); g.translate(x, y - up); g.rotate(r); if (row === 'attack' && side < 0 && stills(form(u.t))) g.scale(-1, 1);
+    if (row === 'idle' && cell >= 0 && poses(form(u.t), 'body')) this.limbs(g, form(u.t), size, sq, white, t, Math.min(a - 0.36, j - 0.95 > 0 ? j - 0.95 : 9), k); else drawFigure(g, form(u.t), 0, -size * 0.42, size, sq, white, row, i);
     g.restore();
-    if (u.t === 'fire' && cell >= 0 && !this.calm) this.smoke(g, x, y - up, size, t, row === 'attack' ? 2 : 1);
+    if (form(u.t) === 'evo_fire' && cell >= 0 && !this.calm) this.smoke(g, x, y - up, size, t, row === 'attack' ? 2 : 1);
   }
   // Ruhepose aus Teilen: Arme pendeln stufenlos, nach Angriff oder Jubel (since = Sekunden danach) federn sie nach unten aus
   limbs(g, key, size, sq, white, t, since, k) {
@@ -309,7 +310,7 @@ export class View {
       for (let n = 0; n < J.length; n++) if (J[n].front === !!pass) { const q = J[n], x = q.x * size, y = (q.y + 0.032) * size, r = q.r * ((Math.sin(t * q.speed + n * 0.5 * (q.speed < 5)) * 0.6 + q.bias) * k + out * q.kick * k); g.translate(x, y); g.rotate(r); g.translate(-x, -y); drawFigure(g, key, 0, -size * 0.42, size, 0, white, 'arm', n); g.translate(x, y); g.rotate(-r); g.translate(-x, -y); }
       if (!pass) drawFigure(g, key, 0, -size * 0.42, size, 0, white, 'body', 0);
     }
-    if (key === 'fire') { const w = size * 0.62, a = g.globalAlpha; g.globalAlpha = a * (0.2 + 0.09 * Math.sin(t * 6.1) + 0.06 * Math.sin(t * 9.7)); g.drawImage(glow('#ffae3a', 0.05), -w / 2, -size * 0.3 - w / 2, w, w); g.globalAlpha = a; }
+    if (key === 'evo_fire') { const w = size * 0.62, a = g.globalAlpha; g.globalAlpha = a * (0.2 + 0.09 * Math.sin(t * 6.1) + 0.06 * Math.sin(t * 9.7)); g.drawImage(glow('#ffae3a', 0.05), -w / 2, -size * 0.3 - w / 2, w, w); g.globalAlpha = a; }
   }
   // Rauch aus dem Schornstein, beim Feuern kräftiger
   smoke(g, x, y, size, t, k) {
@@ -321,10 +322,10 @@ export class View {
     if (cell >= 0) zoom *= FEET[cell].s;
     if (u.st > 0) { // Uhr am Boden zeigt, wie lange die Betäubung noch dauert
       const a = -Math.PI / 2; g.lineCap = 'round'; for (const [w, c, e] of [[6, '#0b0a0cb3', 7], [3, '#ffe27a', a + Math.PI * 2 * u.st / D.MOVE_STUN]]) { g.lineWidth = w; g.strokeStyle = c; g.beginPath(); g.ellipse(x, y - 2, 24 * zoom, 10 * zoom, 0, e === 7 ? 0 : a, e); g.stroke(); }
-      if (stills(u.t) || !poses(u.t, 'hit')) this.dizzy(g, x, y - 45 * zoom);
+      if (stills(form(u.t)) || !poses(form(u.t), 'hit')) this.dizzy(g, x, y - 45 * zoom);
     }
     if (cell >= 0 && !reaches(u.t, cell)) { label(g, 'zZz', x - 22 * zoom, y + 4, 14, '#e4ecf0'); }
-    levelBadge(g, u.lv, D.MONSTERS[u.t].hybrid, x + 22 * zoom, y - 1 * zoom, zoom * 0.76 * (cell >= 0 && this.can[cell] && !this.calm ? 1.05 + 0.09 * Math.sin(this.t * 4.5) : 1));
+    levelBadge(g, u.lv, mon(u.t).hybrid, x + 22 * zoom, y - 1 * zoom, zoom * 0.76 * (cell >= 0 && this.can[cell] && !this.calm ? 1.05 + 0.09 * Math.sin(this.t * 4.5) : 1));
   }
   dizzy(g, x, y) { for (let i = 0; i < 3; i++) { const a = this.t * 5 + i * 2.1; label(g, '★', x + Math.cos(a) * 13, y + Math.sin(a) * 4, 12, '#ffe14d'); } }
   // Einschlag am Ziel, je nach Angriffsart

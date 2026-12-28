@@ -6,6 +6,7 @@ const DIR = 'assets/sprites/';
 // Figur im Spiel -> Asset-Key (= Dateiname ohne .png)
 export const ASSETS = {
   slime: 'slime', fire: 'fire', skeleton: 'skeleton', bat: 'bat', mushroom: 'mushroom',
+  evo_slime: 'evo_slime', evo_fire: 'evo_fire', evo_skeleton: 'evo_skeleton', evo_bat: 'evo_bat', evo_mushroom: 'evo_mushroom',
   slime_fire: 'hybrid_lava', slime_skeleton: 'hybrid_bone', fire_skeleton: 'hybrid_hellknight', slime_bat: 'hybrid_sticky', slime_mushroom: 'hybrid_swamp',
   fire_bat: 'hybrid_ember', fire_mushroom: 'hybrid_spore', skeleton_bat: 'hybrid_vampire', skeleton_mushroom: 'hybrid_rot', bat_mushroom: 'hybrid_dream',
   knight: 'hero_knight', thief: 'hero_thief', healer: 'hero_healer', boss: 'hero_boss', minion: 'minion', chest: 'chest', dungeon: 'background',

@@ -2,10 +2,12 @@
 import assert from 'node:assert/strict';
 import { settleLab, startJob, raidHours } from '../src/lab.js';
 import { settleRaid, collectRaid } from '../src/raid.js';
+import { newBrood, startBrood, settleBrood, broodStop, earnXp } from '../src/brood.js';
+import { training } from '../src/data.js';
 import { claim, readyGoals, waveGoals } from '../src/goals.js';
 import { Game, newState } from '../src/sim.js';
-function run(t, hp, heroes = 5, sec = 25) {
-  const ev = {}, g = new Game(newState(), (k, e) => { ev[k] = (ev[k] || 0) + 1; }, () => 0.5), s = g.s, r = { ev, s, back: 0, hp: [], slow: 0, poison: 0, minions: 0 };
+function run(t, hp, heroes = 5, sec = 25, evo = {}) {
+  const ev = {}, g = new Game(newState(1, {}, undefined, {}, {}, evo), (k, e) => { ev[k] = (ev[k] || 0) + 1; }, () => 0.5), s = g.s, r = { ev, s, back: 0, hp: [], slow: 0, poison: 0, minions: 0 };
   s.wave = 1; s.fighting = true; s.lives = 99; s.units[6] = { t, lv: 1, cd: 0 };
   for (let i = 0; i < heroes; i++) s.heroes.push({ id: i, k: 'knight', hp, max: hp, d: 150 + i * 14, slow: 0, slowT: 0, stunT: 0, immT: 0 });
   for (let i = 0; i < sec * 30 && s.fighting; i++) {
@@ -60,4 +62,18 @@ assert.deepEqual(readyGoals(mg).map(g => g.id), ['w1-5', 'w1-10', 'w1-15', 'hybr
 assert.equal(claim(mg, 'w1-20').n, 0, 'nicht erreicht'); assert.equal(claim(mg, 'w1-5').gold, 50); assert.equal(claim(mg, 'w1-5').n, 0, 'nur einmal');
 claim(mg); assert.deepEqual([mg.gold, mg.shards, readyGoals(mg).length], [300, 2, 0]); mg.kills = 500; assert.equal(claim(mg).gold, 200);
 assert.equal(waveGoals(mg, 2)[0].gold, 80);
+// Brutkammer: Erfahrung, Kosten, Zeit und die neuen Fähigkeiten
+const mb = { gold: 1200, shards: 5, own: ['slime'], brood: newBrood() };
+assert.equal(broodStop(mb, 'bat'), 'own'); earnXp(mb, ['slime', 'fire'], 59); assert(!startBrood(mb, 'slime', 0), 'zu wenig Erfahrung'); earnXp(mb, ['slime'], 3);
+assert(startBrood(mb, 'slime', 0)); assert.deepEqual([mb.gold, mb.shards, mb.brood.xp.slime], [0, 0, 2]); assert.equal(broodStop(mb, 'slime'), 'busy');
+assert.equal(settleBrood(mb, 59 * 60e3), null); assert.equal(settleBrood(mb, 60 * 60e3), 'slime'); assert.equal(settleBrood(mb, 60 * 60e3), null); assert.deepEqual([mb.brood.lv.slime, mb.brood.news], [1, ['slime']]);
+assert.equal(training('slime', {}), 1); assert.equal(training('slime', { slime: 1 }), 1.2); assert.equal(training('slime_bat', { slime: 1 }), 1.1, 'Hybrid erbt');
+const lost = (t, evo = {}) => { // festgehaltene Helden, damit nur der Angriff zählt
+  const g = new Game(newState(1, {}, undefined, {}, {}, evo)), s = g.s; s.wave = 1; s.fighting = true; s.units[6] = { t, lv: 1, cd: 0 };
+  for (let i = 0; i < 3; i++) s.heroes.push({ id: i, k: 'knight', hp: 1e5, max: 1e5, d: 270 + i * 5, slow: 0, slowT: 0, stunT: 99, immT: 99 });
+  for (let i = 0; i < 1200; i++) g.step(1 / 30); return s.heroes.reduce((n, h) => n + 1e5 - h.hp, 0) / (evo[t] ? 1.2 : 1);
+};
+const near = (a, b) => assert(Math.abs(a - b) < 0.05, `${a} statt ${b}`);
+near(lost('skeleton', { skeleton: 1 }) / lost('skeleton'), 1.2); near(lost('bat', { bat: 1 }) / lost('bat'), 1.5); assert(lost('mushroom', { mushroom: 1 }) > lost('mushroom') * 1.1);
+r = run('slime', 1e5, 1, 5, { slime: 1 }); assert.equal(r.s.heroes[0].slow, 0.45);
 console.log('Alle Fähigkeiten funktionieren');

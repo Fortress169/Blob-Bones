@@ -44,7 +44,8 @@ export const reaches = (type, cell) => {
   return nearestOnPath(p.x, p.y).dist <= D.MONSTERS[type].range;
 };
 
-export const newState = (depth = 1, up = {}, team = D.BASE.slice(0, D.TEAM), powers = {}, lab = {}) => ({
+export const newState = (depth = 1, up = {}, team = D.BASE.slice(0, D.TEAM), powers = {}, lab = {}, evo = {}) => ({
+  evo: { ...evo },
   lab: { ...lab }, auto: false, autoT: 0,
   powers: { ...powers }, pcd: {}, hole: null, rush: 0, shards: 0,
   depth, team: [...team], minions: [], dmgUp: up.dmg || 0,
@@ -75,7 +76,7 @@ export class Game {
     return Math.round((D.SUMMON_COST + s.summons * D.SUMMON_STEP) * Math.pow(1.3, s.pacts.wild) * (1 - 0.04 * (s.lab.brood || 0)));
   }
   damage(u) {
-    return D.MONSTERS[u.t].dmg * Math.pow(D.LEVEL_MULT, u.lv - 1) * Math.pow(1.4, this.s.pacts.blood) * Math.pow(1.1, this.s.dmgUp)
+    return D.MONSTERS[u.t].dmg * Math.pow(D.LEVEL_MULT, u.lv - 1) * Math.pow(1.4, this.s.pacts.blood) * Math.pow(1.1, this.s.dmgUp) * D.training(u.t, this.s.evo)
       * (1 + (D.MONSTERS[u.t].grow || 0) * Math.min(D.GROW_MAX, u.kills || 0));
   }
 
@@ -279,7 +280,7 @@ export class Game {
       if (u.st > 0) { u.st -= dt; return; }
       u.cd -= dt;
       if (u.cd > 0) return;
-      const m = D.MONSTERS[u.t], p = cellPos(cell);
+      const m = D.kind(u.t, s.evo), p = cellPos(cell);
       let target = null, tp;
       for (const h of s.heroes) {
         const q = posAt(h.d);
@@ -287,15 +288,20 @@ export class Game {
       }
       if (!target) { u.cd = 0; return; }
       u.cd = 1 / m.rate;
-      const dmg = this.damage(u), power = dmg / m.dmg;
+      let dmg = this.damage(u), big = false; const power = dmg / m.dmg;
+      if (m.crit && (u.n = (u.n || 0) + 1) >= m.crit) { u.n = 0; dmg *= 2; big = true; }
       if (m.minion) { s.minions.push({ d: pathDist(p.x, p.y), dmg }); this.emit('spawn', { cell }); return; }
-      this.emit('shot', { cell, x: tp.x, y: tp.y, t: u.t, splash: m.splash || 0 });
+      this.emit('shot', { cell, x: tp.x, y: tp.y, t: u.t, splash: m.splash || 0, big });
       const near = (o, r) => s.heroes.filter(h => { const q = posAt(h.d); return Math.hypot(q.x - o.x, q.y - o.y) <= r; });
       let hit = [target];
       if (m.splash) hit = near(tp, m.splash);
       if (m.multi) {
         hit = near(p, m.range).sort((a, b) => b.d - a.d).slice(0, m.multi);
         for (const h of hit.slice(1)) this.emit('shot', { cell, ...posAt(h.d), t: u.t, splash: 0 });
+      }
+      if (m.second) {
+        const h = near(p, m.range).filter(h => h !== target).sort((a, b) => b.d - a.d)[0];
+        if (h) { this.emit('shot', { cell, ...posAt(h.d), t: u.t, splash: 0 }); this.hurt(h, dmg * m.second, m.color); }
       }
       for (let n = 0, from = tp; n < (m.chain || 0); n++) {
         const next = near(from, 85).find(h => !hit.includes(h));

@@ -95,7 +95,7 @@ function sprite(key, row, i) {
   if (cache[id]) return cache[id];
   const n = BOX * RES, f = document.createElement('canvas'); f.width = f.height = n;
   const g = f.getContext('2d', { willReadFrequently: true }); g.scale(RES, RES); g.translate(BOX / 2, BOX / 2);
-  if (s?.rows) paintFrame(g, s, row, i, 47, 104); else if (s) paintSprite(g, s, 47, 104); else draw[key](g);
+  if (s?.rows) paintFrame(g, s, row, i, 47, 104); else if (s) paintSprite(g, s, 47, 104); else draw[key.replace('evo_', '')](g);
   const d = g.getImageData(0, 0, n, n).data; let x0 = n, y0 = n, x1 = 0, y1 = 0;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); const pw = Math.min(n, x1 + 2) - x0, ph = Math.min(n, y1 + 2) - y0;

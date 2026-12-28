@@ -10,7 +10,7 @@ Spielfeld (`background.webp`), Grundmonster, Helden und Truhe sind Einzelbilder.
 
 ### Posenbogen für Monster
 
-Ein quadratisches Bild mit 2x2 Posen (oben normal und Angriff, unten benommen und Jubel): `python3 tools/poses.py bogen.png fire`, danach den Key bei `sheets` eintragen. Der Ofenfresser (`fire`) ist so gebaut.
+Ein quadratisches Bild mit 2x2 Posen (oben normal und Angriff, unten benommen und Jubel): `python3 tools/poses.py bogen.png fire evo_fire`, danach den Dateinamen bei `sheets` eintragen. So sind die entwickelten Monster aus der Brutkammer gebaut: `evo_slime`, `evo_fire`, `evo_skeleton`, `evo_bat`, `evo_mushroom`.
 
 ## Weg 1: Animationsbogen (am schönsten)
 

@@ -10,7 +10,7 @@ export const TRAP_CD = 18, TRAP_R = 62;
 
 export const MONSTERS = {
   slime:    { name: 'Schleim', desc: 'Verlangsamt Helden', color: '#6fd04a', dmg: 5, rate: 1.0, range: 175, slow: 0.35, slowT: 1.6 },
-  fire:     { name: 'Ofenfresser', desc: 'Trifft mehrere Helden auf einmal', color: '#ff9a2e', dmg: 6, rate: 0.8, range: 130, splash: 48 },
+  fire:     { name: 'Feuergeist', desc: 'Trifft mehrere Helden auf einmal', color: '#ff9a2e', dmg: 6, rate: 0.8, range: 130, splash: 48 },
   skeleton: { name: 'Skelett', desc: 'Hoher Schaden, kurze Reichweite', color: '#e9e4d0', dmg: 15, rate: 0.85, range: 108 },
   bat:      { name: 'Fledermaus', desc: 'Greift sehr schnell an', color: '#9b7bf0', dmg: 4.2, rate: 2.6, range: 140, price: 300 },
   mushroom: { name: 'Pilzling', desc: 'Vergiftet, Gift stapelt sich', color: '#e2574c', dmg: 3, rate: 0.8, range: 135, poison: 3.2, poisonT: 3, price: 800 },
@@ -25,6 +25,19 @@ export const MONSTERS = {
   skeleton_mushroom: { name: 'Moderkönig', desc: 'Schickt kleine Skelette auf den Weg', color: '#9db06a', hybrid: true, dmg: 330, rate: 0.65, range: 130, minion: true },
   bat_mushroom:   { name: 'Traumfalter', desc: 'Lässt Helden rückwärts laufen', color: '#c79bff', hybrid: true, dmg: 105, rate: 0.9, range: 150, fear: 1.1 },
 };
+// Brutkammer: entwickelte Formen. Alles, was hier nicht steht, bleibt wie bei der Grundform
+export const EVO_XP = 60, EVO_SHARDS = 5, EVO_MAX = 10, EVO_DMG = 1.06, EVO_FIRST = 1.2;
+export const EVO = {
+  slime:    { name: 'Eimerkrake', desc: 'Verlangsamt Helden stark', color: '#3cc2bd', slow: 0.45, cost: 1200, gain: 'Bremst um 45 % statt 35 %' },
+  fire:     { name: 'Ofenfresser', desc: 'Trifft viele Helden auf einmal', color: '#ff9a2e', splash: 62, cost: 1200, gain: 'Explosion 30 % größer' },
+  skeleton: { name: 'Sargschläger', desc: 'Jeder 5. Schlag trifft doppelt', color: '#e9e4d0', crit: 5, cost: 1200, gain: 'Jeder 5. Schlag trifft doppelt' },
+  bat:      { name: 'Beißbuch', desc: 'Sehr schnell, trifft zwei Helden', color: '#9b7bf0', second: 0.5, cost: 2000, gain: 'Trifft einen zweiten Helden mit halbem Schaden' },
+  mushroom: { name: 'Flaschenspinne', desc: 'Starkes Gift, stapelt sich', color: '#93d62c', poisonT: 4, cost: 3000, gain: 'Gift hält 4 statt 3 Sekunden' },
+};
+const EVOLVED = Object.fromEntries(Object.entries(EVO).map(([k, e]) => [k, { ...MONSTERS[k], ...e }]));
+export const kind = (k, lv) => lv?.[k] ? EVOLVED[k] : MONSTERS[k];
+// Schaden aus der Brutkammer. Hybride erben den Durchschnitt ihrer Eltern
+export const training = (k, lv) => k.includes('_') ? k.split('_').reduce((n, x) => n + training(x, lv) / 2, 0) : lv?.[k] ? EVO_FIRST * Math.pow(EVO_DMG, lv[k] - 1) : 1;
 export const BASE = ['slime', 'fire', 'skeleton', 'bat', 'mushroom'];
 export const TEAM = 3, MINION_SPEED = 62, BOOM_R = 60, GROW_MAX = 50;
 export const HYBRIDS = Object.keys(MONSTERS).filter(k => MONSTERS[k].hybrid);

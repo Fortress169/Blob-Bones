@@ -197,3 +197,22 @@ nav .ic,nav span{position:relative}nav .ic{transition:transform .15s;filter:drop
 body{position:fixed;inset:0;width:100%}footer{align-items:end}#trap,#next{height:78px;overflow:hidden}#trap small,#next small{white-space:nowrap}#summon{height:72px}header{min-height:calc(77px + env(safe-area-inset-top))}
 @media(max-height:600px){#trap,#next{height:78px}#summon{height:72px}}
 @media(max-width:350px){#hint{padding:3px 10px;gap:6px}#hint .btn{font-size:11.5px;padding:1px 7px 3px;margin-right:-6px;-webkit-text-stroke-width:2px}}
+
+/* Brutkammer */
+.rooms{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;margin:0 0 14px;border-radius:var(--r3);border:2px solid #141b22;background:#141b2299;box-shadow:var(--well)}
+.rooms button{position:relative;min-height:46px;display:flex;align-items:center;justify-content:center;gap:6px;border:0;border-radius:11px;background:none;color:#a9b8c2;font:400 16px var(--big)}
+.rooms button.on{background:linear-gradient(#5d6e7c,#3d4954);color:#fff;box-shadow:var(--bevel)}
+.nest{position:relative;width:132px;height:112px;margin:0 auto 8px;display:grid;place-items:center;border-radius:66px 66px 26px 26px;border:2px solid var(--ink);background:radial-gradient(circle at 50% 55%,#ffffff1f,transparent 62%),linear-gradient(#26303a,#151c23);box-shadow:inset 0 2px 0 #ffffff40,inset 0 -12px 18px #0006,0 3px 8px #0006}
+.nest canvas{width:96px;height:96px}
+.nest.on{background:radial-gradient(circle at 50% 60%,#ffd86a,#e8842a 45%,#5a2a1a 100%)}.nest.on canvas{animation:hatch 1.6s ease-in-out infinite}
+@keyframes hatch{0%,100%{transform:none}30%{transform:rotate(-3deg) scale(1.03)}60%{transform:rotate(3deg) scale(.98)}}
+.tray h3{justify-content:center;text-align:center;margin:4px 0}.brut .btn.off{-webkit-text-stroke:0}.brut .btn.off .ic{opacity:.55}.tray .bar u{position:absolute;left:0;top:0;bottom:0;background:linear-gradient(#fffff05c,#fff0 45%),linear-gradient(#ffe07a,#f2a516);text-decoration:none}
+.brut{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px 10px;align-items:center;margin-bottom:8px}.brut:last-child{margin-bottom:0}
+.brut .pic{width:64px;height:64px;border-radius:var(--r2);border:2px solid var(--ink);display:grid;place-items:center;background:radial-gradient(circle at 50% 46%,#ffffff2b,transparent 62%),linear-gradient(#fff0 40%,#141b2266),var(--t)}.brut .pic canvas{width:58px;height:58px}
+.turn{position:relative;width:64px;height:74px}.turn .pic{position:absolute;left:0;top:0;width:50px;height:50px}.turn .pic canvas{width:46px;height:46px}.turn .pic:last-child{left:22px;top:32px;width:42px;height:42px}.turn .pic:last-child canvas{width:36px;height:36px}.turn i{display:none}
+.brut b{font:400 16px/1.12 var(--big);display:block}.brut b em{font:800 13px Nunito,sans-serif;color:#ffd86a;white-space:nowrap}.brut p{font-size:13px;line-height:1.25;color:#c5d0d7;margin:2px 0 0}.brut p strong{color:#fff}.brut .now{font-weight:800;color:#a4cf62}.brut .now em{font-style:normal}
+.brut .btn{width:90px;min-height:50px;font-size:16px;padding:5px 6px 7px;gap:2px 7px;-webkit-text-stroke-width:2.2px;flex-wrap:wrap}.brut .btn span{display:inline-flex;align-items:center;gap:2px}.brut .btn small{font:800 13px/1 Nunito,sans-serif;-webkit-text-stroke:0;width:100%}
+.brut .xp{grid-column:1/-1;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;align-items:center;font-size:13px;font-weight:800;color:#c5d0d7}.brut .xp .bar{margin:0}.brut .xp i{background:linear-gradient(#fffff05c,#fff0 45%),linear-gradient(#a9e85a,#5cb82c)}
+.rays.grow canvas{grid-area:1/1}.rays.grow canvas:first-child{animation:old 1.5s both}.rays.grow canvas:last-child{animation:new 1.5s both}
+@keyframes old{0%,30%{opacity:1;transform:none}60%{filter:brightness(4);opacity:1;transform:scale(1.15)}70%,100%{opacity:0;transform:scale(1.3)}}@keyframes new{0%,55%{opacity:0;transform:scale(.6)}80%{opacity:1;transform:scale(1.12)}100%{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.nest.on canvas{animation:none}.rays.grow canvas:first-child{display:none}.rays.grow canvas:last-child{animation:none}}

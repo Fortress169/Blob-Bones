@@ -3,6 +3,7 @@
     "background",
     "chest",
     "slime",
+    "fire",
     "skeleton",
     "bat",
     "mushroom",
@@ -12,7 +13,11 @@
     "hero_boss"
   ],
   "sheets": [
-    "fire"
+    "evo_slime",
+    "evo_fire",
+    "evo_skeleton",
+    "evo_bat",
+    "evo_mushroom"
   ],
   "tune": {
     "bat": {
@@ -31,11 +36,24 @@
     "hero_boss": {
       "size": 1.3
     },
-    "fire": {
-      "size": 1.16
-    },
     "chest": {
       "size": 1.05
+    },
+    "evo_fire": {
+      "size": 1.16
+    },
+    "evo_slime": {
+      "size": 1.1
+    },
+    "evo_skeleton": {
+      "size": 1.12
+    },
+    "evo_bat": {
+      "size": 0.84,
+      "shadow": 0.75
+    },
+    "evo_mushroom": {
+      "size": 1.1
     }
   }
 }
