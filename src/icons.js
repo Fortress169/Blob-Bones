@@ -1,104 +1,30 @@
-// Eigene Symbole, einmal beim Start gezeichnet und als CSS-Hintergrund abgelegt. Raster: 32 × 32.
-import { INK, toon, flat, rod, shine } from './toon.js';
+// Symbole: gemalte liegen im Sammelbild icons.webp (tools/icons.py), schlichte Zeichen werden beim Start gezeichnet
+import { toon, rod } from './toon.js';
+const URL = 'assets/sprites/icons.webp', COLS = 10, CELL = 192;
+// Reihenfolge im Sammelbild, zeilenweise
+const SHEET = ('gate blob up sack coin mana glut shard ur map trophy book fight trap chest egg '
+  + 'skull star lock info flask auto speed clover scroll hole rush time wild blood sword hail '
+  + 'relic1 relic2 relic3 relic4 relic5 relic6 relic7 relic8 relic9 relic10 relic11 relic12 relic13 relic14 relic15 relic16 relic17 relic18 relic19 relic20 '
+  + 'krallen ruecken beine schwanz fluegel schaedel rippen nest').split(' '), ROWS = Math.ceil(SHEET.length / COLS);
 const O = { w: 2.3, k: 0.3, top: 3, bottom: 29 };
-const circle = (x, y, r, r2 = r) => `M${x - r} ${y}a${r} ${r2} 0 1 0 ${r * 2} 0a${r} ${r2} 0 1 0 ${-r * 2} 0Z`;
-const DROP = 'M16 2.500c6 8 9.800 12.300 9.800 17a9.800 9.800 0 0 1-19.600 0C6.200 14.800 10 10.500 16 2.500Z';
-const spark = (g, x, y, r, c = '#fff') => flat(g, c, `M${x} ${y - r}Q${x} ${y} ${x + r} ${y}Q${x} ${y} ${x} ${y + r}Q${x} ${y} ${x - r} ${y}Q${x} ${y} ${x} ${y - r}Z`);
-const drop = (g, c, deep) => { toon(g, c, DROP, O); flat(g, deep, 'M9 20.500c2 3.500 9 4 14.200-1.500c.400 5-3.200 8-7.200 8s-6.600-3-7-6.500Z'); shine(g, 11.8, 15.8, 1.7, 3.8, 0.5, 0.9); shine(g, 12, 21.6, 1.1, 1.1, 0, 0.8); };
-const coin = (g, x, y, r) => { toon(g, '#ffb61c', circle(x, y, r), O); flat(g, '#ffd451', circle(x, y - r * 0.03, r * 0.66), '#c47a06', r * 0.11); };
-const blade = (g, a, hilt = '#ffc42e') => {
-  g.save(); g.translate(16, 16); g.rotate(a);
-  toon(g, '#cfdcec', 'M-3.600 6.500V-10L0-15.500 3.600-10V6.500Z', { ...O, top: -15, bottom: 8 }); flat(g, '#f7fbff', 'M-2.300 5.500V-9.600L-.300-12.700V5.500Z');
-  rod(g, '#a8602c', 'M0 9.500V13', 3); rod(g, hilt, 'M-5.500 7.500H5.500', 2.8); toon(g, hilt, circle(0, 14, 1.9), O); g.restore();
-};
 const DRAW = {
-  coin(g) { coin(g, 16, 15.7, 12.8); flat(g, '#c47a06', 'M14.200 11.200a1.800 1.800 0 0 1 3.600 0v8.600a1.800 1.800 0 0 1-3.600 0Z'); flat(g, '#fff0b0', 'M14.800 11a1 1 0 0 1 1.300 0v8.400h-1.300Z'); shine(g, 9.8, 8.6, 3.2, 1.4, -0.75, 0.9); },
-  ur(g) { rod(g, '#f6ecd2', 'M10 22L22 10', 5); for (const [x, y] of [[8, 20], [12, 25], [20, 7], [25, 12]]) toon(g, '#f6ecd2', `M${x - 4} ${y}a4 4 0 1 0 8 0a4 4 0 1 0-8 0`, O); rod(g, '#f6ecd2', 'M10 22L22 10', 3.6); rod(g, '#ff8a3a', 'M13.500 18.500L18.500 13.500', 2); },
-  krallen(g) { for (const x of [6, 14, 22]) toon(g, '#ff8a6b', `M${x} 4c5 6 6 14-1 24-1-9-3-16 1-24Z`, O); },
-  ruecken(g) { for (const y of [4, 12, 20]) toon(g, '#8fbcff', `M10 ${y + 2}l-6-1 5 5 1 2h12l1-2 5-5-6 1Z`, O); },
-  beine(g) { toon(g, '#ffd84a', 'M9 3h8l1 12 8 5c4 3 2 9-2 9H8c-3 0-4-3-3-6 3-6 5-12 4-20Z', O); },
-  schwanz(g) { for (const [x, y, r] of [[8, 7, 4.6], [14, 12, 4], [19, 18, 3.4], [23, 24, 2.8]]) toon(g, '#8fe39a', circle(x, y, r), O); },
-  fluegel(g) { toon(g, '#7fd0ff', 'M4 27C4 13 12 4 28 4C24 8 25 12 22 15C19 14 17 17 16 20C12 19 8 22 4 27Z', O); },
-  schaedel(g) { toon(g, '#efe6ff', 'M7 9L3 2C9 2 12 5 13 8H19C20 5 23 2 29 2L25 9C27 13 26 17 23 19L21 28H11L9 19C6 17 5 13 7 9Z', O); for (const x of [11.5, 20.5]) flat(g, '#8a4ae0', circle(x, 14, 2.6)); flat(g, INK, 'M14 21L15 24H13ZM18 21L19 24H17Z'); },
-  rippen(g) { for (const y of [7, 14, 21]) for (const s of ['M15 ' + y + 'C8 ' + (y - 3) + ' 4 ' + y + ' 5 ' + (y + 6), 'M17 ' + y + 'C24 ' + (y - 3) + ' 28 ' + y + ' 27 ' + (y + 6)]) rod(g, '#ffd58a', s, 2.6); rod(g, '#ffc45c', 'M16 4V28', 3.6); },
-  nest(g) { toon(g, '#5a4a44', 'M16 4c5 0 8 7 8 12a8 8 0 0 1-16 0C8 11 11 4 16 4Z', O); flat(g, '#ff9a3a', 'M10.500 14l3-2 2.500 3 3-3 2.500 2.500-2.500 3-3-2-3 2.500Z'); toon(g, '#ff9fd0', 'M3 19c4 3 22 3 26 0 0 6-4 10-13 10S3 25 3 19Z', O); },
-  hail(g) { for (const [x, y] of [[10, 10], [21, 21]]) { g.save(); g.translate(x, y); g.rotate(-0.75); rod(g, '#efe2ff', 'M-5 0H5', 4.4); for (const s of [-1, 1]) for (const t of [-1, 1]) toon(g, '#efe2ff', circle(s * 6.500, t * 2.300, 2.900), O); rod(g, '#efe2ff', 'M-6 0H6', 4, 0.01); g.restore(); } for (const d of ['M20 4L23 1.500', 'M25 9L28 6.500', 'M5 23L8 20.500']) rod(g, '#c99bff', d, 2, 1.500); },
-  book(g) { toon(g, '#b0482f', 'M5 5h20a2 2 0 0 1 2 2v20a2 2 0 0 1-2 2H7a3 3 0 0 1-3-3V6Z', O); flat(g, '#f4ead0', 'M7 23.500h18v3H7.500a1.500 1.500 0 0 1-.5-3Z'); flat(g, '#ffd23c', 'M16 8l1.800 4 4.200.4-3.200 2.900 1 4.200L16 17.300l-3.800 2.200 1-4.200L10 12.400l4.200-.4Z'); },
-  relic1(g) { toon(g, '#b98a63', 'M5 21C4 8 11 4 16 4s12 4 11 17Z', O); toon(g, '#7d5236', 'M3 20h26v5H3Z', O); rod(g, '#e6c3a0', 'M16 5v14', 2.4); },
-  relic2(g) { toon(g, '#8a5a2e', 'M13 17h6l-1.500 12h-3Z', O); toon(g, '#ff8a22', 'M16 2C18 7 24 9 23 14A7 6 0 0 1 9 14C9 10 13 8 16 2Z', O); flat(g, '#ffe06a', 'M16 9C17 12 19.500 12 19 15A3.500 3 0 0 1 13 15C13 13 15 12 16 9Z'); },
-  relic3(g) { toon(g, '#f4ecd6', 'M8 5h16a3 3 0 0 1 3 3v16a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V8a3 3 0 0 1 3-3Z', O); flat(g, '#3a2b22', 'M8.500 11a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M18.500 11a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M13.500 16a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M8.500 21a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0M18.500 21a2.500 2.500 0 1 0 5 0a2.500 2.500 0 1 0-5 0'); },
-  relic4(g) { rod(g, '#e8b83a', 'M13 13L20 21L25 20', 3.6); rod(g, '#e8b83a', 'M20 21l-3 4M24 20l1 5', 3); rod(g, '#e8b83a', 'M5 9.500a5 5 0 1 0 10 0a5 5 0 1 0-10 0', 3.4); },
-  relic5(g) { toon(g, '#4fae6a', 'M13 3h6v8c4 2 5 4 5 7v8a3 3 0 0 1-3 3H11a3 3 0 0 1-3-3v-8c0-3 1-5 5-7Z', O); toon(g, '#f1e3bd', 'M8 17h16v7H8Z', O); flat(g, '#d8ffe0', 'M14.500 5h1.500v6h-1.500Z'); },
-  relic6(g) { toon(g, '#f0ead2', 'M12 15h8v11a4 3 0 0 1-8 0Z', O); toon(g, '#3fd67a', 'M3 17C4 1 28 1 29 17C22 20 10 20 3 17Z', O); flat(g, '#e8fff0', 'M8 12a2.400 2.400 0 1 0 5 0a2.400 2.400 0 1 0-5 0M15 8a2 2 0 1 0 4 0a2 2 0 1 0-4 0M20 13a2.200 2.200 0 1 0 4.400 0a2.200 2.200 0 1 0-4.400 0'); },
-  relic7(g) { toon(g, '#c3cdd6', 'M12 3h8v15h-8Z', O); toon(g, '#d9a441', 'M7 17h18v4H7Z', O); toon(g, '#8a5a2e', 'M14 21h4v8h-4Z', O); },
-  relic8(g) { toon(g, '#b98a5a', 'M8 3h16v5H8ZM8 24h16v5H8Z', O); toon(g, '#eef2fb', 'M10 8h12v16H10Z', O); rod(g, '#a9b6cf', 'M11 12l10 3M11 16l10 3M11 20l10 2', 1.4); },
-  relic9(g) { toon(g, '#ffd23c', 'M4 16a12 12 0 1 0 24 0a12 12 0 1 0-24 0', O); flat(g, '#4fb4e8', 'M16 8C18 12 21 14 21 18a5 5 0 0 1-10 0C11 14 14 12 16 8Z'); },
-  relic10(g) { toon(g, '#cfd8df', 'M4 25L3 9l7 6 6-10 6 10 7-6-1 16Z', O); flat(g, '#e2504a', 'M14 20a2 2 0 1 0 4 0a2 2 0 1 0-4 0'); flat(g, '#3f92e6', 'M7.500 20a1.600 1.600 0 1 0 3.200 0a1.600 1.600 0 1 0-3.200 0M21.500 20a1.600 1.600 0 1 0 3.200 0a1.600 1.600 0 1 0-3.200 0'); },
-  relic11(g) { toon(g, '#f8f0dc', 'M9 4C17 3 25 8 25 17C25 22 22 27 18 29C19 20 15 14 8 12Z', O); flat(g, '#e0cfa8', 'M9 6C14 6 20 9 22 15C18 11 14 9.500 9 9.500Z'); },
-  relic12(g) { toon(g, '#f3dfae', 'M16 3C23 10 26 16 25 21C24 26 20 29 16 29S8 26 7 21C6 16 9 10 16 3Z', O); rod(g, '#c9a765', 'M16 10v13', 1.8); },
-  relic13(g) { toon(g, '#ffc23a', 'M3 20C3 11 9 7 16 7S29 11 29 20C29 24 26 26 16 26S3 24 3 20Z', O); rod(g, '#fff0b0', 'M9 13l3 5M15 11l3 6M21 12l2.500 5', 2); },
-  relic14(g) { toon(g, '#dbe6f2', 'M5 19C6 9 16 3 27 4C27 13 21 19 13 20Z', O); toon(g, '#ffcf3d', circle(20, 9, 1.800), O); toon(g, '#8a5a2e', 'M4 18l9 3-2 8-9-3Z', O); },
-  relic15(g) { rod(g, '#e8705a', 'M7 7C5 15 9 17 12 17', 6); rod(g, '#d85a48', 'M15 18C20 15 24 18 23 24', 6); rod(g, '#e8705a', 'M16 7C21 5 26 7 26 12', 6); flat(g, '#ffd0c0', circle(7, 9, 1.300) + circle(23, 21, 1.300) + circle(20, 6.500, 1.300)); },
-  relic16(g) { for (const [x, y, r] of [[11, 12, 7], [21.500, 17, 6], [12, 24, 5]]) { toon(g, '#5a4a48', circle(x, y, r), O); flat(g, '#9a8580', circle(x - r * 0.3, y - r * 0.3, r * 0.3)); } },
-  relic17(g) { toon(g, '#ffd84a', 'M4 12h24v12a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3Z', O); toon(g, '#4fae6a', 'M4 8.500h24V14H4Z', O); flat(g, '#d8a82a', circle(10, 20, 1.700) + circle(17, 23, 1.400) + circle(22, 18.500, 1.700)); flat(g, '#e4fbff', circle(9, 6, 3) + circle(15, 4.500, 2.200)); },
-  relic18(g) { rod(g, '#cfd8df', 'M13 19L5 28', 3.6); toon(g, '#dbe6f2', circle(18, 14, 9), O); toon(g, '#8fd4ff', 'M10.500 12a7.500 7.500 0 0 1 15 0c0 2-15 2-15 0Z', O); flat(g, '#e8f8ff', circle(16, 9, 1.700)); },
-  relic19(g) { toon(g, '#e8f2fa', 'M9 12h14l3 14a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3Z', O); toon(g, '#a9b6c4', 'M9 12C9 5 12 3 16 3S23 5 23 12Z', O); flat(g, '#3a4654', circle(13, 8, 1.200) + circle(19, 8, 1.200) + circle(16, 6, 1.200)); rod(g, '#3f92e6', 'M19 17.500c-2-2-6-1-6 1s6 2 6 4.500-4 3-6 1', 2); },
-  relic20(g) { toon(g, '#ffffff', 'M8 17C2 16 3 7 10 8C11 2 21 2 22 8C29 7 30 16 24 17V22H8Z', O); toon(g, '#d8504a', 'M8 21h16v7H8Z', O); rod(g, '#d5dbe4', 'M13 12v5M19 12v5', 1.600); },
-  star(g) { toon(g, '#ffc42e', 'M16 3l4 8.500 9.300 1.200-6.800 6.400 1.700 9.200L16 23.800l-8.200 4.500 1.700-9.200L2.700 12.700 12 11.500Z', O); },
-  map(g) { toon(g, '#ecd9a8', 'M3 7l8-3 10 3 8-3v21l-8 3-10-3-8 3Z', O); rod(g, '#c0683a', 'M8 21c3-6 6 1 9-5s4-4 7-5', 2); },
-  gate(g) { toon(g, '#8d9aa6', 'M4 28V15A12 12 0 0 1 28 15V28Z', O); toon(g, '#1d2028', 'M8.500 28V15.500A7.500 7.500 0 0 1 23.500 15.500V28Z', O); rod(g, '#c9d2da', 'M12.500 9.500V20M16 8.500V20M19.500 9.500V20M9 14.500H23', 1.6); },
-  glut(g) { toon(g, '#ff7a22', 'M17 2.500C18 9 26.500 12.500 26.500 20.500A10.500 9.500 0 0 1 5.500 20.500C5.500 15.500 9 13.500 10 8.500 12 10 13.300 12 13.600 14 16 11 17.300 7 17 2.500Z', O); flat(g, '#ffd23c', 'M16.500 14C17 18 22 19 22 23A6 5 0 0 1 10 23C10 20 13 19.500 13.500 17.500 15 18 16.300 16.500 16.500 14Z'); },
-  shard(g) { toon(g, '#2f9fe0', 'M16 2 26 12.500 16 30 6 12.500Z', O); flat(g, '#7fe2ff', 'M16 3.800 11.500 12.600 7.600 12.400Z'); flat(g, '#c9f7ff', 'M16 3.800 20.500 12.600H11.500Z'); flat(g, '#5fd0fa', 'M11.500 12.600h9L16 27Z'); flat(g, '#9cecff', 'M7.800 13.200 11.500 12.600 15.400 26.400Z'); spark(g, 13.2, 9.6, 3); },
-  mana(g) { drop(g, '#3f92ff', '#1f63d666'); },
-  blood(g) { drop(g, '#f0474e', '#a3153566'); },
-  chest(g) {
-    toon(g, '#a45a28', 'M4 15h24v10.500a2.500 2.500 0 0 1-2.500 2.500h-19A2.500 2.500 0 0 1 4 25.500Z', O); toon(g, '#c4733a', 'M3.500 15.500C3.500 7.500 7 4 11.500 4h9c4.500 0 8 3.500 8 11.500Z', O);
-    flat(g, '#7c3f18', 'M5.500 20.500h21v1.200h-21Z'); for (const x of [7, 21.6]) flat(g, '#ffc42e', `M${x} 5.800h3.400v21H${x}Z`, '#a86608', 0.7);
-    rod(g, '#ffc42e', 'M4.500 15.500h23', 2.2, 2.4); toon(g, '#ffe07a', 'M12.800 12.500h6.400v6a3.200 3.200 0 0 1-6.400 0Z', O); flat(g, INK, circle(16, 16.3, 1.3)); shine(g, 13.5, 7.2, 3, 0.9, -0.1, 0.6);
-  },
-  sword(g) { blade(g, 0.72); spark(g, 23.5, 7.5, 3); },
-  fight(g) { blade(g, -0.72, '#ff8a3c'); blade(g, 0.72); spark(g, 16, 11.5, 3.4); },
-  sack(g) {
-    toon(g, '#c98645', 'M10.500 10C4 15.500 2.500 28.500 8.500 28.500h15c6 0 4.500-13-2-18.500Z', O); toon(g, '#e6ad6c', 'M9 4.500c3 2.500 5 .500 7 .500s4 2 7-.500l-2.500 5.700h-9Z', O); rod(g, '#8a4a20', 'M11 10.300h10', 1.700);
-    coin(g, 16, 19.700, 5.300); shine(g, 9.300, 17.500, 1.100, 3.200, 0.3, 0.5);
-  },
-  flask(g) {
-    toon(g, '#d9f0ff', 'M12.300 5v7.500L5.300 24c-1.500 2.800.200 4.800 2.700 4.800h16c2.500 0 4.200-2 2.700-4.800L19.700 12.500V5Z', O);
-    flat(g, '#6ed32f', 'M9.600 18.800c3-1.600 5 1.200 12.800-.200l3 5.600c1 2-.300 3-1.800 3H8.400c-1.500 0-2.800-1-1.800-3Z'); flat(g, '#c2f77f', 'M9.600 18.800c3-1.600 5 1.200 12.800-.200l.700 1.300c-6.500 1.700-10.200-.900-14.100.200Z');
-    for (const [x, y, r] of [[12, 24, 1.700], [18.300, 22.800, 1.200], [20.800, 25.500, 0.900]]) flat(g, '#e8ffc8', circle(x, y, r)); toon(g, '#b9793f', 'M11.800 2.500h8.400v3.600h-8.400Z', O); shine(g, 14.200, 10.500, 0.8, 2.800, 0.05, 0.9);
-  },
-  auto(g) {
-    rod(g, '#8ea3ba', 'M16 8V4.500', 1.800); toon(g, '#f0474e', circle(16, 3.800, 2.100), O); toon(g, '#7f95ad', 'M2.800 13.500h4v7h-4ZM25.200 13.500h4v7h-4Z', O);
-    toon(g, '#b4c6d9', 'M11 8h10a6 6 0 0 1 6 6v6a6 6 0 0 1-6 6H11a6 6 0 0 1-6-6v-6a6 6 0 0 1 6-6Z', O); flat(g, '#22304a', 'M10.500 12h11a2.500 2.500 0 0 1 2.500 2.500v2.500a2.500 2.500 0 0 1-2.500 2.500h-11A2.500 2.500 0 0 1 8 17v-2.500A2.500 2.500 0 0 1 10.500 12Z');
-    for (const x of [12, 20]) { flat(g, '#5ff0ff', circle(x, 15.700, 2)); shine(g, x - 0.600, 15, 0.700, 0.700); } rod(g, '#5b6f88', 'M13 22.800h6', 0.900, 0); toon(g, '#7f95ad', 'M9 27h14v2.600H9Z', O); shine(g, 11, 9.900, 2.600, 0.700, -0.1);
-  },
-  speed(g) { toon(g, '#ff8a24', 'M15.500 6.500v19a1.300 1.300 0 0 0 2.100 1l11-9.300a1.500 1.500 0 0 0 0-2.400l-11-9.300a1.300 1.300 0 0 0-2.100 1Z', O); toon(g, '#ffcf3d', 'M3.500 6.500v19a1.300 1.300 0 0 0 2.100 1l11-9.300a1.500 1.500 0 0 0 0-2.400l-11-9.300a1.300 1.300 0 0 0-2.100 1Z', O); shine(g, 6.500, 11.500, 0.9, 2.600, 0); },
-  egg(g) { toon(g, '#fbf0d8', 'M16 2.500c6.200 0 10.300 9.200 10.300 15.500a10.300 10.300 0 0 1-20.600 0C5.700 11.700 9.800 2.500 16 2.500Z', O); flat(g, '#7ed83b', 'M6.200 15.500l4.300-3 4 4.200 4-4.200 3.500 3.600 3.600-2 .600 4.400-4.200 2.200-3.500-3.500-4 4.200-4-4.200-4.400 2.800Z', '#3f8f1c', 0.8); flat(g, '#e0703c', circle(12, 24.300, 1.500)); flat(g, '#e0703c', circle(20, 24.800, 1.100)); shine(g, 12, 8.500, 1.500, 3, 0.45, 0.95); },
-  clover(g) { rod(g, '#4fa61f', 'M16 17c0 5 1 8 4 11', 2.400); for (const [x, y, r, c] of [[10.500, 18.300, 5.400, '#5cc022'], [21.500, 18.300, 5.400, '#5cc022'], [10.800, 9.200, 5.900, '#7ede35'], [21.200, 9.200, 5.900, '#7ede35']]) { toon(g, c, circle(x, y, r), O); shine(g, x - 1.900, y - 2.200, 1.700, 0.9, -0.7, 0.75); } flat(g, '#6acb2a', circle(16, 14, 3.300)); rod(g, '#d3ff9e', 'M16 14l-3-2.500M16 14l3-2.500M16 14l-3 2M16 14l3 2', 0.7, 0); },
-  scroll(g) { toon(g, '#fbefcf', 'M8 5h15.500v20H8Z', O); toon(g, '#e3c78c', circle(24, 6.200, 3.300), O); flat(g, '#a87a3c', circle(24, 6.200, 1.100)); toon(g, '#f1dba6', 'M4.500 24h16.500c0 2.500 1 4.600 3 4.600H8.500c-2.500 0-4-2-4-4.600Z', O); flat(g, '#8c5cf0', 'M15.500 8.500l1.500 3 3.200.400-2.300 2.200.600 3.200-3-1.600-3 1.600.600-3.200-2.300-2.200 3.200-.400Z', '#5a34ab', 0.7); rod(g, '#b99a62', 'M12 20.700h7', 1, 0); },
-  trap(g) { for (const [d, c] of [['M2.500 26 8 8.500 13.500 26Z', '#a9bace'], ['M18.500 26 24 8.500 29.500 26Z', '#a9bace'], ['M9.500 26 16 2.500 22.500 26Z', '#dbe6f2']]) toon(g, c, d, O); flat(g, '#ffffffd0', 'M11.800 24 15.700 8.500 15.200 24Z'); flat(g, '#f0474e', 'M14.200 9.300 16 3.600 17.800 9.300 16.300 11.300Z'); rod(g, '#8a94a8', 'M3.500 27.300h25', 2.600); },
-  hole(g) { toon(g, '#c23a26', circle(16, 16, 13.200, 12.300), O); flat(g, '#7a1716', circle(16, 16.400, 9.600, 8.900)); flat(g, '#0d0608', circle(16, 16.800, 6.400, 5.900)); for (const d of ['M6 14c1.500-5.500 7-8 12-6.300', 'M26.200 18.500c-1.500 5-6.500 7.500-11.500 6.300']) rod(g, '#ffc9a0', d, 1.500, 0); spark(g, 23, 9.300, 2.600); shine(g, 13.700, 14.500, 0.7, 0.7); shine(g, 18.200, 18.500, 0.5, 0.5); },
-  rush(g) { for (const [x, y] of [[9.500, 26], [22.500, 26], [9.500, 22.300], [22.500, 22.300], [16, 24.500], [16, 20.800]]) { toon(g, '#ffb61c', circle(x, y, 6.300, 3.200), O); flat(g, '#ffdc6b', circle(x, y - 0.500, 3.900, 1.500)); } toon(g, '#fff0a0', 'M16 1.800l2.700 5.400 6 .800-4.400 4.100 1.100 5.900-5.400-2.900L10.600 18l1.100-5.900L7.300 8l6-.800Z', O); shine(g, 13.600, 8.700, 1.700, 0.9, -0.6); },
-  time(g) { toon(g, '#dff2ff', 'M9 5.500c0 6.500 5 7.500 5 10.500s-5 4-5 10.500h14C23 20 18 19 18 16s5-4 5-10.500Z', O); flat(g, '#ffb61c', 'M11 9.500c1 3 4 4 5 6 1-2 4-3 5-6ZM11 25.500c.500-3 4-3.500 5-6 1 2.500 4.500 3 5 6Z'); flat(g, '#ffe07a', 'M11 9.500h10l-.600 1.300h-8.800Z'); for (const y of [4.500, 27.500]) rod(g, '#c4733a', `M8 ${y}h16`, 3); shine(g, 11.700, 22, 0.7, 2, 0.3); },
-  wild(g) { const A = 'M10 3.500c0 9 12 9 12 17.500 0 3 0 5-1 7.500', B = 'M22 3.500c0 9-12 9-12 17.500 0 3 0 5 1 7.500'; for (const [y, a, b] of [[6.500, 12, 20], [21, 12, 20], [25, 12.500, 19.500]]) rod(g, '#fff0c0', `M${a} ${y}H${b}`, 1.300, 1.800); rod(g, '#ffc42e', B, 3.800); rod(g, '#7ede35', A, 3.800); },
-  trophy(g) { rod(g, '#ffc42e', 'M8 7H4c0 6 2.500 8.500 6.500 8.800M24 7h4c0 6-2.500 8.500-6.500 8.800', 1.900); toon(g, '#ffc42e', 'M14 17h4v6h-4Z', O); toon(g, '#a45a28', 'M9 23h14v5.500H9Z', O); toon(g, '#ffcb38', 'M7.500 3.500h17c0 10.500-2.500 16-8.500 16s-8.500-5.500-8.500-16Z', O); flat(g, '#fff0a8', 'M10 5.500h2.600c.200 5 1 8.500 2.200 11C11.600 15 10.300 11 10 5.500Z'); flat(g, '#e8960f', 'M17.500 7.200l1 2 2.200.300-1.600 1.500.400 2.200-2-1.100-2 1.100.400-2.200-1.600-1.500 2.200-.300Z'); flat(g, '#ffd451', 'M13 25h6v1.800h-6Z'); },
-  skull(g) { toon(g, '#f8eed8', 'M16 3c8 0 12.300 5 12.300 11 0 4-2 6-5 7v5.500a2 2 0 0 1-2 2H10.700a2 2 0 0 1-2-2V21c-3-1-5-3-5-7C3.700 8 8 3 16 3Z', O); for (const x of [10.800, 21.200]) { flat(g, INK, circle(x, 14.800, 3.500, 3.800)); shine(g, x - 1.100, 13.400, 1, 1); } flat(g, INK, 'M16 17.800l1.700 3h-3.400Z'); rod(g, INK, 'M13.500 24.500v3M18.500 24.500v3', 1.200, 0); shine(g, 10.500, 7.600, 3, 1.200, -0.5); },
-  blob(g) { toon(g, '#74d638', 'M2.800 27C1.800 13.500 7 4.500 16 4.500s14.200 9 13.200 22.500c-6 2.300-20.400 2.300-26.400 0Z', O); for (const x of [11, 21]) { flat(g, '#fff', circle(x, 16.500, 3.700), INK, 1.300); flat(g, INK, circle(x + (x < 16 ? 0.700 : -0.700), 17, 2)); shine(g, x, 15.900, 0.8, 0.8, 0, 1); } rod(g, INK, 'M12 23c2.500 2 5.500 2 8 0', 1.500, 0); shine(g, 9.800, 9.600, 3, 1.500, -0.7); },
-  up(g) { toon(g, '#ffc42e', 'M14.700 3.300a1.800 1.800 0 0 1 2.600 0L28.300 14.500a1.300 1.300 0 0 1-1 2.200H22v10.300a1.800 1.800 0 0 1-1.800 1.800h-8.400A1.800 1.800 0 0 1 10 27V16.700H4.700a1.300 1.300 0 0 1-1-2.200Z', O); flat(g, '#fff0a8', 'M15 6.200 7.800 13.700h4.700V24h1.800V11.800H12Z'); },
-  lock(g) { rod(g, '#f0dca8', 'M10 15v-4a6 6 0 0 1 12 0v4', 2.800); toon(g, '#c08a3a', 'M9 14h14a3.500 3.500 0 0 1 3.500 3.500v7.500a3.500 3.500 0 0 1-3.500 3.500H9A3.500 3.500 0 0 1 5.500 25v-7.500A3.500 3.500 0 0 1 9 14Z', O); flat(g, INK, 'M16 17.800a2.200 2.200 0 0 1 1.200 4v3h-2.400v-3a2.200 2.200 0 0 1 1.200-4Z'); shine(g, 10, 16.800, 2, 0.8, -0.1, 0.7); },
-  info(g) { toon(g, '#8a5f2c', circle(16, 16, 12.5), O); rod(g, '#fff', 'M16 15v7.500', 3.600, 0.01); flat(g, '#fff', circle(16, 9.800, 2.200)); },
   check(g) { rod(g, '#fff', 'm6 17 7 7L27 8', 4.200, 4); },
   pause(g) { rod(g, '#fff', 'M10.500 8v16M21.500 8v16', 5, 3.400); },
   next(g) { rod(g, '#fff', 'M25.500 7.500v17', 3.200); toon(g, '#fff', 'M5 6.500v19a1.300 1.300 0 0 0 2 1l13-9.300a1.500 1.500 0 0 0 0-2.400L7 5.500a1.300 1.300 0 0 0-2 1Z', O); },
 };
 // Symbol je Spielwert
 const ALIAS = { dmg: 'sword', lives: 'chest', raid: 'sack', brood: 'egg', luck: 'clover', cd: 'scroll', greed: 'coin', hybrids: 'flask', kills: 'skull' };
-// Für das Spielfeld als Bild statt als CSS
-export function iconCanvas(id, px) { const c = document.createElement('canvas'); c.width = c.height = px; const g = c.getContext('2d'); g.scale(px / 34, px / 34); g.translate(1, 1); DRAW[id](g); return c; }
+const sheet = new Image(); sheet.src = URL;
+// Für das Spielfeld als Bild statt als CSS, null solange das Sammelbild noch lädt
+export function iconCanvas(id, px) {
+  const n = SHEET.indexOf(id); if (n < 0 || !sheet.complete || !sheet.naturalWidth) return null;
+  const c = document.createElement('canvas'); c.width = c.height = px;
+  c.getContext('2d').drawImage(sheet, n % COLS * CELL, Math.floor(n / COLS) * CELL, CELL, CELL, 0, 0, px, px); return c;
+}
+function drawn(id) { const c = document.createElement('canvas'); c.width = c.height = 144; const g = c.getContext('2d'); g.scale(144 / 34, 144 / 34); g.translate(1, 1); DRAW[id](g); return c.toDataURL(); }
 export function loadIcons() {
-  const css = Object.keys(DRAW).map(id => {
-    return `.i-${id}{background-image:url(${iconCanvas(id, id === 'trophy' ? 360 : 144).toDataURL()})}`;
-  });
+  const css = SHEET.map((id, n) => `.i-${id}{background:url(${URL}) ${n % COLS / (COLS - 1) * 100}% ${Math.floor(n / COLS) / (ROWS - 1) * 100}%/${COLS * 100}% ${ROWS * 100}% no-repeat}`)
+    .concat(Object.keys(DRAW).map(id => `.i-${id}{background-image:url(${drawn(id)})}`));
   document.head.append(Object.assign(document.createElement('style'), { textContent: css.join('') }));
 }
 export const icon = (id, size = 24) => `<g-i class="ic i-${ALIAS[id] || id}" style="width:${size}px;height:${size}px" aria-hidden="true"></g-i>`;
