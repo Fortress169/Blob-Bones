@@ -21,6 +21,8 @@ sure = m > 170
 near = nd.binary_dilation(sure, iterations=4)
 alpha = np.where(near, 1 - np.clip((m - 25) / 150, 0, 1), 1)
 spill = np.where(near, np.maximum(m, 0), 0)
+# Auch schwache Reste der Grundfarbe in schmalen Löchern und an Kanten neutral machen
+spill = np.maximum(spill, np.where(nd.binary_dilation(sure, iterations=14) | (m > 60), np.maximum(m - 12, 0), 0))
 rgb = a - (np.dstack([0 * m, spill, 0 * m]) if green else np.dstack([spill, 0 * m, spill]))
 # Randpixel übernehmen die Farbe der Figur daneben, damit kein farbiger Saum bleibt
 solid = alpha > 0.98

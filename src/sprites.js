@@ -64,7 +64,7 @@ async function sheet(a, tune, n) {
   const [i, m] = await Promise.all([image(`${DIR}${a}_sheet.webp${q}`), fetch(`${DIR}${a}_sheet.json${q}`).then(r => r.json())]);
   if (!m.unit || !m.frames?.idle?.length) throw new Error('leer');
   const size = num(tune.size, 0.5, 1.25, 1);
-  return { img: i, rows: m.frames, stills: !!m.stills, joints: (m.joints || []).map(([x, y, deg]) => ({ x: x * size / m.unit, y: y * size / m.unit, r: deg * Math.PI / 180 })), k: size / m.unit, y: num(tune.y, -0.3, 0.3, 0), shadow: num(tune.shadow, 0, 2, size) };
+  return { img: i, rows: m.frames, stills: !!m.stills, joints: (m.joints || []).map(q => ({ ...q, x: q.x * size / m.unit, y: q.y * size / m.unit, r: q.deg * Math.PI / 180 })), k: size / m.unit, y: num(tune.y, -0.3, 0.3, 0), shadow: num(tune.shadow, 0, 2, size) };
 }
 // Wie viele Posen eine Reihe hat, 0 = keine Animation vorhanden
 export const poses = (id, row) => sprites[id]?.rows?.[row]?.length || 0;

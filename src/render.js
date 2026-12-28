@@ -304,9 +304,11 @@ export class View {
   }
   // Ruhepose aus Teilen: Arme pendeln stufenlos, nach Angriff oder Jubel (since = Sekunden danach) federn sie nach unten aus
   limbs(g, key, size, sq, white, t, since, k) {
-    const out = since > 0 && since < 1.2 ? Math.exp(-since * 6) * Math.max(-0.4, Math.cos(since * 9)) : 0, wave = (Math.sin(t * 2.4) * 0.6 + 0.55) * k; sq += out * 0.05 * k;
-    g.scale(1 + sq, 1 - sq); spriteOf(key).joints.forEach((q, n) => { const x = q.x * size, y = (q.y + 0.032) * size, r = q.r * (wave + out * 7 * k); g.translate(x, y); g.rotate(r); g.translate(-x, -y); drawFigure(g, key, 0, -size * 0.42, size, 0, white, 'arm', n); g.translate(x, y); g.rotate(-r); g.translate(-x, -y); });
-    drawFigure(g, key, 0, -size * 0.42, size, 0, white, 'body', 0);
+    const out = since > 0 && since < 1.2 ? Math.exp(-since * 6) * Math.max(-0.4, Math.cos(since * 9)) : 0, J = spriteOf(key).joints; sq += out * 0.05 * k; g.scale(1 + sq, 1 - sq);
+    for (let pass = 0; pass < 2; pass++) {
+      for (let n = 0; n < J.length; n++) if (J[n].front === !!pass) { const q = J[n], x = q.x * size, y = (q.y + 0.032) * size, r = q.r * ((Math.sin(t * q.speed + n * 0.5 * (q.speed < 5)) * 0.6 + q.bias) * k + out * q.kick * k); g.translate(x, y); g.rotate(r); g.translate(-x, -y); drawFigure(g, key, 0, -size * 0.42, size, 0, white, 'arm', n); g.translate(x, y); g.rotate(-r); g.translate(-x, -y); }
+      if (!pass) drawFigure(g, key, 0, -size * 0.42, size, 0, white, 'body', 0);
+    }
     if (key === 'fire') { const w = size * 0.62, a = g.globalAlpha; g.globalAlpha = a * (0.2 + 0.09 * Math.sin(t * 6.1) + 0.06 * Math.sin(t * 9.7)); g.drawImage(glow('#ffae3a', 0.05), -w / 2, -size * 0.3 - w / 2, w, w); g.globalAlpha = a; }
   }
   // Rauch aus dem Schornstein, beim Feuern kräftiger
