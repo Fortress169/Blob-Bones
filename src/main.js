@@ -62,10 +62,12 @@ function bye(box) {
   box.classList.remove('new'); box.classList.add('bye'); byes[box.id] = setTimeout(() => { box.hidden = true; }, 140);
 }
 document.addEventListener('touchstart', () => {}, { passive: true }); // damit iPhones den gedrückten Zustand zeigen
+// Streifen hinter Uhrzeit und Akku: auf der Startseite Stein, sonst Holz
+function sky(c) { document.querySelector('meta[name=theme-color]').content = c; document.documentElement.style.background = document.body.style.background = c; }
 function overlay(name, html, wire = {}, kind = 'modal') {
   if (shown === name) return;
   const same = last$ === name, card = $('card'), scroll = same ? card.querySelector('.body')?.scrollTop : 0;
-  shown = last$ = name; if (!name) return bye($('overlay')); clearTimeout(byes.overlay); $('overlay').hidden = false;
+  sky(name === 'home' ? '#212a39' : '#4a2813'); shown = last$ = name; if (!name) return bye($('overlay')); clearTimeout(byes.overlay); $('overlay').hidden = false;
   $('overlay').className = kind + (same ? '' : ' new'); card.innerHTML = html;
   if (card.querySelector('.body')) card.querySelector('.body').scrollTop = scroll || 0;
   for (const [id, fn] of Object.entries(wire)) card.querySelector(`[data-a="${id}"]`)?.addEventListener('click', () => {
@@ -222,6 +224,7 @@ function gain(now, next, desc = '') {
   return `<div class="gain">${next ? `${box('', 'Jetzt', a.join(' '))}<i class="arrow right"></i>${box('next', 'Danach', b.join(' '))}` : box('top1', 'Alles erreicht', a.join(' '))}</div>`;
 }
 // Kaufknopf: sagt, was er tut, oder wie viel noch fehlt
+const lasts = ms => { const t = span(ms); return t.length > 8 ? t : `Dauert ${t}`; };
 const UNIT = { coin: 'Gold', shard: 'Splitter' };
 const lack = (kind, cost, have) => toast(`Es fehlen ${short(Math.ceil(cost - have))} ${UNIT[kind]}`);
 const pay = (id, kind, cost, have, verb, stop) => btn(id, `<small>${stop || (have >= cost ? verb : `Es fehlen ${short(Math.ceil(cost - have))}`)}</small><span>${icon(kind, 22)}${short(cost)}</span>`, `pay ${have >= cost && !stop ? 'gold' : 'off'}`);
@@ -308,7 +311,7 @@ const pages = {
       const room = l.jobs.length < labSlots(meta);
       wire[id] = () => { if (startJob(meta, id)) return; if (!room) toast('Alle Plätze belegt'); else if (meta.gold < cost) lack('coin', cost, meta.gold); };
       wire['about-' + id] = about(id, p.name, n, p.max, p.desc, p.text);
-      list.push(card(id, { name: p.name, n, max: p.max, desc: p.desc, now: p.text(n), next: full ? '' : p.text(n + 1), right: full ? DONE : job ? busyTill(job.end) : pay(id, 'coin', cost, meta.gold, `Dauert ${span(labTime(id, n, meta))}`, room ? '' : 'Kein Platz frei') }));
+      list.push(card(id, { name: p.name, n, max: p.max, desc: p.desc, now: p.text(n), next: full ? '' : p.text(n + 1), right: full ? DONE : job ? busyTill(job.end) : pay(id, 'coin', cost, meta.gold, lasts(labTime(id, n, meta)), room ? '' : 'Kein Platz frei') }));
     }
     const free = labSlots(meta), slots = Array.from({ length: D.LAB_SLOTS.length + free - l.slots }, (_, i) => {
       const j = l.jobs[i];
@@ -346,7 +349,7 @@ const pages = {
       const text = x => dmg(x), desc = n ? e.gain : `Wird zu ${e.name}: ${e.gain}`;
       wire['about-' + k] = about(k, n ? e.name : m.name, n, D.EVO_MAX, desc, text, `<div class="crew">${figure(n ? 'evo_' + k : k)}</div>`);
       const why = { busy: 'Kammer belegt', xp: 'Erfahrung fehlt', gold: 'Gold fehlt', shards: 'Splitter fehlen' }[stop];
-      const right = full ? DONE : j?.k === k ? busyTill(j.end) : btn('evo-' + k, `<small>${why || `Dauert ${span(broodTime(k, n))}`}</small><span>${icon('coin', 18)}${short(cost.gold)}</span><span>${icon('shard', 18)}${cost.shards}</span>`, 'pay cost2 ' + (stop ? 'off' : 'gold'));
+      const right = full ? DONE : j?.k === k ? busyTill(j.end) : btn('evo-' + k, `<small>${why || lasts(broodTime(k, n))}</small><span>${icon('coin', 18)}${short(cost.gold)}</span><span>${icon('shard', 18)}${cost.shards}</span>`, 'pay cost2 ' + (stop ? 'off' : 'gold'));
       list.push(card(k, { cls: 'brut', name: n ? e.name : m.name, n, max: D.EVO_MAX, desc, pic: pics, now: text(n), next: full ? '' : text(n + 1), right, extra: full || j?.k === k ? '' : `<div class="xp"><span>Erfahrung</span><div class="bar"><i style="width:${xp / need * 100}%"></i></div><span>${xp >= need ? 'Bereit!' : `${xp}/${need}`}</span></div>` }));
     }
     const up = j && b.lv[j.k], nest = j ? `<div class="nest on">${figure('evo_' + j.k, !up)}</div><h3>${up ? `${D.EVO[j.k].name} wird stärker` : `${D.MONSTERS[j.k].name} verwandelt sich`}</h3><div class="bar"><u data-start="${j.start}" data-stop="${j.end}"></u></div><p>Fertig in <b data-end="${j.end}"></b></p>${meta.glut > 0 ? btn('hurry', `${icon('glut', 22)}1 Glut: −${D.GLOW_MIN} Min. <small>(noch ${meta.glut})</small>`, 'gold') : `<p>${glutNote(true)}</p>`}` : `<div class="nest">${icon('egg', 74)}</div><p>Die Brutkammer ist frei. Such dir unten ein Monster aus.</p>`;
