@@ -7,7 +7,6 @@ import { waveGoals, listGoals, readyGoals, claim } from './goals.js';
 import { newBrood, broodNeed, broodCost, broodTime, broodStop, startBrood, settleBrood, earnXp, useForms, form, mon, trained } from './brood.js';
 import { rollChest, openChest, hurry, TIERS } from './loot.js';
 import { icon, loadIcons } from './icons.js';
-import { drawScene } from './scene.js';
 import { VW, VH } from './proj.js';
 import { loadSprites, drawFigure, warm, renew } from './art.js';
 
@@ -120,7 +119,7 @@ const canBuy = {
   lab: () => meta.lab.news.length > 0 || (meta.lab.jobs.length < meta.lab.slots && Object.keys(D.LAB).some(k => (meta.lab.lv[k] || 0) < D.LAB[k].max && !meta.lab.jobs.some(j => j.id === k) && meta.gold >= labCost(k, meta.lab.lv[k] || 0))),
   raid: () => !meta.raid.team.length || (settleRaid(meta), meta.raid.hours >= raidHours(meta)),
 };
-const TABS = [['team', 'blob', 'Monster'], ['up', 'up', 'Ausbau'], ['home', 'fight', 'Kampf'], ['lab', 'flask', 'Labor'], ['raid', 'sack', 'Raubzug']];
+const TABS = [['team', 'blob', 'Monster'], ['up', 'up', 'Ausbau'], ['home', 'gate', 'Dungeon'], ['lab', 'flask', 'Labor'], ['raid', 'sack', 'Raubzug']];
 // Seite mit Währungen oben und Leiste unten; während einer Runde stattdessen mit Zurück-Knopf
 function screen(name, title, body, wire, cls = '') {
   if (!title.startsWith('<')) title = `<h2>${title}</h2>`;
@@ -263,17 +262,28 @@ const pages = {
   book: () => screen('book', 'Monsterbuch', bookHtml(), {}),
 };
 const take = id => () => { const g = claim(meta, id); if (g.n) toast([g.gold && `+${short(g.gold)} Gold`, g.shards && `+${g.shards} Splitter`].filter(Boolean).join('  '), 'goal'); };
+// Startseite: der Dungeon im Querschnitt. Jeder Raum ist ein Knopf, die Monster wohnen darin
+let deep = 0; // wie weit nach unten gescrollt war
+const crowd = list => `<span class="crowd">${list.map(k => pic(k)).join('')}</span>`;
+const spot = (id, act, name, { sub = '', mark, shut, who = [], glow = '' } = {}) => `<button class="spot ${id}${shut ? ' shut' : ''}" data-a="${act}" aria-label="${name}${shut ? ', noch zu' : ''}">${glow ? `<i class="glow" style="--g:${glow}"></i>` : ''}${who.length ? crowd(who) : ''}${shut ? icon('lock', 34) : ''}<span class="sign"><b>${name}</b>${sub && !shut ? `<small>${sub}</small>` : ''}${!shut && mark ? badge(mark) : ''}</span></button>`;
+const floor = (id, html) => `<div class="floor f-${id}"><img src="assets/sprites/home_${id}.webp" alt="" decoding="sync">${html}</div>`;
 function home() {
   if (shown === 'home') return;
-  const goals = waveGoals(meta, pick), best = meta.bests[pick] || 0, wire = { new: fresh, team: open('team'), goals: open('goals'), less: () => { pick = Math.max(1, pick - 1); }, more: () => { pick = Math.min(meta.depth, pick + 1); } };
-  const road = goals.map(g => { if (g.state === 'ready') wire[g.id] = take(g.id); return `<button data-a="${g.id}" class="${g.state}"${g.state === 'ready' ? '' : ' disabled'}><b>${g.state === 'done' ? icon('check', 22) : g.need}</b>${g.state === 'done' ? '' : `<span>${prize(g, '</span><span>')}</span>`}</button>`; }).join('');
-  screen('home', btn('goals', `${icon('trophy')}Ziele${badge(readyGoals(meta).length)}`), `<canvas id="scene"></canvas><h1 class="logo"><span>Blob</span> <em>&amp;</em> <i>Bones</i></h1>
-    <button class="trio" data-a="team" aria-label="Team ändern">${meta.team.map(k => pic(k)).join('')}</button>
-    <div class="stage">${btn('less', '‹', pick > 1 ? '' : 'off')}<div><span class="big out">Ebene ${pick}</span>${best ? `Bestwert ${best}` : 'Noch nicht gespielt'}${pick > 1 ? ` · ${short(D.goldMult(pick) * 100)} % Gold` : ''}</div>${btn('more', '›', pick < meta.depth ? '' : 'off')}</div>
-    <div class="road" style="--p:${Math.max(0, Math.min(1, (best - 5) / 20))}">${road}</div>${btn('new', 'Kampf starten', 'go xl')}`, wire, 'home');
-  paintScene();
+  const best = meta.bests[pick] || 0, goals = waveGoals(meta, pick), goal = goals.find(g => g.state === 'ready') || goals.find(g => g.state === 'open'), shut = !unlocked(), job = meta.brood.job, works = meta.lab.jobs.length ? Math.min(...meta.lab.jobs.map(j => j.end)) : 0, sack = shut ? 0 : raidGold();
+  const wire = { ...doors, new: fresh, team: open('team'), goals: open('goals'), pit: () => toast('Hier schläft etwas sehr Großes …'), less: () => { pick = Math.max(1, pick - 1); }, more: () => { pick = Math.min(meta.depth, pick + 1); } };
+  if (goal?.state === 'ready') wire[goal.id] = take(goal.id);
+  for (const t of ["up", "lab", "raid", "team"]) wire["tab-" + t] = (t === "lab" || t === "raid") && shut ? () => toast('Erst eine Runde spielen!') : open(t);
+  const aim = !goal ? '' : goal.state === 'ready' ? `<button class="aim ready" data-a="${goal.id}">${icon('trophy', 24)}<b>Welle ${goal.need} geschafft!</b><span>${prize(goal)}</span></button>`
+    : `<div class="aim">${icon('trophy', 22)}<b>Ziel: Welle ${goal.need}</b><span>${prize(goal)}</span><i class="bar"><i style="width:${Math.min(100, best / goal.need * 100)}%"></i></i></div>`;
+  overlay('home', `<div class="top">${money('coin', meta.gold)}${money('shard', meta.shards)}${btn('goals', `${icon('trophy')}Ziele${badge(readyGoals(meta).length)}`)}</div><div class="body home">
+    ${floor('gate', `<i class="glow t1" style="--g:#ff9a2e"></i><i class="glow t2" style="--g:#ff9a2e"></i><h1 class="logo"><span>Blob</span> <em>&amp;</em> <i>Bones</i></h1><button class="squad" data-a="team" aria-label="Team ändern">${meta.team.map(k => pic(k)).join('')}</button>`)}
+    ${floor('mid', spot('egg', 'room-brood', 'Brutkammer', { glow: '#ffb52e', sub: job ? `<span data-end="${job.end}">${span(job.end - Date.now())}</span>` : '', mark: !!readyMon(), who: job ? [job.k] : [] }) + spot('brew', 'tab-lab', 'Labor', { glow: '#5dff5a', shut, sub: works ? `<span data-end="${works}">${span(works - Date.now())}</span>` : '', mark: canBuy.lab() }))}
+    ${floor('low', spot('vault', 'tab-up', 'Ausbau', { glow: '#ffc93a', mark: canBuy.up() }) + spot('cart', 'tab-raid', 'Raubzug', { shut, sub: sack ? `${icon('coin', 14)}${short(sack)}` : '', mark: canBuy.raid(), who: shut ? [] : meta.raid.team.slice(0, 2) }) + spot('den', 'tab-team', 'Monster', { glow: '#ff5a6a', mark: D.BASE.some(k => !meta.own.includes(k) && meta.gold >= mon(k).price), who: meta.own.filter(k => !meta.team.includes(k)).slice(0, 2) }))}
+    ${floor('pit', spot('bones', 'pit', '???', { glow: '#ff6a1e' }))}
+    </div><div class="gatebar">${aim}<div class="depth">${btn('less', '‹', pick > 1 ? '' : 'off')}<div><b>Ebene ${pick}</b><small>${best ? `Bestwert ${best}` : 'Noch neu'}${pick > 1 ? `<br>${short(D.goldMult(pick) * 100)} % Gold` : ''}</small></div>${btn('more', '›', pick < meta.depth ? '' : 'off')}</div>${btn('new', 'Kämpfen', 'go xl')}</div>`, wire, 'page');
+  const b = $('card').querySelector('.body'); b.scrollTop = deep; b.addEventListener('scroll', () => { deep = b.scrollTop; }, { passive: true });
+  for (const m of b.querySelectorAll('img')) { let n = 0; m.addEventListener('error', () => setTimeout(() => { if (m.isConnected) m.src = m.src.split('?')[0] + '?' + ++n; }, Math.min(20000, 1000 * 2 ** n))); }
 }
-function paintScene() { const c = $('scene'); if (c) { const t = c.parentElement.querySelector('.trio'); drawScene(c, t.offsetTop + t.offsetHeight - 4, pick); } }
 function labTick() {
   const done = settleLab(meta);
   if (done.length) { toast(`Erforscht: ${done.map(id => D.LAB[id].name).join(', ')}`, 'goal'); if (shown === 'lab') shown = undefined; save(); }
@@ -395,7 +405,6 @@ const leave = () => { if (running) paused = true; ui.drag = ui.aim = down = null
 document.addEventListener('visibilitychange', () => { if (document.hidden) { hiddenAt = Date.now(); leave(); } else welcome(hiddenAt); });
 addEventListener('pagehide', leave);
 new ResizeObserver(place).observe($('game').parentElement);
-addEventListener('resize', () => { if (shown === 'home') paintScene(); });
 
 // ---------- Anzeige ----------
 let hintText = '';
@@ -463,7 +472,7 @@ const lastSeen = saved.meta ? saved.meta.seen ?? saved.meta.raid?.since ?? Date.
 settleLab(meta); let ready = false;
 // Schrift abwarten (auch für die Zahlen im Spielfeld), aber höchstens kurz
 // Bild kam erst nach dem Start an: Figur oder Spielfeld neu zeichnen
-function arrived(id) { if (id === 'dungeon') view.bgDepth = 0; else renew(id); if (shown === 'home') paintScene(); }
+function arrived(id) { if (id === 'dungeon') view.bgDepth = 0; else renew(id); if (shown === 'home') paintPics($('card')); }
 await Promise.all([loadSprites(arrived), Promise.race([document.fonts.load('40px Titan'), new Promise(r => setTimeout(r, 1500))]).catch(() => {})]);
 document.body.classList.remove('load'); ready = true;
 [...Object.keys(D.MONSTERS), ...D.BASE.map(k => 'evo_' + k)].forEach((k, i) => setTimeout(() => warm(k), 300 + i * 60));
