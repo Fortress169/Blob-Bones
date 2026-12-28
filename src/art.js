@@ -93,13 +93,21 @@ const BOX = 224, RES = 2, FOOT = 43.68, cache = {};
 // row und i wählen eine Pose aus dem Animationsbogen, gezeichnete Figuren haben nur eine
 // Schillernde Fassung: gleiche Figur in anderen Farben. glossy(true) gilt, bis glossy(false) kommt
 let shimmer = false; export const glossy = v => { shimmer = !!v; };
+const plain = key => key.replace(/^(evo|max|king)_/, '');
+// Krone der Hybride: Mitte und Unterkante als Anteil am Bild, Breite, Neigung
+const CROWN = { slime_fire: [0.56, 0.1, 0.32, 0.05], slime_skeleton: [0.47, 0.06, 0.34, -0.05], fire_skeleton: [0.66, 0.2, 0.42, 0.06], slime_bat: [0.5, 0.19, 0.24, -0.08], slime_mushroom: [0.47, 0.25, 0.32, -0.06], fire_bat: [0.59, 0.33, 0.2, 0.08], fire_mushroom: [0.7, 0.31, 0.36, 0.38], skeleton_bat: [0.55, 0.08, 0.36, 0.06], skeleton_mushroom: [0.5, 0.06, 0.4, -0.06], bat_mushroom: [0.43, 0.28, 0.2, -0.06] };
+function crown(g, s, [x, y, b, r]) {
+  const c = spriteOf('crown'); if (!c || !s) return; const w = s.w * 104, h = s.h * 104, k = b * w, q = k * c.sh / c.sw;
+  g.save(); g.translate((x - 0.5) * w, 47 - h + s.y * 104 + y * h); g.rotate(r); g.drawImage(c.img, c.sx, c.sy, c.sw, c.sh, -k / 2, -q, k, q); g.restore();
+}
 function sprite(key, row, i) {
   const s = spriteOf(key), id = s?.rows ? key + row + i : key;
-  if (shimmer) { const g = 'sh_' + id; if (cache[g]) return cache[g]; shimmer = false; const p = sprite(key, row, i); shimmer = true; return cache[g] = { ...p, c: recolor(p.c, SHINY[key.replace('evo_', '')] || SHINY.any) }; }
+  if (shimmer) { const g = 'sh_' + id; if (cache[g]) return cache[g]; shimmer = false; const p = sprite(key, row, i); shimmer = true; return cache[g] = { ...p, c: recolor(p.c, SHINY[plain(key)] || SHINY.any) }; }
   if (cache[id]) return cache[id];
   const n = BOX * RES, f = document.createElement('canvas'); f.width = f.height = n;
   const g = f.getContext('2d', { willReadFrequently: true }); g.scale(RES, RES); g.translate(BOX / 2, BOX / 2);
-  if (s?.rows) paintFrame(g, s, row, i, 47, 104); else if (s) paintSprite(g, s, 47, 104); else draw[key.replace('evo_', '')](g);
+  if (s?.rows) paintFrame(g, s, row, i, 47, 104); else if (s) paintSprite(g, s, 47, 104); else draw[plain(key)](g);
+  if (key.startsWith('king_')) crown(g, s, CROWN[plain(key)]);
   const d = g.getImageData(0, 0, n, n).data; let x0 = n, y0 = n, x1 = 0, y1 = 0;
   for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (d[(y * n + x) * 4 + 3]) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
   x0 = Math.max(0, x0 - 1); y0 = Math.max(0, y0 - 1); const pw = Math.min(n, x1 + 2) - x0, ph = Math.min(n, y1 + 2) - y0;
@@ -134,7 +142,7 @@ export function drawGold(g, key, x, y, size, squash = 0, white = 0) {
 }
 // Alle Posen einer Figur vorab zeichnen, damit im Kampf nichts nachgeladen wird
 // Nachgeladenes Bild ersetzt die Platzhalterfigur
-export function renew(key) { for (const id in cache) if (id.replace('sh_', '').startsWith(key)) delete cache[id]; warm(key); }
+export function renew(key) { for (const id in cache) if (id.includes(key) || (key === 'crown' && id.includes('king_'))) delete cache[id]; warm(key); }
 export function warm(key) { const s = spriteOf(key); if (!s?.rows) return void sprite(key, 'idle', 0); for (const [row, list] of Object.entries(s.rows)) for (let i = 0; i < list.length; i++) sprite(key, row, i); }
 // Jede Welt hat ihren eigenen Boss. Ohne Bild kommt der Ritterkönig
 export const bossLook = depth => spriteOf('boss_' + depth) ? 'boss_' + depth : 'boss';

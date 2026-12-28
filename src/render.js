@@ -366,7 +366,7 @@ export class View {
     g.save(); g.translate(x, y - up); g.rotate(r); if (row === 'attack' && side < 0 && stills(form(u.t))) g.scale(-1, 1);
     if (row === 'idle' && cell >= 0 && poses(form(u.t), 'body')) this.limbs(g, form(u.t), size, sq, white, t, Math.min(a - 0.36, j - 0.95 > 0 ? j - 0.95 : 9), k); else drawFigure(g, form(u.t), 0, -size * 0.42, size, sq, white, row, i);
     g.restore();
-    if (form(u.t) === 'evo_fire' && cell >= 0 && !this.calm) this.smoke(g, x, y - up, size, t, row === 'attack' ? 2 : 1);
+    if (/^(evo|max)_fire$/.test(form(u.t)) && cell >= 0 && !this.calm) this.smoke(g, x, y - up, size, t, row === 'attack' ? 2 : 1);
   }
   // Ruhepose aus Teilen: Arme pendeln stufenlos, nach Angriff oder Jubel (since = Sekunden danach) federn sie nach unten aus
   limbs(g, key, size, sq, white, t, since, k) {

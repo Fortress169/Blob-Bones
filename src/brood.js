@@ -30,6 +30,6 @@ export function earnXp(meta, team, waves) { for (const k of team) meta.brood.xp[
 // Welche Formen gerade gelten: in der Runde die vom Start der Runde, im Menü die aktuellen
 let forms = {};
 export const useForms = lv => { forms = lv || {}; };
-export const form = k => forms[k] && D.EVO[k] ? 'evo_' + k : k;
+export const form = k => D.look(k, forms);
 export const mon = k => D.kind(k, forms);
 export const trained = k => D.training(k, forms);

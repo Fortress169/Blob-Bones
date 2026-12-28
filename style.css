@@ -271,3 +271,4 @@ nav .shut .ic{opacity:.4}nav .badge{position:absolute;right:50%;top:6px;margin-r
 /* Monsterbuch */
 .find .pic canvas{width:78px;height:78px}.gleam{position:absolute;right:4px;top:4px;width:36px;height:36px;border-radius:50%;background:var(--bg);display:grid;place-items:center}.gleam.on{background:#fff2a8}.gleam canvas{width:32px;height:32px}.gleam:not(.on) canvas{opacity:.55}.next .btn span{display:inline-flex;align-items:center;gap:4px}
 @media(max-width:350px){.top:has(.chip~.chip~.chip){gap:8px}.top:has(.chip~.chip~.chip) .chip{gap:3px;font-size:14px}}
+.brut .state{flex-direction:column;gap:2px;white-space:normal;max-width:84px;text-align:center;font-size:12px;line-height:1.15}

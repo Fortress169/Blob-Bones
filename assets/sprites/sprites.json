@@ -41,7 +41,13 @@
     "hybrid_vampire",
     "hybrid_rot",
     "hybrid_dream",
-    "minion"
+    "minion",
+    "max_slime",
+    "max_fire",
+    "max_skeleton",
+    "max_bat",
+    "max_mushroom",
+    "crown"
   ],
   "sheets": [
     "evo_slime",
@@ -198,6 +204,21 @@
     },
     "minion": {
       "size": 1.15
+    },
+    "max_slime": {
+      "size": 1.3
+    },
+    "max_fire": {
+      "size": 1.3
+    },
+    "max_skeleton": {
+      "size": 1.3
+    },
+    "max_bat": {
+      "size": 1.3
+    },
+    "max_mushroom": {
+      "size": 1.2
     }
   }
 }

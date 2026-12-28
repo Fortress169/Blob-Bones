@@ -38,10 +38,30 @@ export const EVO = {
   bat:      { name: 'Beißbuch', desc: 'Sehr schnell, trifft zwei Helden', color: '#9b7bf0', second: 0.5, cost: 2000, gain: 'Trifft einen zweiten Helden mit halbem Schaden' },
   mushroom: { name: 'Flaschenspinne', desc: 'Starkes Gift, stapelt sich', color: '#93d62c', poisonT: 4, cost: 3000, gain: 'Gift hält 4 statt 3 Sekunden' },
 };
+// Endformen ab Stufe EVO_THIRD, gekrönte Hybride, sobald beide Eltern Stufe CROWN_AT haben
+export const EVO_THIRD = 6, CROWN_AT = 3;
+export const THIRD = {
+  slime:    { name: 'Wannenkrake', desc: 'Verlangsamt zwei Helden stark', color: '#35b8c4', multi: 2, gain: 'Trifft und bremst zwei Helden zugleich' },
+  fire:     { name: 'Vulkanschmied', desc: 'Trifft viele, hinterlässt Lava', color: '#ff7a2e', pool: 36, poolT: 3, poolDps: 4, every: 3, gain: 'Jeder 3. Schuss hinterlässt Lava' },
+  skeleton: { name: 'Gruftkoloss', desc: 'Jeder 3. Schlag trifft doppelt', color: '#b9c2b4', crit: 3, gain: 'Jeder 3. statt jeder 5. Schlag trifft doppelt' },
+  bat:      { name: 'Bücherdrache', desc: 'Sehr schnell, trifft zwei Helden voll', color: '#e0bd82', second: 1, gain: 'Trifft auch den zweiten Helden mit vollem Schaden' },
+  mushroom: { name: 'Laborspinne', desc: 'Vergiftete Helden explodieren beim Tod', color: '#8ed23a', boom: 10, gain: 'Vergiftete Helden explodieren beim Tod' },
+};
+export const CROWNED = {
+  slime_fire: { pool: 52, gain: 'Pfützen 30 % größer' }, slime_skeleton: { stun: 1.2, gain: 'Hält 1,2 statt 0,8 Sek. fest' }, fire_skeleton: { splash: 50, gain: 'Feuerhieb fast 50 % größer' },
+  slime_bat: { multi: 6, desc: 'Verlangsamt noch mehr Helden stark', gain: 'Trifft 6 statt 4 Helden' }, slime_mushroom: { poolSlow: 0.45, gain: 'Sumpf bremst um 45 % statt 30 %' }, fire_bat: { chain: 5, desc: 'Feuer springt auf 5 weitere Helden über', gain: 'Springt auf 5 statt 3 Helden über' },
+  fire_mushroom: { boom: 256, gain: 'Explosionen 60 % stärker' }, skeleton_bat: { grow: 0.03, gain: '3 % statt 2 % Schaden je Kill' }, skeleton_mushroom: { pair: 3, gain: 'Jedes 3. Mal kommen zwei Skelette' }, bat_mushroom: { fear: 1.6, gain: 'Helden laufen 1,6 statt 1,1 Sek. rückwärts' },
+};
 const EVOLVED = Object.fromEntries(Object.entries(EVO).map(([k, e]) => [k, { ...MONSTERS[k], ...e }]));
-export const kind = (k, lv) => lv?.[k] && EVOLVED[k] || MONSTERS[k];
+const FINAL = Object.fromEntries(Object.entries(THIRD).map(([k, e]) => [k, { ...EVOLVED[k], ...e }])), KINGS = Object.fromEntries(Object.entries(CROWNED).map(([k, e]) => [k, { ...MONSTERS[k], ...e }])), PARENTS = Object.fromEntries(Object.keys(CROWNED).map(k => [k, k.split('_')]));
+export const crowned = (k, lv) => { const p = lv && PARENTS[k]; return !!p && lv[p[0]] >= CROWN_AT && lv[p[1]] >= CROWN_AT; };
+export const kind = (k, lv) => lv ? crowned(k, lv) ? KINGS[k] : (lv[k] >= EVO_THIRD && FINAL[k]) || (lv[k] && EVOLVED[k]) || MONSTERS[k] : MONSTERS[k];
+// Name des Bildes zur aktuellen Form
+export const look = (k, lv) => crowned(k, lv) ? 'king_' + k : !lv?.[k] || !EVO[k] ? k : (lv[k] >= EVO_THIRD ? 'max_' : 'evo_') + k;
+// Bringt die nächste Stufe eine neue Gestalt?
+export const turns = (k, n) => !!EVO[k] && (n === 0 || n === EVO_THIRD - 1);
 // Schaden aus der Brutkammer. Hybride erben den Durchschnitt ihrer Eltern
-export const training = (k, lv) => k.includes('_') ? k.split('_').reduce((n, x) => n + training(x, lv) / 2, 0) : lv?.[k] ? EVO_FIRST * Math.pow(EVO_DMG, lv[k] - 1) : 1;
+export const training = (k, lv) => k.includes('_') ? k.split('_').reduce((n, x) => n + training(x, lv) / 2, 0) : lv?.[k] ? EVO_FIRST * Math.pow(EVO_DMG, lv[k] - 1) * (lv[k] >= EVO_THIRD && THIRD[k] ? EVO_FIRST : 1) : 1;
 // Goldene Helden: selten, zäher, stehlen nichts. Beute = Vielfaches eines normalen Helden und 1 Glut
 export const GOLDEN = { chance: 0.004, from: 3, hp: 1.6, gold: 20 }, GLOW_MIN = 30;
 // Beutetruhe: Anteil an der Beute der Runde, Chance auf Splitter und Glut
@@ -111,7 +131,7 @@ export const WAVE_GOALS = [
 // Schillernde Monster: selten beim Beschwören, stärker, und beim Verschmelzen bleibt der Glanz erhalten
 export const SHINE_CHANCE = 0.015, SHINE_DMG = 1.5;
 export const GOALS = {
-  book:    { name: 'Funde im Buch', steps: [{ n: 6, shards: 3 }, { n: 10, glut: 2 }, { n: 14, slot: 1 }, { n: 18, shards: 8 }, { n: 22, glut: 5 }, { n: 26, slot: 1 }, { n: 31, shards: 25 }, { n: 36, shards: 60, glut: 10 }, { n: 40, shards: 80, glut: 12 }] },
+  book:    { name: 'Funde im Buch', steps: [{ n: 6, shards: 3 }, { n: 10, glut: 2 }, { n: 14, slot: 1 }, { n: 18, shards: 8 }, { n: 22, glut: 5 }, { n: 26, slot: 1 }, { n: 31, shards: 25 }, { n: 36, shards: 60, glut: 10 }, { n: 40, shards: 80, glut: 12 }, { n: 45, shards: 100 }, { n: 50, glut: 20 }, { n: 55, shards: 150, glut: 25 }] },
   hybrids: { name: 'Hybride entdeckt', steps: [{ n: 1, shards: 1 }, { n: 3, shards: 2 }, { n: 6, shards: 4 }, { n: 10, shards: 8 }] },
   kills:   { name: 'Helden besiegt', steps: [{ n: 500, gold: 200 }, { n: 2500, gold: 800, shards: 1 }, { n: 10000, gold: 3000, shards: 3 }, { n: 50000, gold: 15000, shards: 8 }] },
 };

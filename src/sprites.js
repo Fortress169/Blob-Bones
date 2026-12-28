@@ -9,6 +9,7 @@ export const ASSETS = {
   evo_slime: 'evo_slime', evo_fire: 'evo_fire', evo_skeleton: 'evo_skeleton', evo_bat: 'evo_bat', evo_mushroom: 'evo_mushroom',
   slime_fire: 'hybrid_lava', slime_skeleton: 'hybrid_bone', fire_skeleton: 'hybrid_hellknight', slime_bat: 'hybrid_sticky', slime_mushroom: 'hybrid_swamp',
   fire_bat: 'hybrid_ember', fire_mushroom: 'hybrid_spore', skeleton_bat: 'hybrid_vampire', skeleton_mushroom: 'hybrid_rot', bat_mushroom: 'hybrid_dream',
+  max_slime: 'max_slime', max_fire: 'max_fire', max_skeleton: 'max_skeleton', max_bat: 'max_bat', max_mushroom: 'max_mushroom', crown: 'crown',
   minion: 'minion', toad: 'toad', vulture: 'vulture',
   knight: 'hero_knight', thief: 'hero_thief', healer: 'hero_healer', boss: 'hero_boss', boss_1: 'boss_1', boss_2: 'boss_2', boss_3: 'boss_3', boss_4: 'boss_4', boss_5: 'boss_5', boss_6: 'boss_6', boss_7: 'boss_7', boss_8: 'boss_8', boss_9: 'boss_9', boss_10: 'boss_10', boss_11: 'boss_11', boss_12: 'boss_12', boss_13: 'boss_13', boss_14: 'boss_14', boss_15: 'boss_15', boss_16: 'boss_16', boss_17: 'boss_17', boss_18: 'boss_18', boss_19: 'boss_19', boss_20: 'boss_20', minion: 'minion', dragon: 'dragon_baby', chest: 'chest', dungeon: 'background',
 };
@@ -36,9 +37,10 @@ export async function loadSprites(late = () => {}) {
     (async () => { for (let n = 0; n < LATER.length; n++) { await wait(LATER[n]); try { await load(id, a, cfg, sheets, n + 3); return late(id); } catch {} } })();
   }));
 }
-export const spriteOf = id => sprites[id];
+// Gekrönte Hybride (king_) nutzen das Bild des Hybriden, fehlt eine Endform (max_), springt die entwickelte Form ein
+export const spriteOf = id => sprites[id] || (id.startsWith('king_') ? sprites[id.slice(5)] : id.startsWith('max_') ? sprites['evo_' + id.slice(4)] : undefined);
 // Breite des Bodenschattens im Verhältnis zur Standardfigur
-export const footing = id => (sprites[id] || NONE).shadow;
+export const footing = id => (spriteOf(id) || NONE).shadow;
 
 // Rand abschneiden (auf Wunsch pinken Hintergrund entfernen) und Standfläche messen
 function prepare(i, tune) {
@@ -69,9 +71,9 @@ async function sheet(a, tune, n) {
   return { img: i, rows: m.frames, stills: !!m.stills, joints: (m.joints || []).map(q => ({ ...q, x: q.x * size / m.unit, y: q.y * size / m.unit, r: q.deg * Math.PI / 180 })), k: size / m.unit, y: num(tune.y, -0.3, 0.3, 0), shadow: num(tune.shadow, 0, 2, size) };
 }
 // Wie viele Posen eine Reihe hat, 0 = keine Animation vorhanden
-export const poses = (id, row) => sprites[id]?.rows?.[row]?.length || 0;
+export const poses = (id, row) => spriteOf(id)?.rows?.[row]?.length || 0;
 // Posenbogen: je Lage ein Bild, die Bewegung kommt aus dem Code
-export const stills = id => !!sprites[id]?.stills;
+export const stills = id => !!spriteOf(id)?.stills;
 export function paintFrame(g, s, row, i, foot, unit) {
   const r = s.rows[row]?.length ? s.rows[row] : s.rows.idle, f = r[Math.min(i, r.length - 1)], k = s.k * unit;
   g.imageSmoothingQuality = 'high'; g.drawImage(s.img, f[0], f[1], f[2], f[3], f[4] * k, foot + f[5] * k + s.y * unit, f[2] * k, f[3] * k);

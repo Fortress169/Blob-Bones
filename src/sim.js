@@ -97,7 +97,7 @@ export class Game {
   }
   damage(u) {
     return D.MONSTERS[u.t].dmg * Math.pow(D.LEVEL_MULT, u.lv - 1) * Math.pow(1.4, this.s.pacts.blood) * Math.pow(1.1, this.s.dmgUp) * D.training(u.t, this.s.evo) * D.boosted(u.t, this.s.boost) * (this.has(6) ? 1.08 : 1) * (this.has(20) ? 1.1 : 1) * this.bones(u)
-      * (1 + (D.MONSTERS[u.t].grow || 0) * Math.min(D.GROW_MAX, u.kills || 0)) * D.mastery(u.t, u.lv);
+      * (1 + (D.kind(u.t, this.s.evo).grow || 0) * Math.min(D.GROW_MAX, u.kills || 0)) * D.mastery(u.t, u.lv);
   }
 
   // Schaden durch das Skelett
@@ -441,7 +441,7 @@ export class Game {
       let dmg = this.damage(u), big = false; const power = dmg / m.dmg;
       if (m.crit && (u.n = (u.n || 0) + 1) >= m.crit) { u.n = 0; dmg *= 2; big = true; }
       if (this.has(14) && this.rnd() < 0.08) { dmg *= 2; big = true; }
-      if (m.minion) { s.minions.push({ d: pathDist(p.x, p.y), dmg }); this.emit('spawn', { cell }); return; }
+      if (m.minion) { s.minions.push({ d: pathDist(p.x, p.y), dmg }); if (m.pair && (u.n = (u.n || 0) + 1) >= m.pair) { u.n = 0; s.minions.push({ d: Math.max(1, pathDist(p.x, p.y) - 20), dmg }); } this.emit('spawn', { cell }); return; }
       this.emit('shot', { cell, x: tp.x, y: tp.y, t: u.t, splash: m.splash || 0, big });
       const near = (o, r) => s.heroes.filter(h => { const q = posAt(h.d); return Math.hypot(q.x - o.x, q.y - o.y) <= r; });
       let hit = [target];
@@ -473,7 +473,7 @@ export class Game {
           if (pk.over && left > 0) { const q = posAt(h.d), o = near(q, 85)[0]; if (o) this.hurt(o, left, m.color); }
         }
       }
-      if (m.pool) s.pools.push({ x: tp.x, y: tp.y, r: m.pool, t: m.poolT, tick: 0.5, dps: m.poolDps * power, slow: m.poolSlow || 0, ...(m.solo && { soup: 1 }) });
+      if (m.pool && (!m.every || (u.n = (u.n || 0) + 1) % m.every === 0)) s.pools.push({ x: tp.x, y: tp.y, r: m.pool, t: m.poolT, tick: 0.5, dps: m.poolDps * power, slow: m.poolSlow || 0, ...(m.solo && { soup: 1 }) });
     });
     if (s.fighting && !s.queue.length && !s.heroes.length) {
       s.fighting = false; s.breakT = 6 * (1 - (s.perk.short || 0) / 100); s.mana += 12 + s.wave * 3 + (s.perk.tide || 0) + Math.min(50, s.mana * (s.perk.bank || 0) / 100); if (s.perk.gift && s.wave % 2 === 0) this.gift(1);

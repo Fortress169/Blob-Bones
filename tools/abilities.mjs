@@ -185,7 +185,7 @@ console.log('Schädel, Rippen und Nest funktionieren');
 // Monsterbuch und schillernde Monster
 {
   const D = await import('../src/data.js'), B = await import('../src/book.js'), { slots, wear } = await import('../src/worlds.js'), { newDig, PARTS } = await import('../src/dig.js'), { claim, readyGoals } = await import('../src/goals.js');
-  assert.equal(B.FULL, 40); const m = { own: ['slime', 'fire', 'skeleton'], found: ['slime_fire'], shiny: ['slime'], brood: { lv: { fire: 1 } }, dig: newDig(), depth: 9, top: 9, claimed: {}, bests: {}, gold: 0, shards: 0, relics: [1, 2, 3], kills: 0 };
+  assert.equal(B.FULL, 55); const m = { own: ['slime', 'fire', 'skeleton'], found: ['slime_fire'], shiny: ['slime'], brood: { lv: { fire: 1 } }, dig: newDig(), depth: 9, top: 9, claimed: {}, bests: {}, gold: 0, shards: 0, relics: [1, 2, 3], kills: 0 };
   assert.equal(B.count(m), 6); assert.equal(B.bonus(m), 7); assert.equal(slots(m), 3); assert(!wear(m, 4), 'drei Plätze');
   Object.assign(m, { own: [...D.BASE], found: [...D.HYBRIDS] }); claim(m); assert(slots(m) === 4 && m.glut === 2 && wear(m, 4) && !wear(m, 5), 'vierter Platz');
   m.shiny = [...D.BASE, ...D.HYBRIDS]; m.brood.lv = Object.fromEntries(D.BASE.map(k => [k, 1])); m.dig.lv.nest = Object.fromEntries(PARTS.nest.bones.map((_, i) => [i, 1])); assert.equal(B.count(m), 36); claim(m); assert.equal(slots(m), 5); assert(!readyGoals(m).some(g => g.id.startsWith('book')));
@@ -235,3 +235,26 @@ console.log('Monsterbuch funktioniert');
   const g = new Game(newState(11, { dmg: 60 }, D.SOLO.concat('bat'), {}, { auto: 1 }), () => {}); g.s.auto = true; for (let i = 0; i < 30 * 300 && !g.s.over; i++) { if (g.s.choosePact) g.pickPact(null); if (g.s.won) g.s.endless = true; g.step(1 / 30); } assert(g.s.wave >= 5 && JSON.stringify(g.s).indexOf('NaN') < 0);
 }
 console.log('Königsküche funktioniert');
+
+// Endformen und gekrönte Hybride
+{
+  const D = await import('../src/data.js');
+  const all = n => Object.fromEntries(D.BASE.map(k => [k, n])), two = (k, n) => Object.fromEntries(k.split('_').map(x => [x, n]));
+  for (const k of D.BASE) {
+    assert.deepEqual([0, 1, 5, 6, 10].map(n => D.look(k, { [k]: n })), [k, 'evo_' + k, 'evo_' + k, 'max_' + k, 'max_' + k]); assert.equal(D.kind(k, { [k]: 6 }).name, D.THIRD[k].name); assert.equal(D.kind(k, { [k]: 5 }).name, D.EVO[k].name);
+    near(D.training(k, { [k]: 6 }) / D.training(k, { [k]: 5 }), D.EVO_DMG * D.EVO_FIRST); assert.deepEqual([0, 1, 4, 5, 6, 9].map(n => D.turns(k, n)), [true, false, false, true, false, false]);
+  }
+  for (const k of D.HYBRIDS) { assert(D.CROWNED[k].gain); assert(D.crowned(k, two(k, 3)) && !D.crowned(k, { ...two(k, 3), [k.split('_')[1]]: 2 }) && !D.crowned(k, {}) && !D.crowned(k)); assert.equal(D.look(k, two(k, 3)), 'king_' + k); assert.equal(D.kind(k, two(k, 2)), D.MONSTERS[k]); }
+  // Vergleich im Kampf: gleiche Helden, einmal vor und einmal nach dem Sprung. Gemessen ohne den Schadensbonus der Brutkammer
+  const fight = (t, evo) => {
+    const g = new Game(newState(1, {}, undefined, {}, {}, evo), () => {}, () => 0.5), s = g.s, r = { pools: 0, minions: 0, max: 0, slow: 0, back: 0, stun: 0, psn: 0 }; s.wave = 1; s.fighting = true; s.units[6] = { t, lv: 1, cd: 0 };
+    s.heroes = Array.from({ length: 8 }, (_, i) => ({ id: i + 1, k: 'knight', hp: 1e6, max: 1e6, d: 230 + i * 12, slow: 0, slowT: 0, stunT: 0, immT: 0 }));
+    for (let i = 0; i < 600; i++) { const at = s.pools.length, mi = s.minions.length; for (const h of s.heroes) h.d = 230 + (h.id - 1) * 12; g.step(1 / 30); r.pools += Math.max(0, s.pools.length - at); r.minions += Math.max(0, s.minions.length - mi); r.slow = Math.max(r.slow, s.heroes.filter(h => h.slowT > 0).length); r.max = Math.max(r.max, ...s.pools.map(p => p.r), 0); r.stun = Math.max(r.stun, ...s.heroes.map(h => h.stunT)); r.back = Math.max(r.back, ...s.heroes.map(h => h.fearT || 0)); r.boom = Math.max(r.boom || 0, ...s.heroes.map(h => h.boom || 0)); }
+    r.dmg = s.heroes.reduce((n, h) => n + 1e6 - h.hp, 0) / D.training(t, evo); return r;
+  };
+  for (const k of D.BASE) { const a = fight(k, { [k]: 5 }), b = fight(k, { [k]: 6 }), x = b.dmg / a.dmg; assert(x >= 0.999 && x < 2.3, `${k} Endform ${x}`); if (k === 'slime') assert(a.slow === 1 && b.slow === 2); if (k === 'fire') assert(!a.pools && b.pools >= 4 && b.max === 36); if (k === 'mushroom') assert(!a.boom && b.boom > 0); if (k === 'bat' || k === 'skeleton') assert(x > 1.08); }
+  for (const k of D.HYBRIDS) { const a = fight(k, two(k, 2)), b = fight(k, two(k, 3)), x = b.dmg / a.dmg; assert(x >= 0.95 && x < 1.8, `${k} Krone ${x}`); if (k === 'bat_mushroom') assert(b.back > a.back); if (k === 'slime_skeleton') assert(b.stun > a.stun); if (k === 'skeleton_mushroom') assert(b.minions > a.minions); if (k === 'fire_mushroom') near(b.boom / D.training(k, two(k, 3)) / (a.boom / D.training(k, two(k, 2))), 1.6); }
+  const v = new Game(newState(1, {}, undefined, {}, {}, all(3))), w = new Game(newState(1, {}, undefined, {}, {}, all(2))), u = { t: 'skeleton_bat', lv: 1, kills: 50 }, o = { ...u, kills: 0 }; near(v.damage(u) / v.damage(o), 2.5); near(w.damage(u) / w.damage(o), 2);
+  const g = new Game(newState(9, { dmg: 40 }, undefined, {}, { auto: 1 }, all(10)), () => {}); g.s.auto = true; for (let i = 0; i < 30 * 200 && !g.s.over; i++) { if (g.s.choosePact) g.pickPact(null); if (g.s.won) g.s.endless = true; g.step(1 / 30); } assert(JSON.stringify(g.s).indexOf('NaN') < 0);
+}
+console.log('Endformen und Kronen funktionieren');

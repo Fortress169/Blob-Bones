@@ -22,7 +22,7 @@ Jeder Schritt ist für sich spielbar. Erst testen, dann der nächste.
 6. ✅ Skelett komplett: Schädel (vierte Macht Knochenregen), Rippen, Nest (Drachling kämpft mit).
 7. ✅ Sammlung: Monsterbuch (`src/book.js`, 36 Funde mit Schadensbonus und Belohnungen), schillernde Monster, bis zu zwei weitere Relikt-Plätze
 8. Reich 2: Königsküche. ✅ Welten 11 bis 20 mit Regeln, Relikten, Bossen und eigener Karte. Dazu Kesselkröte (Welt 11) und Gabelgeier (Welt 15) als Einzelgänger ohne Hybride
-9. Entwickelte Hybride und dritte Formen
+9. Entwickelte Hybride und dritte Formen. ✅ Endformen ab Brutkammer-Stufe 6, gekrönte Hybride ab Stufe 3 beider Eltern, 15 neue Funde im Buch
 10. Reich 3: Blubberkanal
 11. Sternenriss: zweiter Neustart mit Sternbildern
 12. Reiche 4 bis 7: Frosthöhlen, Kristallminen, Schlummergruft, Drachenschmiede
