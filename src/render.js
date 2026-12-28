@@ -109,6 +109,7 @@ export class View {
       case 'gift': { const p = POS[e.cell]; this.pop(e.cell, 0.4); this.joyA[e.cell] = 0.3; this.shape('beam', p.x, p.y + 22, 30, '#ffe07a', 0.7); this.shape('ring', p.x, p.y + 12, 46, '#ffd84a', 0.5); this.burst(p.x, p.y, '#c9d2da', 12, 120, 0.7, 260, 4); break; }
       case 'spore': { const p = posAt(e.d); this.burst(p.x, p.y - 8, '#8dffb0', 6, 55, 0.6, 20, 3); break; }
       case 'wash': for (let i = 0; i < 9; i++) { const p = posAt(120 + i * 105); this.shape('ring', p.x, p.y + 6, 34, '#7fd6ff', 0.4 + i * 0.05); this.burst(p.x, p.y, '#7fd6ff', 5, 90, 0.7, 200, 4); } break;
+      case 'claw': for (let i = 0; i < 3; i++) this.shape('claw', 105 + i * 90, 250, 210, '#ff7b5c', 0.5, 0, 0, i * 0.05); this.shake = Math.max(this.shake, 0.25); break;
       case 'boom': e = project(e.x, e.y); this.burst(e.x, e.y, '#ffb03a', 9, 110, 0.45); this.shape('ring', e.x, e.y, D.BOOM_R * e.s, '#ff7a3d', 0.4); break;
       case 'spawn': this.pop(e.cell, 0.25); break;
       case 'shard': { const p = posAt(e.d); this.text(`+${e.n} Splitter`, p.x, p.y - 40, '#8fe9ff', 24, 1.8, 40, 0, true); this.shape('ring', p.x, p.y, 70, '#8fe9ff', 0.7); break; }
@@ -372,6 +373,7 @@ export class View {
       else if (f.k === 'leave') { const n = poses(f.c, 'death'); g.globalAlpha = t > 0.75 ? (1 - t) * 4 : 1; drawFigure(g, f.c, f.x, f.y - f.r * 0.42, f.r, 0, 0, 'death', Math.min(n - 1, t * n | 0)); }
       else if (f.k === 'fall') { g.save(); g.globalAlpha = t > 0.6 ? (1 - t) / 0.4 : 1; g.translate(f.x + t * 26, f.y - Math.sin(Math.min(1, t * 1.5) * Math.PI) * 34); g.rotate(Math.min(1, t * 1.5) * 1.5); drawFigure(g, f.c, 0, -f.r * 0.42, f.r, 0, Math.max(0, 1 - t * 3)); g.restore(); }
       else if (f.k === 'beam') { g.globalAlpha = (1 - t) * 0.55; g.drawImage(glow(f.c), f.x - f.r * (1 - t * 0.5), f.y - 78, f.r * 2 * (1 - t * 0.5), 92); }
+      else if (f.k === 'claw') { const q = Math.min(1, t * 2.6), len = f.r * q; g.globalAlpha = Math.min(1, (1 - t) * 2); g.lineCap = 'round'; for (const [w, c] of [[22, '#141b22'], [15, f.c], [6, '#fff4d8']]) { g.lineWidth = w * (1 - t * 0.5); g.strokeStyle = c; g.beginPath(); g.moveTo(f.x + 40, f.y - f.r / 2); g.quadraticCurveTo(f.x + 34, f.y - f.r / 2 + len * 0.5, f.x + 40 - 70 * q, f.y - f.r / 2 + len); g.stroke(); } g.globalAlpha = 1; }
       else if (f.k === 'spikes') { g.fillStyle = '#dfe6f0'; g.strokeStyle = '#0b0a0c'; g.lineWidth = 2; const up = Math.min(1, t * 6); for (let i = 0; i < 9; i++) { const x = f.x - 15 + (i % 3) * 15, y = f.y - 16 + (i / 3 | 0) * 19; g.beginPath(); g.moveTo(x - 6.5, y); g.lineTo(x, y - 28 * up); g.lineTo(x + 6.5, y); g.closePath(); g.fill(); g.stroke(); } }
     });
     this.bits.each(b => {

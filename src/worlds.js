@@ -14,7 +14,7 @@ export const WORLDS = [
 ];
 export const world = n => WORLDS[n - 1] || { name: 'Tiefer Fels', boss: 'Ritterkönig', rule: 'Hier hat noch niemand gegraben. Keine Sonderregel.' };
 // Wer eine Welt geschafft hat, besitzt ihr Relikt
-export const owned = meta => WORLDS.map((_, i) => i + 1).filter(n => n < meta.depth);
+export const owned = meta => WORLDS.map((_, i) => i + 1).filter(n => n < Math.max(meta.depth, meta.top || 0));
 export const stars = (meta, n) => STARS.filter(w => (meta.bests[n] || 0) >= w).length;
 export function wear(meta, n) {
   const r = meta.relics; if (r.includes(n)) { meta.relics = r.filter(x => x !== n); return true; }

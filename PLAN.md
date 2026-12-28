@@ -12,7 +12,7 @@ Jeder Schritt ist für sich spielbar. Erst testen, dann der nächste.
 1. ✅ Bessere Runden: Beutetruhe, „Fast geschafft“, goldene Helden mit Glut, Monsterart mit Mana verstärken
 2. ✅ Der Dungeon als Menü (Look nach Zielbild)
 3. ✅ Weltkarte und Reich 1 (Welten 1 bis 10), Relikte (3 Plätze), Endlosziele bis Welle 500
-4. Neu graben: Urknochen und Drachenskelett (Krallen, Rückgrat, Hinterbeine)
+4. ✅ Neu graben ab Welt 7: Urknochen und Drachenskelett (Krallen, Rückgrat, Hinterbeine). Das Labor bleibt beim Neugraben erhalten
 5. Bequemlichkeit: Schwanz und Flügel, Wunschliste für Pakte
 6. Skelett komplett: Schädel, Rippen, Nest, Körperteile erwachen
 7. Sammlung: Monsterbuch mit Boni, Relikte ausrüsten, schillernde Monster
