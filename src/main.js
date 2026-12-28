@@ -79,7 +79,7 @@ function overlay(name, html, wire = {}, kind = 'modal') {
 }
 function paintPics(box) {
   for (const c of box.querySelectorAll('canvas[data-m]')) {
-    c.width = c.height = 320; const g = c.getContext('2d'); g.scale(320 / 108, 320 / 108); const tall = /^(evo_(?!bat)|boss_)/.test(c.dataset.m); drawFigure(g, c.dataset.m, 54, tall ? 60 : 54, tall ? 78 : 90); // die entwickelten Formen sind höher
+    c.width = c.height = 320; const g = c.getContext('2d'); g.scale(320 / 108, 320 / 108); const tall = /^(evo_(?!bat)|boss_|dragon)/.test(c.dataset.m); drawFigure(g, c.dataset.m, 54, tall ? 60 : 54, tall ? 78 : 90); // die entwickelten Formen sind höher
     if (c.dataset.dark === '1') { g.globalCompositeOperation = 'source-atop'; g.fillStyle = '#6b5338'; g.fillRect(0, 0, 108, 108); }
   }
 }
@@ -412,7 +412,7 @@ const pages = {
     if (was && lairFor === key) [b.scrollLeft, b.scrollTop] = was;
     else { b.scrollLeft = mid[0] / 1125 * c.offsetWidth - b.clientWidth / 2; b.scrollTop = P ? mid[1] / 2000 * c.offsetHeight - b.clientHeight / 2 : 0; if (lairFor && !calm) c.animate([{ transform: `scale(${P ? 0.6 : 1.5})`, opacity: 0.3 }, { transform: 'none', opacity: 1 }], { duration: 320, easing: 'ease-out' }); lairFor = key; }
     if (burst) { burst = false; if (!calm) $('card').querySelector('.knot.on')?.animate([{ transform: 'translate(-50%,-50%) scale(1.9)', filter: 'brightness(2.4)' }, { transform: 'translate(-50%,-50%)', filter: 'none' }], { duration: 450, easing: 'cubic-bezier(.2,1.8,.4,1)' }); }
-    if (wake) { const w = PARTS[wake]; wake = null; ask(`<h2>${w.key === 'hatch' ? 'Das Ei wackelt!' : `${w.name} erwacht!`}</h2><div class="rays">${w.key === 'hatch' ? figure('dragon') : icon(limb, 120)}</div><p class="fresh">${nb(w.wake)}</p>${btn('ok', 'Stark!', 'go xl')}`, { ok: refresh }); }
+    if (wake) { const w = PARTS[wake]; wake = null; ask(`<h2>${w.key === 'hatch' ? 'Dein Drachling schlüpft!' : `${w.name} erwacht!`}</h2><div class="rays">${w.key === 'hatch' ? figure('dragon') : icon(limb, 120)}</div><p class="fresh">${nb(w.wake)}</p>${btn('ok', 'Stark!', 'go xl')}`, { ok: refresh }); }
   },
   relics() {
     const wire = {}, have = owned(meta);
