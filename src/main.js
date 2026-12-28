@@ -62,12 +62,12 @@ function bye(box) {
   box.classList.remove('new'); box.classList.add('bye'); byes[box.id] = setTimeout(() => { box.hidden = true; }, 140);
 }
 document.addEventListener('touchstart', () => {}, { passive: true }); // damit iPhones den gedrückten Zustand zeigen
-// Streifen hinter Uhrzeit und Akku: auf der Startseite Stein, sonst Holz
+// Streifen hinter Uhrzeit und Akku: auf der Startseite wie das Bild, sonst wie der Grund
 function sky(c) { document.querySelector('meta[name=theme-color]').content = c; document.documentElement.style.background = document.body.style.background = c; }
 function overlay(name, html, wire = {}, kind = 'modal') {
   if (shown === name) return;
   const same = last$ === name, card = $('card'), scroll = same ? card.querySelector('.body')?.scrollTop : 0;
-  sky(name === 'home' ? '#212a39' : '#4a2813'); shown = last$ = name; if (!name) return bye($('overlay')); clearTimeout(byes.overlay); $('overlay').hidden = false;
+  sky(name === 'home' ? '#212a39' : '#1b2330'); shown = last$ = name; if (!name) return bye($('overlay')); clearTimeout(byes.overlay); $('overlay').hidden = false;
   $('overlay').className = kind + (same ? '' : ' new'); card.innerHTML = html;
   if (card.querySelector('.body')) card.querySelector('.body').scrollTop = scroll || 0;
   for (const [id, fn] of Object.entries(wire)) card.querySelector(`[data-a="${id}"]`)?.addEventListener('click', () => {
@@ -122,7 +122,6 @@ const head = (room, title, chips, back) => `<div class="top r-${room}">${back ? 
 const nb = t => t.replace(/ %/g, '\u00a0%'); // Zahl und Prozent bleiben zusammen
 const DONE = `<span class="state done">${icon('check', 18)}Max</span>`;
 const busyTill = end => `<span class="state">${icon('time', 18)}<span data-end="${end}"></span></span>`;
-const buy = (id, kind, cost, ok, extra = '') => btn(id, `${icon(kind, 20)}${short(cost)}${extra}`, ok ? 'gold' : 'off');
 const span = ms => { const m = Math.ceil(ms / 60e3); return ms < 60e3 ? `${Math.max(1, Math.ceil(ms / 1000))} Sek.` : m < 60 ? `${m} Min.` : `${Math.floor(m / 60)} Std.${m % 60 ? ` ${m % 60} Min.` : ''}`; };
 const raidGold = () => { settleRaid(meta); return Math.floor(meta.raid.gold + 1e-4); };
 
@@ -213,23 +212,14 @@ const tabWire = () => { const w = { 'tab-home': () => { page = null; if (game.s.
 // ---------- Stufen: überall gleich ----------
 // Leiste: ein Kästchen je Stufe, das goldene kommt als Nächstes. Bei sehr vielen Stufen ein durchgehender Balken
 const meter = (n, max) => max > 20 ? `<div class="pips long"><i style="width:${n ? Math.max(3, n / max * 100) : 0}%"></i></div>` : `<div class="pips" style="--n:${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? i === n - 1 ? 'on last' : 'on' : i === n ? 'next' : ''}"></i>`).join('')}</div>`;
-const lvl = (n, max) => `<span class="lvl${n >= max ? ' full' : ''}">Stufe ${n}<small>/${max}</small></span>`;
-// Jetzt und Danach nebeneinander. Gemeinsame Wörter am Ende stehen klein darunter, außer die Beschreibung nennt sie schon
+const lvl = (n, max) => `<b class="lvl">Stufe ${n} von ${max}</b>`;
 const brief = t => t.replace(/\d{5,}/g, n => short(+n)); // 18990527546 → 19 B
-function gain(now, next, desc = '') {
-  now = brief(now.split(', ')[0]); next = next && brief(next.split(', ')[0]); // Nebenwerte stehen im Fenster
-  const a = nb(now).split(' '), b = nb(next || now).split(' '), unit = [];
-  while (a.length > 1 && b.length > 1 && a.at(-1) === b.at(-1)) { unit.unshift(a.pop()); b.pop(); }
-  const u = unit.join(' '), small = u && !desc.includes(u) ? `<small>${u}</small>` : '', box = (cls, label, t) => `<div class="${cls}"><small>${label}</small><b${t.length > 11 || !/\d/.test(t) ? ' class="much"' : ''}>${t}</b>${small}</div>`;
-  return `<div class="gain">${next ? `${box('', 'Jetzt', a.join(' '))}<i class="arrow right"></i>${box('next', 'Danach', b.join(' '))}` : box('top1', 'Alles erreicht', a.join(' '))}</div>`;
-}
-// Kaufknopf: sagt, was er tut, oder wie viel noch fehlt
-const lasts = ms => { const t = span(ms); return t.length > 8 ? t : `Dauert ${t}`; };
+// Kaufknopf: Preis und höchstens die Dauer. Grau = geht noch nicht, Antippen sagt warum
 const UNIT = { coin: 'Gold', shard: 'Splitter' };
 const lack = (kind, cost, have) => toast(`Es fehlen ${short(Math.ceil(cost - have))} ${UNIT[kind]}`);
-const pay = (id, kind, cost, have, verb, stop) => btn(id, `<small>${stop || (have >= cost ? verb : `Es fehlen ${short(Math.ceil(cost - have))}`)}</small><span>${icon(kind, 22)}${short(cost)}</span>`, `pay ${have >= cost && !stop ? 'gold' : 'off'}`);
-// Karte für alles mit Stufen: Bild, Name, Stufe, Leiste, Jetzt → Danach, Preis
-const card = (id, o) => `<div class="card step${o.hot ? ' hot' : ''}${o.n >= o.max ? ' maxed' : ''}${o.cls ? ` ${o.cls}` : ''}"><button class="more" data-a="about-${id}" aria-label="Mehr über ${o.name}">${o.pic || icon(id, 54)}<span><span class="name"><b>${o.name}</b>${lvl(o.n, o.max)}</span><small>${nb(o.desc)}</small>${meter(o.n, o.max)}</span></button>${o.extra || ''}<div class="deal">${gain(o.now, o.next, o.desc)}${o.right}</div></div>`;
+const pay = (id, kind, cost, ok, time) => btn(id, `<span>${icon(kind, 20)}${short(cost)}</span>${time ? `<small>${span(time)}</small>` : ''}`, `pay ${ok ? 'gold' : 'off'}`);
+// Eine Zeile für alles mit Stufen: Bild, Name, Jetzt → Danach, Stufe, Preis. say ersetzt Jetzt → Danach
+const card = (id, o) => `<div class="card step${o.n >= o.max ? ' maxed' : ''}${o.cls ? ` ${o.cls}` : ''}"><button class="more" data-a="about-${id}" aria-label="Mehr über ${o.name}">${o.pic || icon(id, 44)}<span><b>${o.name}</b><small class="now">${o.say ? nb(o.say) : o.n >= o.max ? nb(brief(o.now)) : change(brief(o.now.split(', ')[0]), brief(o.next.split(', ')[0]))}</small><span class="far2">${meter(o.n, o.max)}<small>${o.n}/${o.max}</small></span></span></button>${o.right}</div>`;
 // Fenster dazu: die nächsten Stufen und die letzte
 const about = (id, name, n, max, desc, text, more = '') => () => {
   const rows = [...new Set([n, n + 1, n + 2, n + 3, max])].filter(x => x <= max);
@@ -311,7 +301,7 @@ const pages = {
       const room = l.jobs.length < labSlots(meta);
       wire[id] = () => { if (startJob(meta, id)) return; if (!room) toast('Alle Plätze belegt'); else if (meta.gold < cost) lack('coin', cost, meta.gold); };
       wire['about-' + id] = about(id, p.name, n, p.max, p.desc, p.text);
-      list.push(card(id, { name: p.name, n, max: p.max, desc: p.desc, now: p.text(n), next: full ? '' : p.text(n + 1), right: full ? DONE : job ? busyTill(job.end) : pay(id, 'coin', cost, meta.gold, lasts(labTime(id, n, meta)), room ? '' : 'Kein Platz frei') }));
+      list.push(card(id, { name: p.name, n, max: p.max, now: p.text(n), next: full ? '' : p.text(n + 1), right: full ? DONE : job ? busyTill(job.end) : pay(id, 'coin', cost, room && meta.gold >= cost, labTime(id, n, meta)) }));
     }
     const free = labSlots(meta), slots = Array.from({ length: D.LAB_SLOTS.length + free - l.slots }, (_, i) => {
       const j = l.jobs[i];
@@ -330,7 +320,7 @@ const pages = {
         if (!own) { page = 'brood'; return; }
         if (!on) meta.team = [...meta.team.slice(1), k];
       };
-      return monster(k, on, k, `${own ? '' : `<span class="cost${meta.gold < m.price ? ' no' : ''}">${icon('coin', 17)}${m.price}</span>`}${own && !isShut('brood') ? `<small class="rank">Stufe ${meta.brood.lv[k] || 0}/${D.EVO_MAX}</small>${meter(meta.brood.lv[k] || 0, D.EVO_MAX)}` : ''}`);
+      return monster(k, on, k, `${own ? '' : `<span class="cost${meta.gold < m.price ? ' no' : ''}">${icon('coin', 17)}${m.price}</span>`}${own && !isShut('brood') ? `<small class="rank">Stufe ${meta.brood.lv[k] || 0}/${D.EVO_MAX}</small>` : ''}`);
     }).join('');
     const pairs = meta.team.flatMap((a, i) => meta.team.slice(i + 1).map(b => D.hybridOf(a, b)));
     screen('team', 'Monster', `<h3>Dein Team <small>${D.TEAM} kommen mit</small></h3><div class="grid">${cells}</div><h3>Mögliche Hybride</h3><div class="grid">${pairs.map(k => meta.found.includes(k) ? monster(k, false, '', recipe(k)) : unknown(k, recipe(k))).join('')}</div><details><summary>Alle Hybride <small>${meta.found.length} von ${D.HYBRIDS.length}</small></summary>${bookHtml()}</details>`, wire);
@@ -342,15 +332,14 @@ const pages = {
       const box = (id, dark) => `<div class="pic" style="--t:${id === k ? D.MONSTERS[k].color : e.color}">${figure(id, dark)}</div>`;
       if (!own) {
         wire['get-' + k] = () => { if (meta.gold < m.price) return toast('Zu wenig Gold'); meta.gold -= m.price; meta.own.push(k); meta.team = [...meta.team.slice(1), k]; toast(`${m.name} ist jetzt in deinem Team`, 'goal'); };
-        list.push(`<div class="card brut new1"><div class="more">${box(k, true)}<span><b>${m.name}</b><small>${m.desc}</small></span></div>${buy('get-' + k, 'coin', m.price, meta.gold >= m.price, '<small>Entdecken</small>')}</div>`); continue;
+        list.push(`<div class="card brut new1"><div class="more">${box(k, true)}<span><b>${m.name}</b><small>${m.desc}</small></span></div>${pay('get-' + k, 'coin', m.price, meta.gold >= m.price)}</div>`); continue;
       }
       wire['evo-' + k] = () => { const why = broodStop(meta, k); if (startBrood(meta, k)) return; toast({ busy: 'Die Brutkammer ist belegt', xp: `Noch ${need - xp} Erfahrung nötig`, gold: 'Zu wenig Gold', shards: 'Zu wenig Splitter' }[why]); };
       const pics = n ? box('evo_' + k) : `<div class="turn">${box(k)}<i>›</i>${box('evo_' + k, true)}</div>`;
       const text = x => dmg(x), desc = n ? e.gain : `Wird zu ${e.name}: ${e.gain}`;
       wire['about-' + k] = about(k, n ? e.name : m.name, n, D.EVO_MAX, desc, text, `<div class="crew">${figure(n ? 'evo_' + k : k)}</div>`);
-      const why = { busy: 'Kammer belegt', xp: 'Erfahrung fehlt', gold: 'Gold fehlt', shards: 'Splitter fehlen' }[stop];
-      const right = full ? DONE : j?.k === k ? busyTill(j.end) : btn('evo-' + k, `<small>${why || lasts(broodTime(k, n))}</small><span>${icon('coin', 18)}${short(cost.gold)}</span><span>${icon('shard', 18)}${cost.shards}</span>`, 'pay cost2 ' + (stop ? 'off' : 'gold'));
-      list.push(card(k, { cls: 'brut', name: n ? e.name : m.name, n, max: D.EVO_MAX, desc, pic: pics, now: text(n), next: full ? '' : text(n + 1), right, extra: full || j?.k === k ? '' : `<div class="xp"><span>Erfahrung</span><div class="bar"><i style="width:${xp / need * 100}%"></i></div><span>${xp >= need ? 'Bereit!' : `${xp}/${need}`}</span></div>` }));
+      const right = full ? DONE : j?.k === k ? busyTill(j.end) : stop === 'xp' || xp < need ? btn('evo-' + k, `<span>${xp}/${need}</span><small>Erfahrung</small>`, 'pay off') : btn('evo-' + k, `<span>${icon('coin', 18)}${short(cost.gold)}</span><span>${icon('shard', 18)}${cost.shards}</span><small>${span(broodTime(k, n))}</small>`, 'pay cost2 ' + (stop ? 'off' : 'gold'));
+      list.push(card(k, { cls: 'brut', name: n ? e.name : m.name, n, max: D.EVO_MAX, say: n ? '' : `Wird zu ${e.name}`, pic: pics, now: text(n), next: full ? '' : text(n + 1), right }));
     }
     const up = j && b.lv[j.k], nest = j ? `<div class="nest on">${figure('evo_' + j.k, !up)}</div><h3>${up ? `${D.EVO[j.k].name} wird stärker` : `${D.MONSTERS[j.k].name} verwandelt sich`}</h3><div class="bar"><u data-start="${j.start}" data-stop="${j.end}"></u></div><p>Fertig in <b data-end="${j.end}"></b></p>${meta.glut > 0 ? btn('hurry', `${icon('glut', 22)}1 Glut: −${D.GLOW_MIN} Min. <small>(noch ${meta.glut})</small>`, 'gold') : `<p>${glutNote(true)}</p>`}` : `<div class="nest">${icon('egg', 74)}</div><p>Die Brutkammer ist frei. Such dir unten ein Monster aus.</p>`;
     wire.hurry = () => { hurry(meta, j); };
@@ -358,22 +347,22 @@ const pages = {
     labTick();
   },
   up() {
-    const wire = {}, tip = advice(); const list = [];
+    const wire = {}; const list = [];
     for (const [id, u] of Object.entries(D.UPGRADES)) {
       const n = meta.up[id] || 0, cost = upCost(id, n), full = n >= u.max, now = u.text(n), next = full ? '' : u.text(n + 1);
       wire[id] = () => { if (full) return; if (meta.gold < cost) return lack('coin', cost, meta.gold); settleRaid(meta); meta.gold -= cost; meta.up[id] = n + 1; };
       wire['about-' + id] = about(id, u.name, n, u.max, ABOUT[id], u.text);
-      list.push(card(id, { name: u.name, n, max: u.max, desc: ABOUT[id], now, next, right: full ? DONE : pay(id, 'coin', cost, meta.gold, 'Verbessern'), hot: tip?.id === id }));
+      list.push(card(id, { name: u.name, n, max: u.max, now, next, right: full ? DONE : pay(id, 'coin', cost, meta.gold >= cost) }));
     }
     screen('up', 'Verbessern', `${sorted(list)}<p>Gilt ab der nächsten Runde.</p>`, wire);
   },
   powers() {
-    const wire = {}, tip = advice(); const list = [];
+    const wire = {}; const list = [];
     for (const [id, p] of Object.entries(D.POWERS)) {
       const n = meta.powers[id] || 0, cost = D.powerCost(id, n), full = n >= D.POWER_MAX, now = n ? p.text(n) : 'Gesperrt', next = full ? '' : p.text(n + 1);
       wire[id] = () => { if (full) return; if (meta.shards < cost) return lack('shard', cost, meta.shards); meta.shards -= cost; meta.powers[id] = n + 1; };
       wire['about-' + id] = about(id, p.name, n, D.POWER_MAX, p.desc, x => x ? p.text(x) : 'Noch gesperrt');
-      list.push(card(id, { name: p.name, n, max: D.POWER_MAX, desc: p.desc, now, next, right: full ? DONE : pay(id, 'shard', cost, meta.shards, n ? 'Verbessern' : 'Freischalten'), hot: tip?.id === id }));
+      list.push(card(id, { name: p.name, n, max: D.POWER_MAX, say: n ? '' : p.desc, now, next, right: full ? DONE : pay(id, 'shard', cost, meta.shards >= cost) }));
     }
     screen('powers', 'Verbessern', `${sorted(list)}<p>Seelensplitter bekommst du von Bossen, in Welt ${pick} je ${D.bossShards(pick)}.</p>`, wire);
   },
@@ -453,11 +442,9 @@ function home() {
   if (shown === 'home') return;
   const top = meta.bests[pick] || 0, goal = waveGoals(meta, pick).find(g => g.state === 'open'), tip = advice();
   const wire = { ...tabWire(), new: fresh, team: open('team'), goals: open('goals'), map: open('map'), less: () => { pick = Math.max(1, pick - 1); }, more: () => { pick = Math.min(meta.depth, pick + 1); } };
-  if (tip) wire.tip = () => { limb = null; page = tip.to; };
-  overlay('home', `<div class="top">${money('coin', meta.gold)}${money('shard', meta.shards)}</div><div class="body home"><div class="stage"><img src="assets/sprites/home_gate.webp" alt="" decoding="sync"><h1 class="logo"><span>Blob</span> <em>&amp;</em> <i>Bones</i></h1><button class="squad" data-a="team" aria-label="Team ändern">${meta.team.map(k => pic(k)).join('')}</button></div></div>
-    <div class="gate">${tip ? `<button class="hintline" data-a="tip">${icon(tip.ic, 32)}<span><small>${tip.label || 'Lohnt sich jetzt'}</small><b>${tip.text}</b></span><i class="arrow right"></i></button>` : ''}
-    <div class="depth">${turn('less', 'Vorherige Welt', pick > 1)}<div><b>Welt ${pick}</b><small>${world(pick).name}</small></div>${turn('more', 'Nächste Welt', pick < meta.depth)}</div>${goal ? `<div class="reach"><div class="bar"><i style="width:${Math.min(100, top / goal.need * 100)}%"></i></div><span>Welle ${top} von ${goal.need} · Belohnung ${prize(goal)}</span></div>` : ''}
-    ${btn('new', `${icon('fight', 36)}Kämpfen`, 'go xl')}<div class="two">${btn('map', `${icon('map', 24)}Karte`, 'quiet')}${btn('goals', `${icon('trophy', 24)}Ziele`, 'quiet')}</div></div>${navBar('home', tip)}`, wire, 'page');
+  overlay('home', `<div class="top"><button data-a="map" class="mini" aria-label="Karte">${icon('map', 30)}</button><button data-a="goals" class="mini" aria-label="Ziele">${icon('trophy', 30)}${readyGoals(meta).length ? '<i class="dot"></i>' : ''}</button><s></s>${money('coin', meta.gold)}${money('shard', meta.shards)}</div><div class="body home"><div class="stage"><img src="assets/sprites/home_gate.webp" alt="" decoding="sync"><h1 class="logo"><span>Blob</span> <em>&amp;</em> <i>Bones</i></h1><button class="squad" data-a="team" aria-label="Team ändern">${meta.team.map(k => pic(k)).join('')}</button></div></div>
+    <div class="gate"><div class="depth">${turn('less', 'Vorherige Welt', pick > 1)}<div><b>Welt ${pick}</b><small>${world(pick).name}</small></div>${turn('more', 'Nächste Welt', pick < meta.depth)}</div>
+    ${btn('new', 'Kämpfen', 'go xl')}${goal ? `<div class="reach"><div class="bar"><i style="width:${Math.min(100, top / goal.need * 100)}%"></i></div><span>Welle ${top} von ${goal.need}</span></div>` : ''}</div>${navBar('home', tip)}`, wire, 'page');
   retry();
 }
 function labTick() {
