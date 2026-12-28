@@ -208,9 +208,34 @@ const segs = (name, tip, all) => {
   return `<div class="rooms" style="--n:${parts.length}">${parts.map(([id, t]) => { all['part-to-' + id] = () => { limb = null; page = id; }; return `<button data-a="part-to-${id}" class="${id === name ? 'on' : ''}"${id === name ? ' aria-current="page"' : ''}>${t}${id !== name && tip?.to === id ? badge(true) : ''}</button>`; }).join('')}</div>`;
 };
 const tabWire = () => { const w = { 'tab-home': () => { page = null; if (game.s.over) toMenu(); } }; for (const t of ['team', 'up', 'raid']) w['tab-' + t] = isShut(t) ? () => toast('Erst eine Runde spielen!') : () => { limb = null; page = t; }; return w; };
-// Zeile zum Kaufen: Bild, Name, Wirkung, Preis. Mehr dazu steht im Fenster beim Antippen
-const line = (id, name, now, next, right, hot) => `<div class="card line${hot ? ' hot' : ''}"><button class="more" data-a="about-${id}" aria-label="Mehr über ${name}">${icon(id, 42)}<span><b>${name}</b><small class="now">${change(now, next)}</small></span></button>${right}</div>`;
-const about = (id, name, n, desc, now, next) => () => { ask(`<h2>${name}</h2>${icon(id, 72)}<h4>Stufe ${n}</h4>${desc ? `<p>${desc}</p>` : ''}<p class="now">${change(now, next)}</p>${btn('ok', 'Schließen')}`, { ok: () => {} }); };
+// ---------- Stufen: überall gleich ----------
+// Leiste: ein Kästchen je Stufe, das goldene kommt als Nächstes. Bei sehr vielen Stufen ein durchgehender Balken
+const meter = (n, max) => max > 20 ? `<div class="pips long"><i style="width:${n ? Math.max(3, n / max * 100) : 0}%"></i></div>` : `<div class="pips" style="--n:${max}">${Array.from({ length: max }, (_, i) => `<i class="${i < n ? i === n - 1 ? 'on last' : 'on' : i === n ? 'next' : ''}"></i>`).join('')}</div>`;
+const lvl = (n, max) => `<span class="lvl${n >= max ? ' full' : ''}">Stufe ${n}<small>/${max}</small></span>`;
+// Jetzt und Danach nebeneinander. Gemeinsame Wörter am Ende stehen klein darunter, außer die Beschreibung nennt sie schon
+const brief = t => t.replace(/\d{5,}/g, n => short(+n)); // 18990527546 → 19 B
+function gain(now, next, desc = '') {
+  now = brief(now.split(', ')[0]); next = next && brief(next.split(', ')[0]); // Nebenwerte stehen im Fenster
+  const a = nb(now).split(' '), b = nb(next || now).split(' '), unit = [];
+  while (a.length > 1 && b.length > 1 && a.at(-1) === b.at(-1)) { unit.unshift(a.pop()); b.pop(); }
+  const u = unit.join(' '), small = u && !desc.includes(u) ? `<small>${u}</small>` : '', box = (cls, label, t) => `<div class="${cls}"><small>${label}</small><b${t.length > 11 || !/\d/.test(t) ? ' class="much"' : ''}>${t}</b>${small}</div>`;
+  return `<div class="gain">${next ? `${box('', 'Jetzt', a.join(' '))}<i class="arrow right"></i>${box('next', 'Danach', b.join(' '))}` : box('top1', 'Alles erreicht', a.join(' '))}</div>`;
+}
+// Kaufknopf: sagt, was er tut, oder wie viel noch fehlt
+const UNIT = { coin: 'Gold', shard: 'Splitter' };
+const lack = (kind, cost, have) => toast(`Es fehlen ${short(Math.ceil(cost - have))} ${UNIT[kind]}`);
+const pay = (id, kind, cost, have, verb, stop) => btn(id, `<small>${stop || (have >= cost ? verb : `Es fehlen ${short(Math.ceil(cost - have))}`)}</small><span>${icon(kind, 22)}${short(cost)}</span>`, `pay ${have >= cost && !stop ? 'gold' : 'off'}`);
+// Karte für alles mit Stufen: Bild, Name, Stufe, Leiste, Jetzt → Danach, Preis
+const card = (id, o) => `<div class="card step${o.hot ? ' hot' : ''}${o.n >= o.max ? ' maxed' : ''}${o.cls ? ` ${o.cls}` : ''}"><button class="more" data-a="about-${id}" aria-label="Mehr über ${o.name}">${o.pic || icon(id, 54)}<span><span class="name"><b>${o.name}</b>${lvl(o.n, o.max)}</span><small>${nb(o.desc)}</small>${meter(o.n, o.max)}</span></button>${o.extra || ''}<div class="deal">${gain(o.now, o.next, o.desc)}${o.right}</div></div>`;
+// Fenster dazu: die nächsten Stufen und die letzte
+const about = (id, name, n, max, desc, text, more = '') => () => {
+  const rows = [...new Set([n, n + 1, n + 2, n + 3, max])].filter(x => x <= max);
+  ask(`<h2>${name}</h2>${more || icon(id, 72)}${desc ? `<p>${nb(desc)}</p>` : ''}<div class="far">${lvl(n, max)}${meter(n, max)}</div><div class="ladder">${rows.map(x => `<div class="${x === n ? 'on' : ''}"><small>${x === n ? 'Jetzt' : `Stufe ${x}`}</small><b>${nb(brief(text(x)))}</b></div>`).join('')}</div>${btn('ok', 'Schließen')}`, { ok: () => {} });
+};
+// Fertiges rutscht ans Ende der Liste
+const sorted = list => list.sort((a, b) => a.includes(' maxed') - b.includes(' maxed')).join('');
+const ABOUT = { dmg: 'Schaden aller Monster', mana: 'Startmana in jeder Runde', lives: 'Schatz-Leben: so viel dürfen Helden stehlen', raid: 'Mehr Raubzug-Gold' };
+const tally = (n, max) => `<div class="bar tally"><i style="width:${n / max * 100}%"></i></div>`;
 // Seite mit Währungen oben und Leiste unten; während einer Runde stattdessen mit Zurück-Knopf
 function screen(name, title, body, wire, cls = '') {
   visit(name);
@@ -221,7 +246,7 @@ function screen(name, title, body, wire, cls = '') {
 const monster = (k, on, tag, sub, info = true) => { const m = mon(k); return `<${tag ? `button data-a="${tag}" aria-pressed="${on}"` : 'div'} data-k="${k}" class="mon ${m.hybrid ? 'gild' : meta.brood.lv[k] ? 'silver' : 'bronze'}${on ? ' on' : ''}" style="--t:${m.color}"><div class="pic">${pic(k)}</div>${info ? `<span class="info" aria-label="Werte">${icon('info', 24)}</span>` : ''}<b>${m.name}</b>${sub || ''}${on ? `<span class="tick">${icon('check', 18)}</span>` : ''}</${tag ? 'button' : 'div'}>`; };
 const unknown = (k, sub = '') => `<div class="mon un"><div class="pic">${pic(k, true)}</div><b>???</b>${sub}</div>`;
 const recipe = k => { const [a, b] = k.split('_'); const half = x => `<span style="--t:${mon(x).color}">${pic(x)}</span>`; return `<div class="recipe">${half(a)}+${half(b)}</div>`; };
-const bookHtml = () => `<h3>Hybride <small>${meta.found.length} von ${D.HYBRIDS.length} entdeckt</small></h3><p>Zieh zwei verschiedene Monster ab ★★★ aufeinander.</p><div class="grid">${D.HYBRIDS.map(k => meta.found.includes(k) ? monster(k, false, '', `<small>${mon(k).desc}</small>${recipe(k)}`) : unknown(k, recipe(k))).join('')}</div>`;
+const bookHtml = () => `<h3>Hybride <small>${meta.found.length} von ${D.HYBRIDS.length} entdeckt</small></h3>${tally(meta.found.length, D.HYBRIDS.length)}<p>Zieh zwei verschiedene Monster ab ★★★ aufeinander.</p><div class="grid">${D.HYBRIDS.map(k => meta.found.includes(k) ? monster(k, false, '', `<small>${mon(k).desc}</small>${recipe(k)}`) : unknown(k, recipe(k))).join('')}</div>`;
 
 // Monsterkarte: Werte auf einen Blick. u = Monster auf dem Brett, sonst gelten die Werte aus dem Menü
 const num = (n, d = 1) => n < 100 ? n.toFixed(d).replace(/\.?0+$/, '').replace('.', ',') : short(Math.round(n));
@@ -268,7 +293,7 @@ const pages = {
     const ready = readyGoals(meta), sum = { gold: ready.reduce((n, g) => n + g.gold, 0), shards: ready.reduce((n, g) => n + g.shards, 0) }, wire = { all: take() };
     const track = (mark, title, goals) => {
       const g = goals.find(g => g.state === 'ready') || goals.find(g => g.state === 'open') || goals.at(-1), won = `<span>${prize(g, '</span><span>')}</span>`; if (g.state === 'ready') wire[g.id] = take(g.id);
-      return `<div class="card goalrow"><div class="medal">${mark}</div><div><b>${title} ${short(g.need)}</b><div class="bar"><i style="width:${Math.min(100, g.have / g.need * 100)}%"></i></div><p>${g.state === 'open' ? `${short(g.have)} von ${short(g.need)}` : 'Geschafft!'}</p></div>${g.state === 'ready' ? btn(g.id, won, 'gold') : g.state === 'done' ? DONE : `<div class="prizes">${won}</div>`}</div>`;
+      return `<div class="card goalrow"><div class="medal">${mark}</div><div><b>${title} ${short(g.need)}</b><div class="bar"><i style="width:${Math.min(100, g.have / g.need * 100)}%"></i></div><p>${g.state === 'open' ? `${short(g.have)} von ${short(g.need)}` : 'Geschafft!'} · Ziel ${goals.indexOf(g) + 1} von ${goals.length}</p></div>${g.state === 'ready' ? btn(g.id, won, 'gold') : g.state === 'done' ? DONE : `<div class="prizes">${won}</div>`}</div>`;
     };
     const near = [], past = []; let finished = 0;
     for (let d = meta.top; d > 0; d--) { const g = waveGoals(meta, d); if (g.every(x => x.state === 'done')) finished++; else (d === meta.top ? near : past).push(track(d, 'Welle', g)); }
@@ -276,13 +301,14 @@ const pages = {
     screen('goals', 'Ziele', `${ready.length ? btn('all', `Alle abholen <span>${prize(sum, '</span><span>')}</span>`, 'gold xl') : ''}<h3>Aktuelle Welt</h3>${near.join('')}${past.length ? `<details><summary>Frühere Welten <small>${past.length}</small></summary>${past.join('')}</details>` : ''}<h3>Sammeln</h3>${list}${finished ? `<p>${finished === 1 ? '1 Welt' : `${finished} Welten`} komplett abgeschlossen.</p>` : ''}`, wire);
   },
   lab() {
-    const l = meta.lab, wire = { slot: () => { const c = slotCost(l); if (meta.gold >= c) { meta.gold -= c; l.slots++; } } }; let html = '';
+    const l = meta.lab, wire = { slot: () => { const c = slotCost(l); if (meta.gold >= c) { meta.gold -= c; l.slots++; } } }; const list = [];
     const news = l.news.map(id => D.LAB[id].name); l.news = [];
     for (const [id, p] of Object.entries(D.LAB)) {
       const n = l.lv[id] || 0, full = n >= p.max, job = l.jobs.find(j => j.id === id), cost = labCost(id, n);
-      wire[id] = () => { startJob(meta, id); };
-      wire['about-' + id] = about(id, p.name, n, p.desc, p.text(n), full ? '' : p.text(n + 1));
-      html += line(id, p.name, p.text(n), full ? '' : p.text(n + 1), full ? DONE : job ? busyTill(job.end) : buy(id, 'coin', cost, meta.gold >= cost && l.jobs.length < labSlots(meta), `<small>${span(labTime(id, n, meta))}</small>`));
+      const room = l.jobs.length < labSlots(meta);
+      wire[id] = () => { if (startJob(meta, id)) return; if (!room) toast('Alle Plätze belegt'); else if (meta.gold < cost) lack('coin', cost, meta.gold); };
+      wire['about-' + id] = about(id, p.name, n, p.max, p.desc, p.text);
+      list.push(card(id, { name: p.name, n, max: p.max, desc: p.desc, now: p.text(n), next: full ? '' : p.text(n + 1), right: full ? DONE : job ? busyTill(job.end) : pay(id, 'coin', cost, meta.gold, `Dauert ${span(labTime(id, n, meta))}`, room ? '' : 'Kein Platz frei') }));
     }
     const free = labSlots(meta), slots = Array.from({ length: D.LAB_SLOTS.length + free - l.slots }, (_, i) => {
       const j = l.jobs[i];
@@ -290,7 +316,7 @@ const pages = {
       if (i < free) return '<div class="slot">Platz<br>frei</div>';
       return i === free ? `<button class="slot" data-a="slot">${icon('lock', 28)}<span>${icon('coin', 16)} ${short(slotCost(l))}</span></button>` : `<div class="slot" style="opacity:.5">${icon('lock', 28)}</div>`;
     }).join('');
-    screen('lab', running ? 'Labor' : 'Verbessern', `${news.length ? `<h3>Fertig: ${news.join(', ')}</h3>` : ''}<section class="frame"><div class="tray"><div class="slots${free > l.slots ? ' five' : ''}">${slots}</div><p>${glutNote(l.jobs.length)}</p></div>${html}</section><p>Forschung läuft auch, wenn das Spiel zu ist.</p>`, wire);
+    screen('lab', running ? 'Labor' : 'Verbessern', `${news.length ? `<h3>Fertig: ${news.join(', ')}</h3>` : ''}<section class="frame"><div class="tray"><div class="slots${free > l.slots ? ' five' : ''}">${slots}</div><p>${glutNote(l.jobs.length)}</p></div>${sorted(list)}</section><p>Forschung läuft auch, wenn das Spiel zu ist.</p>`, wire);
     labTick();
   },
   team() {
@@ -301,50 +327,52 @@ const pages = {
         if (!own) { page = 'brood'; return; }
         if (!on) meta.team = [...meta.team.slice(1), k];
       };
-      return monster(k, on, k, `${own ? '' : `<span class="cost${meta.gold < m.price ? ' no' : ''}">${icon('coin', 17)}${m.price}</span>`}`);
+      return monster(k, on, k, `${own ? '' : `<span class="cost${meta.gold < m.price ? ' no' : ''}">${icon('coin', 17)}${m.price}</span>`}${own && !isShut('brood') ? `<small class="rank">Stufe ${meta.brood.lv[k] || 0}/${D.EVO_MAX}</small>${meter(meta.brood.lv[k] || 0, D.EVO_MAX)}` : ''}`);
     }).join('');
     const pairs = meta.team.flatMap((a, i) => meta.team.slice(i + 1).map(b => D.hybridOf(a, b)));
     screen('team', 'Monster', `<h3>Dein Team <small>${D.TEAM} kommen mit</small></h3><div class="grid">${cells}</div><h3>Mögliche Hybride</h3><div class="grid">${pairs.map(k => meta.found.includes(k) ? monster(k, false, '', recipe(k)) : unknown(k, recipe(k))).join('')}</div><details><summary>Alle Hybride <small>${meta.found.length} von ${D.HYBRIDS.length}</small></summary>${bookHtml()}</details>`, wire);
   },
   brood() {
-    const b = meta.brood, wire = {}, j = b.job; let html = '';
+    const b = meta.brood, wire = {}, j = b.job; const list = [];
     for (const k of D.BASE) {
       const own = meta.own.includes(k), n = b.lv[k] || 0, m = mon(k), e = D.EVO[k], full = n >= D.EVO_MAX, stop = broodStop(meta, k), cost = broodCost(k, n), need = broodNeed(k, n), xp = Math.min(need, b.xp[k] || 0), dmg = x => `+${Math.round(D.training(k, { [k]: x }) * 100 - 100)} % Schaden`;
       const box = (id, dark) => `<div class="pic" style="--t:${id === k ? D.MONSTERS[k].color : e.color}">${figure(id, dark)}</div>`;
       if (!own) {
         wire['get-' + k] = () => { if (meta.gold < m.price) return toast('Zu wenig Gold'); meta.gold -= m.price; meta.own.push(k); meta.team = [...meta.team.slice(1), k]; toast(`${m.name} ist jetzt in deinem Team`, 'goal'); };
-        html += `<div class="card brut"><div class="more">${box(k, true)}<span><b>${m.name}</b><small>${m.desc}</small></span></div>${buy('get-' + k, 'coin', m.price, meta.gold >= m.price, '<small>Entdecken</small>')}</div>`; continue;
+        list.push(`<div class="card brut new1"><div class="more">${box(k, true)}<span><b>${m.name}</b><small>${m.desc}</small></span></div>${buy('get-' + k, 'coin', m.price, meta.gold >= m.price, '<small>Entdecken</small>')}</div>`); continue;
       }
       wire['evo-' + k] = () => { const why = broodStop(meta, k); if (startBrood(meta, k)) return; toast({ busy: 'Die Brutkammer ist belegt', xp: `Noch ${need - xp} Erfahrung nötig`, gold: 'Zu wenig Gold', shards: 'Zu wenig Splitter' }[why]); };
       const pics = n ? box('evo_' + k) : `<div class="turn">${box(k)}<i>›</i>${box('evo_' + k, true)}</div>`;
-      const now = n ? change(dmg(n), full ? '' : dmg(n + 1)) : nb(`${e.gain}, ${dmg(1)}`); wire['about-' + k] = () => { ask(`<h2>${n ? e.name : m.name}</h2><div class="crew">${figure(n ? 'evo_' + k : k)}</div>${n ? `<h4>Stufe ${n}</h4><p>${nb(e.gain)}</p>` : `<p>Wird zu: <b>${e.name}</b></p>`}<p class="now">${now}</p>${btn('ok', 'Schließen')}`, { ok: () => {} }); };
-      const right = full ? DONE : j?.k === k ? busyTill(j.end) : btn('evo-' + k, `<span>${icon('coin', 18)}${short(cost.gold)}</span><span>${icon('shard', 18)}${cost.shards}</span><small>${span(broodTime(k, n))}</small>`, 'cost2 ' + (stop ? 'off' : 'gold'));
-      html += `<div class="card brut"><button class="more" data-a="about-${k}" aria-label="Mehr über ${m.name}">${pics}<span><b>${n ? e.name : m.name}</b><small>${n ? `Stufe ${n}` : `Wird zu ${e.name}`}</small></span></button>${right}${full || j?.k === k ? '' : `<div class="xp"><div class="bar"><i style="width:${xp / need * 100}%"></i></div><span>${xp >= need ? 'Bereit!' : `Erfahrung ${xp}/${need}`}</span></div>`}</div>`;
+      const text = x => dmg(x), desc = n ? e.gain : `Wird zu ${e.name}: ${e.gain}`;
+      wire['about-' + k] = about(k, n ? e.name : m.name, n, D.EVO_MAX, desc, text, `<div class="crew">${figure(n ? 'evo_' + k : k)}</div>`);
+      const why = { busy: 'Kammer belegt', xp: 'Erfahrung fehlt', gold: 'Gold fehlt', shards: 'Splitter fehlen' }[stop];
+      const right = full ? DONE : j?.k === k ? busyTill(j.end) : btn('evo-' + k, `<small>${why || `Dauert ${span(broodTime(k, n))}`}</small><span>${icon('coin', 18)}${short(cost.gold)}</span><span>${icon('shard', 18)}${cost.shards}</span>`, 'pay cost2 ' + (stop ? 'off' : 'gold'));
+      list.push(card(k, { cls: 'brut', name: n ? e.name : m.name, n, max: D.EVO_MAX, desc, pic: pics, now: text(n), next: full ? '' : text(n + 1), right, extra: full || j?.k === k ? '' : `<div class="xp"><span>Erfahrung</span><div class="bar"><i style="width:${xp / need * 100}%"></i></div><span>${xp >= need ? 'Bereit!' : `${xp}/${need}`}</span></div>` }));
     }
     const up = j && b.lv[j.k], nest = j ? `<div class="nest on">${figure('evo_' + j.k, !up)}</div><h3>${up ? `${D.EVO[j.k].name} wird stärker` : `${D.MONSTERS[j.k].name} verwandelt sich`}</h3><div class="bar"><u data-start="${j.start}" data-stop="${j.end}"></u></div><p>Fertig in <b data-end="${j.end}"></b></p>${meta.glut > 0 ? btn('hurry', `${icon('glut', 22)}1 Glut: −${D.GLOW_MIN} Min. <small>(noch ${meta.glut})</small>`, 'gold') : `<p>${glutNote(true)}</p>`}` : `<div class="nest">${icon('egg', 74)}</div><p>Die Brutkammer ist frei. Such dir unten ein Monster aus.</p>`;
     wire.hurry = () => { hurry(meta, j); };
-    screen('brood', 'Monster', `<section class="frame"><div class="tray">${nest}</div>${html}</section><p>Dein Team bekommt 1 Erfahrung je geschaffter Welle. Hybride erben den Schaden ihrer Eltern.</p>`, wire);
+    screen('brood', 'Monster', `<section class="frame"><div class="tray">${nest}</div>${sorted(list)}</section><p>Dein Team bekommt 1 Erfahrung je geschaffter Welle. Hybride erben den Schaden ihrer Eltern.</p>`, wire);
     labTick();
   },
   up() {
-    const wire = {}, tip = advice(); let html = '';
+    const wire = {}, tip = advice(); const list = [];
     for (const [id, u] of Object.entries(D.UPGRADES)) {
       const n = meta.up[id] || 0, cost = upCost(id, n), full = n >= u.max, now = u.text(n), next = full ? '' : u.text(n + 1);
-      wire[id] = () => { if (full || meta.gold < cost) return; settleRaid(meta); meta.gold -= cost; meta.up[id] = n + 1; };
-      wire['about-' + id] = about(id, u.name, n, '', now, next);
-      html += line(id, u.name, now, next, full ? DONE : buy(id, 'coin', cost, meta.gold >= cost), tip?.id === id);
+      wire[id] = () => { if (full) return; if (meta.gold < cost) return lack('coin', cost, meta.gold); settleRaid(meta); meta.gold -= cost; meta.up[id] = n + 1; };
+      wire['about-' + id] = about(id, u.name, n, u.max, ABOUT[id], u.text);
+      list.push(card(id, { name: u.name, n, max: u.max, desc: ABOUT[id], now, next, right: full ? DONE : pay(id, 'coin', cost, meta.gold, 'Verbessern'), hot: tip?.id === id }));
     }
-    screen('up', 'Verbessern', `${html}<p>Gilt ab der nächsten Runde.</p>`, wire);
+    screen('up', 'Verbessern', `${sorted(list)}<p>Gilt ab der nächsten Runde.</p>`, wire);
   },
   powers() {
-    const wire = {}, tip = advice(); let html = '';
+    const wire = {}, tip = advice(); const list = [];
     for (const [id, p] of Object.entries(D.POWERS)) {
-      const n = meta.powers[id] || 0, cost = D.powerCost(id, n), full = n >= D.POWER_MAX, now = n ? p.text(n) : 'Noch gesperrt', next = full ? '' : p.text(n + 1);
-      wire[id] = () => { if (full || meta.shards < cost) return; meta.shards -= cost; meta.powers[id] = n + 1; };
-      wire['about-' + id] = about(id, p.name, n, p.desc, now, next);
-      html += line(id, p.name, n ? `Stufe ${n}` : 'Noch gesperrt', full || !n ? '' : `Stufe ${n + 1}`, full ? DONE : buy(id, 'shard', cost, meta.shards >= cost), tip?.id === id);
+      const n = meta.powers[id] || 0, cost = D.powerCost(id, n), full = n >= D.POWER_MAX, now = n ? p.text(n) : 'Gesperrt', next = full ? '' : p.text(n + 1);
+      wire[id] = () => { if (full) return; if (meta.shards < cost) return lack('shard', cost, meta.shards); meta.shards -= cost; meta.powers[id] = n + 1; };
+      wire['about-' + id] = about(id, p.name, n, D.POWER_MAX, p.desc, x => x ? p.text(x) : 'Noch gesperrt');
+      list.push(card(id, { name: p.name, n, max: D.POWER_MAX, desc: p.desc, now, next, right: full ? DONE : pay(id, 'shard', cost, meta.shards, n ? 'Verbessern' : 'Freischalten'), hot: tip?.id === id }));
     }
-    screen('powers', 'Verbessern', `${html}<p>Seelensplitter bekommst du von Bossen, in Welt ${pick} je ${D.bossShards(pick)}.</p>`, wire);
+    screen('powers', 'Verbessern', `${sorted(list)}<p>Seelensplitter bekommst du von Bossen, in Welt ${pick} je ${D.bossShards(pick)}.</p>`, wire);
   },
   raid() {
     const wire = { collect: () => { bring(); } }, r = meta.raid, room = raidSlots(meta); settleRaid(meta);
@@ -379,7 +407,7 @@ const pages = {
       marks = `<svg viewBox="0 0 1125 2000" preserveAspectRatio="none">${P.up.map((u, j) => u < 0 ? '' : `<path d="M${P.at[u]}L${P.at[j]}" class="${level(meta, limb, j) ? 'lit' : ''}"/>`).join('')}</svg>` + P.at.map((q, j) => { wire['bone-' + j] = () => { bone = j; }; const m = level(meta, limb, j), k = P.bones[j][1]; return `<button data-a="bone-${j}" class="knot ${k}${m ? ' lit' : ''}${m >= most(limb, j) ? ' full' : ''}${isOpen(meta, limb, j) ? '' : ' shut'}${canGrow(meta, limb, j) ? ' can' : ''}${j === i ? ' on' : ''}" style="${pos(q)}" aria-label="${P.bones[j][0]}"><b>${isOpen(meta, limb, j) ? k === 'k' ? m : k === 'G' ? icon(m ? 'check' : 'star', 20) : m ? sideOf(meta, limb, j) : 'A/B' : icon('lock', 16)}</b></button>`; }).join('');
       wire.grow = () => { if (grow(meta, limb, i)) { burst = true; if (risen(meta, limb)) wake = limb; } }; for (const x of ['A', 'B']) wire['side-' + x] = () => { d.side[`${limb}-${i}`] = x; };
       const text = kind === 'H' ? `<div class="sides">${[['A', a], ['B', b]].map(([x, t]) => n ? `<button data-a="side-${x}" class="${side === x ? 'on' : ''}" aria-pressed="${side === x}"><b>${x}</b>${nb(t)}</button>` : `<div><b>${x}</b>${nb(t)}</div>`).join('')}</div>` : `<p>${kind === 'k' ? n && !full ? change(say(n), say(n + 1)) : say(n || 1) : nb(a)}</p>`;
-      panel = `<div class="about2"><b>${name}</b><small>${kind === 'k' ? `Stufe ${n} von ${most(limb, i)}` : kind === 'G' ? 'Großer Knochen' : n ? 'Herzstück: Seite jederzeit wechseln' : 'Herzstück: eine Seite wählen, jederzeit wechselbar'}</small>${text}</div>${full ? n && kind !== 'H' ? '<p class="done">Voll ausgewachsen</p>' : '' : !d.n ? `<p class="done">Grab erst einmal neu, dann erwacht das Skelett.</p>` : !open1 ? `<p class="done">Erst „${P.bones[P.up[i]][0]}“ wachsen lassen</p>` : btn('grow', `Wachsen ${icon('ur', 24)}${cost}`, d.bones >= cost ? 'go xl' : 'xl off')}<p class="wake${risen(meta, limb) ? ' on' : ''}"><b>${risen(meta, limb) ? 'Erwacht!' : `Erwacht mit allen 11 Knochen (${grown(meta, limb)}/11)`}</b> ${nb(P.wake)}</p>`;
+      panel = `<div class="about2"><b>${name}</b><small>${kind === 'k' ? `Stufe ${n} von ${most(limb, i)}` : kind === 'G' ? 'Großer Knochen' : n ? 'Herzstück: Seite jederzeit wechseln' : 'Herzstück: eine Seite wählen, jederzeit wechselbar'}</small>${kind === 'k' ? meter(n, most(limb, i)) : ''}${text}</div>${full ? n && kind !== 'H' ? '<p class="done">Voll ausgewachsen</p>' : '' : !d.n ? `<p class="done">Grab erst einmal neu, dann erwacht das Skelett.</p>` : !open1 ? `<p class="done">Erst „${P.bones[P.up[i]][0]}“ wachsen lassen</p>` : btn('grow', `Wachsen ${icon('ur', 24)}${cost}`, d.bones >= cost ? 'go xl' : 'xl off')}<p class="wake${risen(meta, limb) ? ' on' : ''}"><b>${risen(meta, limb) ? 'Erwacht!' : `Erwacht mit allen 11 Knochen (${grown(meta, limb)}/11)`}</b> ${nb(P.wake)}</p>`;
     } else {
       for (const [p, v] of Object.entries(PARTS)) { wire['part-' + p] = () => { limb = p; bone = Math.max(0, v.bones.findIndex((_, j) => canGrow(meta, p, j))); }; marks += `<button class="limb${risen(meta, p) ? ' lit' : ''}" data-a="part-${p}" style="${pos(v.sign)};--g:${v.color}"><b>${v.name}</b><small>${risen(meta, p) ? 'Erwacht!' : `${grown(meta, p)}/11`}</small>${v.bones.some((_, j) => canGrow(meta, p, j)) ? badge(true) : ''}</button>`; }
       for (const [n, a] of Object.entries(ASLEEP)) { wire['zz-' + n] = () => toast('Schläft noch tief und fest'); marks += `<button class="limb zz" data-a="zz-${n}" style="${pos(a)}"><b>${n}</b><small>${icon('lock', 14)}schläft</small></button>`; }
@@ -399,7 +427,7 @@ const pages = {
     const cards = WORLDS.map((v, i) => { const n = i + 1, own = have.includes(n), on = meta.relics.includes(n); wire['relic-' + n] = () => { if (!own) toast(`Schaffe Welle ${D.WIN_WAVE} in Welt ${n}`); else if (!wear(meta, n)) toast('Alle Plätze belegt'); };
       return `<button class="mon relic${on ? ' on' : ''}${own ? '' : ' un'}" data-a="relic-${n}" aria-pressed="${on}" style="--t:${own ? RELIC[i] : '#33261b'}"><div class="pic">${icon('relic' + n, 68)}</div><b>${own ? v.relic : '???'}</b><small>${own ? nb(v.gain) : `Welt ${n}: ${v.name}`}</small>${on ? `<span class="tick">${icon('check', 18)}</span>` : ''}</button>`; }).join('');
     const slots = Array.from({ length: SLOTS }, (_, i) => meta.relics[i] ? `<div class="slot fill">${icon('relic' + meta.relics[i], 48)}</div>` : '<div class="slot">Platz<br>frei</div>').join('');
-    screen('relics', 'Monster', `<section class="frame"><div class="tray"><div class="slots three">${slots}</div><p>Drei kommen mit in die Runde. Antippen zum Tauschen.</p></div><h3>Gefunden <small>${have.length} von ${WORLDS.length}</small></h3><div class="grid two2">${cards}</div></section>`, wire);
+    screen('relics', 'Monster', `<section class="frame"><div class="tray"><div class="slots three">${slots}</div><p>Drei kommen mit in die Runde. Antippen zum Tauschen.</p></div><h3>Gefunden <small>${have.length} von ${WORLDS.length}</small></h3>${tally(have.length, WORLDS.length)}<div class="grid two2">${cards}</div></section>`, wire);
   },
   book: () => screen('book', 'Monsterbuch', bookHtml(), {}),
 };
@@ -425,7 +453,7 @@ function home() {
   if (tip) wire.tip = () => { limb = null; page = tip.to; };
   overlay('home', `<div class="top">${money('coin', meta.gold)}${money('shard', meta.shards)}</div><div class="body home"><div class="stage"><img src="assets/sprites/home_gate.webp" alt="" decoding="sync"><h1 class="logo"><span>Blob</span> <em>&amp;</em> <i>Bones</i></h1><button class="squad" data-a="team" aria-label="Team ändern">${meta.team.map(k => pic(k)).join('')}</button></div></div>
     <div class="gate">${tip ? `<button class="hintline" data-a="tip">${icon(tip.ic, 32)}<span><small>${tip.label || 'Lohnt sich jetzt'}</small><b>${tip.text}</b></span><i class="arrow right"></i></button>` : ''}
-    <div class="depth">${turn('less', 'Vorherige Welt', pick > 1)}<div><b>Welt ${pick}</b><small>${world(pick).name}</small></div>${turn('more', 'Nächste Welt', pick < meta.depth)}</div>${goal ? `<div class="reach"><div class="bar"><i style="width:${Math.min(100, top / goal.need * 100)}%"></i></div><span>Welle ${top} von ${goal.need}</span></div>` : ''}
+    <div class="depth">${turn('less', 'Vorherige Welt', pick > 1)}<div><b>Welt ${pick}</b><small>${world(pick).name}</small></div>${turn('more', 'Nächste Welt', pick < meta.depth)}</div>${goal ? `<div class="reach"><div class="bar"><i style="width:${Math.min(100, top / goal.need * 100)}%"></i></div><span>Welle ${top} von ${goal.need} · Belohnung ${prize(goal)}</span></div>` : ''}
     ${btn('new', `${icon('fight', 36)}Kämpfen`, 'go xl')}<div class="two">${btn('map', `${icon('map', 24)}Karte`, 'quiet')}${btn('goals', `${icon('trophy', 24)}Ziele`, 'quiet')}</div></div>${navBar('home', tip)}`, wire, 'page');
   retry();
 }
