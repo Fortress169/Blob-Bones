@@ -36,7 +36,7 @@ export function nearestOnPath(x, y) {
   return best;
 }
 // Stellen auf dem Weg: giftige Pilze (Welt 6) und Netze (Welt 8). WASH = so weit muss jemand kommen, bis das Wasser kippt
-export const SPOTS = { 6: [330, 900], 8: [250, 960], 11: [320, 880] }, WASH = 700;
+export const SPOTS = { 6: [330, 900], 8: [250, 960], 11: [320, 880], 21: [300, 860], 23: [340, 900], 25: [280, 640, 1000], 28: [640], 29: [600] }, WASH = 700;
 export const cellPos = i => ({
   x: D.GX + (i % D.COLS + 0.5) * D.CELL,
   y: D.GY + (Math.floor(i / D.COLS) + 0.5) * D.CELL,
@@ -67,6 +67,7 @@ export function waveQueue(wave, depth, rule = 0) {
   const all = 7 + Math.min(18, Math.floor(wave * 1.3)), n = rule === 15 ? Math.ceil(all / 2) : all, q = [];
   const heal = wave >= (depth > 1 ? 4 : 7);
   for (let i = 0; i < n; i++) q.push(heal && i % 7 === 4 ? 'healer' : wave > 1 && i % 3 === 2 ? 'thief' : 'knight');
+  if (rule === 24) q.forEach((k, i) => { if (k === 'knight' && i % 4) q[i] = 'thief'; });
   if (wave % 5 === 0) q.splice(Math.floor(n / 2), 0, ...(rule === 3 ? ['boss', 'boss'] : rule === 10 ? ['knight', 'knight', 'boss', 'knight', 'knight'] : ['boss']));
   return q;
 }
@@ -96,7 +97,7 @@ export class Game {
     return Math.round((D.SUMMON_COST + s.summons * D.SUMMON_STEP * (1 - (s.perk.step || 0) / 100)) * (s.perk.brood === 'A' ? 0.65 : s.perk.brood === 'B' ? 1.6 : 1) * Math.pow(1.3, s.pacts.wild) * (1 - 0.04 * (s.lab.brood || 0)) * (s.auto ? 1 - (s.perk.thrift || 0) / 100 : 1));
   }
   damage(u) {
-    return D.MONSTERS[u.t].dmg * Math.pow(D.LEVEL_MULT, u.lv - 1) * Math.pow(1.4, this.s.pacts.blood) * Math.pow(1.1, this.s.dmgUp) * D.training(u.t, this.s.evo) * D.boosted(u.t, this.s.boost) * (this.has(6) ? 1.08 : 1) * (this.has(20) ? 1.1 : 1) * this.bones(u)
+    return D.MONSTERS[u.t].dmg * Math.pow(D.LEVEL_MULT, u.lv - 1) * Math.pow(1.4, this.s.pacts.blood) * Math.pow(1.1, this.s.dmgUp) * D.training(u.t, this.s.evo) * D.boosted(u.t, this.s.boost) * (this.has(6) ? 1.08 : 1) * (this.has(20) ? 1.1 : 1) * (this.has(30) ? 1.12 : 1) * (this.has(27) && D.MONSTERS[u.t].hybrid ? 1.12 : 1) * this.bones(u)
       * (1 + (D.kind(u.t, this.s.evo).grow || 0) * Math.min(D.GROW_MAX, u.kills || 0)) * D.mastery(u.t, u.lv);
   }
 
@@ -168,7 +169,7 @@ export class Game {
     } else {
       [u[a], u[b]] = [u[b], u[a]];
       // Umsetzen im Kampf betäubt kurz, Verschmelzen ist immer frei
-      if (this.s.fighting) for (const x of [u[a], u[b]]) if (x) x.st = D.MOVE_STUN;
+      if (this.s.fighting) for (const x of [u[a], u[b]]) if (x) x.st = D.MOVE_STUN * (this.has(26) ? 0.5 : 1);
     }
     return kind || 'swap';
   }
@@ -274,17 +275,19 @@ export class Game {
     if (h.bub > 0) { h.bub--; this.emit('bubble', { d: h.d, pop: !h.bub }); return; } // Seifenblase fängt Treffer ab
     const pk = s.perk; dmg *= 1 + ((h.k === 'boss' ? pk.boss : h.k === 'knight' ? pk.knight : pk.other) || 0) / 100;
     if (h.k === 'boss' && this.has(7)) dmg *= 1.15;
+    if (this.has(28) && h.hp < h.max / 2) dmg *= 1.2;
     if (h.sh > 0) { const a = Math.min(h.sh, dmg); h.sh -= a; dmg -= a; if (dmg <= 0) { this.emit('hit', { id: h.id, d: h.d, dmg: a, color: '#9fd4ff' }); return; } }
     h.hp -= dmg;
     this.emit('hit', { id: h.id, d: h.d, dmg, color });
     if (h.hp > 0) return;
     const k = D.HEROES[h.k], i = s.heroes.indexOf(h);
     if (i >= 0) s.heroes.splice(i, 1);
-    const p = s.perk, mana = (1 + (p.drip || 0) / 100) * k.mana * Math.pow(1.5, s.pacts.greed) * (s.rush > 0 ? 2 : 1) * (p.twice === 'B' ? 1.25 : 1) * (this.has(11) ? 1.1 : 1) * this.fat(h);
-    if (h.k === 'boss' && s.paid !== s.wave) { s.paid = s.wave; const n = D.bossShards(s.depth) + (p.shard && this.rnd() < p.shard / 100 ? 1 : 0) + this.extra(D.bossShards(s.depth) * (p.soul || 0) / 100) + (s.rule === 20 ? D.bossShards(s.depth) : 0); if (p.fury) s.fury = 10; if (s.owed) { s.gold += s.owed.gold * this.purse(); s.shards += s.owed.shards; s.owed = null; } s.shards += n; this.emit('shard', { d: h.d, n }); }
+    const p = s.perk, mana = (1 + (p.drip || 0) / 100) * k.mana * Math.pow(1.5, s.pacts.greed) * (s.rush > 0 ? 2 : 1) * (p.twice === 'B' ? 1.25 : 1) * (this.has(11) ? 1.1 : 1) * this.fat(h) * (s.rule === 24 && h.k === 'thief' ? 1.5 : 1);
+    if (h.k === 'boss' && s.paid !== s.wave) { s.paid = s.wave; const n = D.bossShards(s.depth) + (p.shard && this.rnd() < p.shard / 100 ? 1 : 0) + this.extra(D.bossShards(s.depth) * (p.soul || 0) / 100) + (s.rule === 20 || s.rule === 30 ? D.bossShards(s.depth) : 0) + (this.has(29) ? 1 : 0); if (p.fury) s.fury = 10; if (s.owed) { s.gold += s.owed.gold * this.purse(); s.shards += s.owed.shards; s.owed = null; } s.shards += n; this.emit('shard', { d: h.d, n }); }
     if (h.au) { s.glut += p.glow ? 2 : 1; this.emit('glut', { d: h.d }); }
-    s.mana += mana; s.gold += k.gold * (h.au ? D.GOLDEN.gold : 1) * Math.pow(1.6, s.pacts.greed) * (s.rush > 0 ? 3 : 1) * D.goldMult(s.depth) * (this.has(10) ? 1.12 : 1) * (this.has(20) ? 1.1 : 1) * (this.has(13) && h.k === 'boss' ? 2 : 1) * this.fat(h) * (s.rule === 7 && h.k === 'knight' ? 1.4 : 1) * this.purse(); s.kills++;
+    s.mana += mana; s.gold += k.gold * (h.au ? D.GOLDEN.gold : 1) * Math.pow(1.6, s.pacts.greed) * (s.rush > 0 ? 3 : 1) * D.goldMult(s.depth) * (this.has(10) ? 1.12 : 1) * (this.has(20) ? 1.1 : 1) * (this.has(13) && h.k === 'boss' ? 2 : 1) * (this.has(24) && (h.k === 'thief' || h.k === 'healer') ? 1.5 : 1) * (this.has(30) ? 1.2 : 1) * this.fat(h) * (s.rule === 7 && h.k === 'knight' ? 1.4 : 1) * this.purse(); s.kills++;
     this.emit('kill', { d: h.d, k: h.k, mana, au: h.au });
+    if (s.rule === 22 && h.d > 0 && s.pools.length < 14) { const q = posAt(h.d); s.pools.push({ x: q.x, y: q.y, r: 34, t: 4, tick: 0.5, dps: D.heroHp(s.wave, s.depth) * 0.03, slow: 0.3 }); }
     if (h.boom) {
       const p = posAt(h.d);
       this.emit('boom', p);
@@ -293,8 +296,8 @@ export class Game {
     return true;
   }
 
-  // Metzgerei: halb so viele Helden, dafür doppelt zäh und doppelte Beute
-  fat(h) { return this.s.rule === 15 && h.k !== 'boss' ? 2 : 1; }
+  // Metzgerei: halb so viele Helden, dafür doppelt zäh und doppelte Beute. Bootsfahrer im Kanalhafen geben auch das Doppelte
+  fat(h) { return (this.s.rule === 15 && h.k !== 'boss') || h.boat ? 2 : 1; }
   // Bruchteile zufällig runden
   extra(x) { return x ? Math.floor(x) + (this.rnd() < x % 1 ? 1 : 0) : 0; }
   // Gold durch das Skelett
@@ -323,6 +326,25 @@ export class Game {
     if (s.rule === 19 && s.wave % 4 === 0 && late(WASH)) { s.washed = s.wave; for (const h of s.heroes) (h.psn ??= []).push({ dps: h.max * (h.k === 'boss' ? 0.02 : 0.11), t: 4 }); this.emit('soup', {}); }
   }
 
+  // Blubberkanal: was zu festen Zeiten passiert
+  canal(dt) {
+    const s = this.s; if (!s.fighting) return;
+    if (this.has(25) && (s.tapT = (s.tapT ?? 20) - dt) <= 0) { s.tapT += 20; s.mana += 15; this.emit('tap', {}); }
+    if (s.rule === 25 && (s.steamT = (s.steamT ?? 4) - dt) <= 0) { s.steamT += 6; this.emit('steam', {}); for (const h of s.heroes.filter(h => SPOTS[25].some(d => Math.abs(h.d - d) < 55))) this.hurt(h, D.heroHp(s.wave, s.depth) * 0.4, '#e8f6ff'); }
+    if (s.rule === 28) s.crocT = Math.max(0, (s.crocT ?? 3) - dt);
+    if (s.rule === 29 && s.washed !== s.wave && s.heroes.some(h => h.d > 780)) {
+      s.washed = s.wave; const mid = SPOTS[29][0]; for (const h of s.heroes) if (h.k !== 'boss' && Math.abs(h.d - mid) < 280) { h.d += (mid - h.d) * 0.85; h.stunT = Math.max(h.stunT, 2); } this.emit('whirl', {});
+    }
+    if (s.rule === 30) for (const h of s.heroes) if (h.k === 'boss' && !h.cry && h.hp < h.max / 2) { h.cry = 1; s.queue.unshift('thief', 'thief', 'thief', 'thief'); s.spawnT = Math.min(s.spawnT, 0.5); this.emit('call', { d: h.d }); }
+  }
+  // Blubberkanal: was Helden an festen Stellen des Weges erleben. true = Held ist weg
+  wade(h, was) {
+    const s = this.s, over = d => was < d && h.d >= d, boss = h.k === 'boss';
+    if (s.rule === 21 && !boss && h.id % 5 === 0 && !h.sp) { const d = SPOTS[21][h.id / 5 % 2]; if (over(d)) { h.sp = 1; h.d = 0; this.emit('drain', { d }); } }
+    if (s.rule === 23) SPOTS[23].forEach((d, i) => { if (over(d) && !((h.sp || 0) & 1 << i)) { h.sp = (h.sp || 0) | 1 << i; h.fearT = Math.max(h.fearT || 0, boss ? 0.4 : 1.2); this.emit('quack', { d }); } });
+    if (s.rule === 28 && !boss && !h.au && !(s.crocT > 0) && Math.abs(h.d - SPOTS[28][0]) < 14) { s.crocT = 10; this.emit('gulp', { d: h.d }); h.bub = h.sh = 0; h.hp = Math.min(h.hp, 1); return this.hurt(h, 1e3); }
+  }
+
   step(dt) {
     const s = this.s;
     if (this.blocked) return;
@@ -346,27 +368,29 @@ export class Game {
       if (s.spawnT <= 0) {
         const k = s.queue.shift();
         const au = this.golden && k !== 'boss' && s.wave >= D.GOLDEN.from && this.rnd() < this.golden * (s.rule === 2 ? 3 : 1) * (this.has(2) ? 1.5 : 1) * (1 + (s.perk.golden || 0) / 100) ? D.GOLDEN.hp : 0;
-        const hp = D.heroHp(s.wave, s.depth) * D.HEROES[k].hp * Math.pow(1.25, s.pacts.greed) * (au || 1) * (s.rule === 3 && k === 'boss' ? 0.5 : 1) * (s.rule === 13 ? 1.25 : 1) * this.fat({ k });
+        const hp = D.heroHp(s.wave, s.depth) * D.HEROES[k].hp * Math.pow(1.25, s.pacts.greed) * (au || 1) * (s.rule === 3 && k === 'boss' ? 0.5 : 1) * (s.rule === 13 ? 1.25 : 1) * this.fat({ k }) * (k === 'boss' && this.has(23) ? 0.9 : 1), boat = s.rule === 26 && k !== 'boss' && s.id % 3 === 0;
         const sh = k === 'knight' && (s.rule === 7 || (s.rule === 10 && s.wave % 5 === 0)) ? hp * 0.35 : 0;
         if (au) this.emit('golden', {});
-        s.heroes.push({ ...(au && { au: 1 }), ...(sh && { sh }), ...(s.rule === 17 && k !== 'boss' && !au && s.id % 4 === 0 && { bub: 3 }), id: s.id++, k, hp, max: hp, d: 0, slow: 0, slowT: 0, stunT: 0, immT: 0 });
+        s.heroes.push({ ...(au && { au: 1 }), ...(sh && { sh }), ...(s.rule === 17 && k !== 'boss' && !au && s.id % 4 === 0 && { bub: 3 }), ...(boat && { boat: 1 }), id: s.id++, k, hp, max: hp, d: boat ? PATH_LEN * 0.2 : 0, slow: 0, slowT: 0, stunT: 0, immT: 0 });
         s.spawnT = Math.max(0.6, 1.5 - s.wave * 0.05); if (s.rule === 14) s.spawnT *= s.queue.length % 3 ? 0.3 : 2.4;
       }
     }
     if (s.rule === 9 && s.fighting && s.wave % 3 === 0 && s.washed !== s.wave && s.heroes.some(h => h.d > WASH)) {
       s.washed = s.wave; for (const h of s.heroes) h.d = Math.max(0, h.d - (h.k === 'boss' ? 110 : 220)); this.emit('wash', {});
     }
-    this.kitchen(dt);
+    this.kitchen(dt); this.canal(dt);
     const melt = (s.rule === 18 ? 0.5 : 1) * (this.has(18) ? 0.8 : 1), spiced = s.rule === 20 && s.heroes.some(h => h.k === 'boss');
     for (const h of [...s.heroes]) {
       h.slowT = Math.max(0, h.slowT - dt * melt); h.stunT = Math.max(0, h.stunT - dt); h.immT = Math.max(0, h.immT - dt);
       if (h.psn?.length) {
         let d = 0;
         for (const p of h.psn) { d += p.dps * Math.min(dt, p.t); p.t -= dt; }
+        if (s.rule === 27) d *= 2; if (this.has(22)) d *= 1.25;
         h.psn = h.psn.filter(p => p.t > 0); h.psnD = (h.psnD || 0) + d; h.psnT = (h.psnT || 0) + dt;
         if (h.psnT >= 0.5 || !h.psn.length) { const x = h.psnD; h.psnD = h.psnT = 0; if (this.hurt(h, x, '#b6e05a')) continue; }
         if (!h.psn.length) h.boom = 0;
       }
+      if (s.rule === 27 && h.hp < h.max) h.hp = Math.min(h.max, h.hp + h.max * (h.k === 'boss' ? 0.003 : 0.012) * dt);
       h.fearT = Math.max(0, (h.fearT || 0) - dt);
       const o = s.hole && Math.abs(h.d - s.hole.d) <= s.hole.r ? s.hole : null;
       const was = h.d; let pace = this.has(8) ? 0.96 : 1;
@@ -377,10 +401,12 @@ export class Game {
       if (o && h.k !== 'boss') h.d += Math.sign(o.d - h.d) * Math.min(Math.abs(o.d - h.d), D.HOLE_PULL * dt);
       else if (h.fearT > 0) h.d = Math.max(0, h.d - D.HEROES[h.k].speed * dt);
       else if (h.stunT <= 0) h.d += D.HEROES[h.k].speed * (h.slowT > 0 ? 1 - h.slow : 1) * (o ? 0.4 : 1) * pace * dt;
+      if (s.rule > 20 && this.wade(h, was)) continue;
       if (s.rule === 11) SPOTS[11].forEach((d, i) => { if (was < d && h.d >= d && !((h.sp || 0) & 1 << i)) { h.sp = (h.sp || 0) | 1 << i; h.stunT = Math.max(h.stunT, h.k === 'boss' ? 0.5 : 1.3); this.emit('slip', { d }); } });
       if (s.rule === 6) SPOTS[6].forEach((d, i) => { if (was < d && h.d >= d && !((h.sp || 0) & 1 << i)) { h.sp = (h.sp || 0) | 1 << i; (h.psn ??= []).push({ dps: h.max * (h.k === 'boss' ? 0.015 : 0.05), t: 3 }); this.emit('spore', { d }); } });
       if (h.d >= PATH_LEN) {
         const pk = s.perk;
+        if (this.has(21) && !s.lid && !h.au) { s.lid = 1; h.d = 0; this.emit('lid', {}); continue; }
         if (pk.cage && !h.au) {
           if (!(s.cageT > 0) && s.wave >= (s.cageW || 0)) { s.cageT = 10; s.cageW = s.wave + 10; this.emit('cage', {}); }
           if (s.cageT > 0) { h.d = PATH_LEN / 2; continue; }
@@ -415,7 +441,7 @@ export class Game {
         const q = posAt(h.d);
         if (Math.hypot(q.x - p.x, q.y - p.y) > p.r) continue;
         if (p.slow) { h.slow = Math.max(h.slowT > 0 ? h.slow : 0, p.slow); h.slowT = Math.max(h.slowT, 0.7); }
-        this.hurt(h, p.dps * 0.5, p.slow ? '#b6e05a' : '#ff9a5a');
+        this.hurt(h, p.dps * 0.5 * (this.has(22) ? 1.25 : 1), p.slow ? '#b6e05a' : '#ff9a5a');
       }
     }
     s.pools = s.pools.filter(p => p.t > 0);

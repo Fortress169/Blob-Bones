@@ -78,7 +78,7 @@ export const TEAM = 3, MINION_SPEED = 62, BOOM_R = 60, GROW_MAX = 50;
 export const HYBRIDS = Object.keys(MONSTERS).filter(k => MONSTERS[k].hybrid);
 export const hybridOf = (a, b) => HYBRIDS.find(h => h === `${a}_${b}` || h === `${b}_${a}`);
 
-export const WORLD_RULES = 20; // so viele Welten haben eine Besonderheit (worlds.js), tiefer gibt es keine
+export const WORLD_RULES = 30; // so viele Welten haben eine Besonderheit (worlds.js), tiefer gibt es keine
 export const HEROES = {
   knight: { name: 'Ritter', hp: 1, speed: 40, mana: 3, gold: 2, steal: 1, size: 40 },
   thief:  { name: 'Dieb', hp: 0.55, speed: 66, mana: 3, gold: 2, steal: 1, size: 36 },

@@ -117,7 +117,7 @@ const money = (kind, n) => `<div class="chip">${icon(kind, 30)}<span>${short(Mat
 const badge = n => n ? `<span class="badge">${n === true ? '!' : n}</span>` : '';
 const prize = (g, sep = ' ') => [g.gold && `${icon('coin', 16)}${short(g.gold)}`, g.shards && `${icon('shard', 16)}${g.shards}`, g.glut && `${icon('glut', 16)}${g.glut}`, g.slot && `${icon('relic10', 16)}Relikt-Platz`].filter(Boolean).join(sep);
 const TINT = { dmg: '#e2504a', mana: '#3f8df0', lives: '#e29a3a', raid: '#e29a3a', hole: '#8fa3b4', rush: '#6fc93a', time: '#4ab8dc', hail: '#c99bff', auto: '#4ab8dc', speed: '#f08a2e', brood: '#6fc93a', luck: '#e8dcb8', cd: '#6fc93a', trap: '#e2504a', blood: '#e89a94', greed: '#e8b83a', wild: '#6fc93a' };
-const RELIC = ['#8a6a4a', '#a8481e', '#5c6b8c', '#7a5a1c', '#2f6b45', '#2c6f78', '#7a3030', '#5d4a78', '#2a5f92', '#8c6a10', '#8a7a5a', '#a8641e', '#a8761e', '#8c7a1e', '#8a3a30', '#6a5040', '#2c7a78', '#2a6a9a', '#a04a24', '#8a3a3a'];
+const RELIC = ['#8a6a4a', '#a8481e', '#5c6b8c', '#7a5a1c', '#2f6b45', '#2c6f78', '#7a3030', '#5d4a78', '#2a5f92', '#8c6a10', '#8a7a5a', '#a8641e', '#a8761e', '#8c7a1e', '#8a3a30', '#6a5040', '#2c7a78', '#2a6a9a', '#a04a24', '#8a3a3a', '#4a6a70', '#3f7a3a', '#a8821e', '#9a7a2a', '#8a4a30', '#2a5f8a', '#2c7a5a', '#5a7a3a', '#2a6a92', '#8c6a10'];
 const tile = (id, lv) => `<div class="tile" style="--t:${TINT[id]}">${icon(id, 36)}${lv === undefined ? '' : `<span class="lv">Stufe ${lv}</span>`}</div>`;
 // Kachel im Ausbau: Bild und Stufe oben, darunter Name, Wirkung und Knopf
 
@@ -387,7 +387,7 @@ const pages = {
   // Weltkarte: gemalter Weg, jede Plattform ist eine Welt
   map() {
     const w = world(pick), best = meta.bests[pick] || 0, wire = { ...tabWire(), new: fresh, home: () => { page = null; }, deeper: () => { pick = meta.depth; } }, next = Math.min(meta.depth, WORLDS.length), R = realmOf(pick), first = R * 10, last = first + 10;
-    const parts = REALMS.map((r, i) => { const shut = meta.depth <= i * 10; wire['realm-' + i] = () => { if (shut) toast(`Schaffe erst Welt ${i * 10}!`); else if (i !== R) pick = Math.min(meta.depth, i * 10 + 10); }; return `<button data-a="realm-${i}" class="${i === R ? 'on' : ''}"${i === R ? ' aria-current="page"' : ''}>${shut ? icon('lock', 16) : ''}${r.name}</button>`; }).join('');
+    const parts = REALMS.slice(0, realmOf(meta.depth) + 2).map((r, i) => { const shut = meta.depth <= i * 10; wire['realm-' + i] = () => { if (shut) toast(`Schaffe erst Welt ${i * 10}!`); else if (i !== R) pick = Math.min(meta.depth, i * 10 + 10); }; return `<button data-a="realm-${i}" class="${i === R ? 'on' : ''}"${i === R ? ' aria-current="page"' : ''}>${shut ? icon('lock', 16) : ''}${r.name}</button>`; }).join('');
     const spots = WORLDS.slice(first, last).map((v, i) => { const n = first + i + 1, shut = n > meta.depth, on = n === pick; wire['world-' + n] = () => { if (shut) toast(`Schaffe erst Welt ${meta.depth}!`); else pick = n; };
       return `<button data-a="world-${n}" class="isle${shut ? ' shut' : n < meta.depth ? ' done' : ' now'}${on ? ' on' : ''}" style="left:${v.x}%;top:${v.y}%" aria-label="Welt ${n}: ${v.name}${shut ? ', noch zu' : ''}"${on ? ' aria-current="true"' : ''}>${on ? pic(meta.team[0]) : ''}<b>${shut ? icon('lock', 22) : n}</b>${n < meta.depth ? `<span>${STARS.map((_, j) => `<i class="${j < Math.max(1, stars(meta, n)) ? '' : 'no'}">${icon('star', 15)}</i>`).join('')}</span>` : ''}</button>`; }).join('');
     const mine = owned(meta).includes(pick), goal = STARS.find(x => x > D.WIN_WAVE && best < x);
@@ -447,7 +447,7 @@ const pages = {
 };
 const take = id => () => { const g = claim(meta, id); if (g.n) toast([g.gold && `+${short(g.gold)} Gold`, g.shards && `+${g.shards} Splitter`, g.glut && `+${g.glut} Glut`, g.slot && 'Neuer Platz für Relikte'].filter(Boolean).join('  '), 'goal'); };
 // Meldungen des Skeletts, Mächte im Menü (der Knochenregen erst mit seinem Knochen) und ab wie vielen Sternen Hybride gehen
-const SAY = { breath: 'Drachenfeuer!', cage: 'Schatz geschützt!', saved: 'Zweite Chance!', echo: 'Echo! Gleich noch mal', lock: 'Das Schloss hält!', grown: 'Dein Drachling wächst!', gourd: 'Achtung, Kürbis!', soup: 'Heiße Suppe!' };
+const SAY = { breath: 'Drachenfeuer!', cage: 'Schatz geschützt!', saved: 'Zweite Chance!', echo: 'Echo! Gleich noch mal', lock: 'Das Schloss hält!', grown: 'Dein Drachling wächst!', gourd: 'Achtung, Kürbis!', soup: 'Heiße Suppe!', lid: 'Gullydeckel! Zurück an den Anfang', whirl: 'Der Strudel zieht!', call: 'Der Boss ruft Hilfe!' };
 const mights = () => Object.keys(D.POWERS).filter(id => id !== 'hail' || meta.powers.hail);
 const mixFrom = () => (running ? game.s.perk.early : grew(meta, 'early')) ? '★★' : '★★★';
 // Drachengrube: gewählter Körperteil und Knochen, burst/wake = gerade gewachsen oder erwacht

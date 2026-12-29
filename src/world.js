@@ -6,11 +6,13 @@ const TINT = [null, '#7fb4ff', '#ffb27a', '#8fe0a8', '#e79aff'];
 const FIRE = [[456, 128, 1], [881, 128, 1], [55, 590, 0.9], [1278, 660, 0.9], [55, 1382, 0.9], [1281, 1478, 0.9]].map(([x, y, s]) => ({ ...onArt(x, y), s }));
 // Königsküche: Fettpfütze, Kürbis, Ofen, Käse, Fleisch, Pfeffer, Schaum, Eis, Suppe, Festmahl
 const KITCHEN = ['#ffd08a', '#ffb27a', '#ffc28a', '#ffe07a', '#ff9f8a', '#e8d08a', '#8fe0e8', '#8fc4ff', '#ff9a6a', '#ffc0e0'];
+// Blubberkanal: Gully, Schleim, Teich, Ratten, Dampf, Hafen, Sumpf, Krokodil, Strudel, Thron
+const CANAL = ['#7fd0c8', '#8fe08a', '#8fd8f0', '#d8c088', '#b8d0d8', '#7fc0e8', '#7ff0c0', '#a8d878', '#6fb0f0', '#a0e0c0'], TINTS = { 1: KITCHEN, 2: CANAL };
 export function flicker(g, depth, time) {
   FIRE.forEach((p, i) => { const w = 92 * p.s * (1 + 0.06 * Math.sin(time * 9 + i * 3)); g.globalAlpha = 0.2 + 0.09 * Math.sin(time * 7 + i * 2) + 0.05 * Math.sin(time * 12.7 + i * 5); g.drawImage(glow('#ff9a3a', 0.05), p.x - w / 2, p.y - w / 2, w, w); });
   g.globalAlpha = 1;
 }
-export function tint(g, depth, x, y, w, h) { const c = depth > 10 && depth <= 20 ? KITCHEN[depth - 11] : TINT[(depth - 1) % TINT.length]; if (!c) return; g.save(); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = 0.75; g.fillStyle = c; g.fillRect(x, y, w, h); g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.28; g.fillRect(x, y, w, h); g.restore(); }
+export function tint(g, depth, x, y, w, h) { const c = TINTS[Math.floor((depth - 1) / 10)]?.[(depth - 1) % 10] || TINT[(depth - 1) % TINT.length]; if (!c) return; g.save(); g.globalCompositeOperation = 'soft-light'; g.globalAlpha = 0.75; g.fillStyle = c; g.fillRect(x, y, w, h); g.globalCompositeOperation = 'multiply'; g.globalAlpha = 0.28; g.fillRect(x, y, w, h); g.restore(); }
 // Hintergrund für den ganzen Bildschirm hinter Kopfleiste und Pult. Was über das Bild hinausgeht, wird gespiegelt fortgesetzt.
 export function paintWorld(c, field, depth, img) {
   const R = c.getBoundingClientRect(), F = field.getBoundingClientRect(), k = F.width / 390 || 1, r = Math.min(2.5, window.devicePixelRatio || 1), ox = (F.left - R.left) / k, oy = (F.top - R.top) / k, W = R.width / k, H = R.height / k;

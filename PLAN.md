@@ -23,7 +23,7 @@ Jeder Schritt ist für sich spielbar. Erst testen, dann der nächste.
 7. ✅ Sammlung: Monsterbuch (`src/book.js`, 36 Funde mit Schadensbonus und Belohnungen), schillernde Monster, bis zu zwei weitere Relikt-Plätze
 8. Reich 2: Königsküche. ✅ Welten 11 bis 20 mit Regeln, Relikten, Bossen und eigener Karte. Dazu Kesselkröte (Welt 11) und Gabelgeier (Welt 15) als Einzelgänger ohne Hybride
 9. Entwickelte Hybride und dritte Formen. ✅ Endformen ab Brutkammer-Stufe 6, gekrönte Hybride ab Stufe 3 beider Eltern, 15 neue Funde im Buch
-10. Reich 3: Blubberkanal
+10. Reich 3: Blubberkanal. ✅ Welten 21 bis 30 mit Regeln, Relikten und eigener Karte (Bilder für Bosse und Relikte folgen)
 11. Sternenriss: zweiter Neustart mit Sternbildern
 12. Reiche 4 bis 7: Frosthöhlen, Kristallminen, Schlummergruft, Drachenschmiede
 13. Ur-Ei und Spezial-Dungeons

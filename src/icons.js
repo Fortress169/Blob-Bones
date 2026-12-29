@@ -13,7 +13,9 @@ const DRAW = {
   next(g) { rod(g, '#fff', 'M25.500 7.500v17', 3.200); toon(g, '#fff', 'M5 6.500v19a1.300 1.300 0 0 0 2 1l13-9.300a1.500 1.500 0 0 0 0-2.400L7 5.500a1.300 1.300 0 0 0-2 1Z', O); },
 };
 // Symbol je Spielwert
-const ALIAS = { dmg: 'sword', lives: 'chest', raid: 'sack', brood: 'egg', luck: 'clover', cd: 'scroll', greed: 'coin', hybrids: 'flask', kills: 'skull' };
+const ALIAS = { dmg: 'sword', lives: 'chest', raid: 'sack', brood: 'egg', luck: 'clover', cd: 'scroll', greed: 'coin', hybrids: 'flask', kills: 'skull',
+  // bis die Relikte aus dem Blubberkanal gemalt sind
+  relic21: 'gate', relic22: 'blob', relic23: 'egg', relic24: 'relic14', relic25: 'speed', relic26: 'map', relic27: 'flask', relic28: 'krallen', relic29: 'scroll', relic30: 'star' };
 const sheet = new Image(); sheet.src = URL;
 // Für das Spielfeld als Bild statt als CSS, null solange das Sammelbild noch lädt
 export function iconCanvas(id, px) {

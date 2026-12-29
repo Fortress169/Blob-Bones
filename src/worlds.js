@@ -1,7 +1,7 @@
 // Welten: jede hat Namen, Boss, eine Besonderheit (Regel in sim.js) und ein Relikt. x/y = Plattform auf der Karte in Prozent
 import { GOALS } from './data.js';
 // Je Reich zehn Welten und eine Karte. map = Bild in assets/sprites
-export const REALMS = [{ name: 'Der alte Keller', map: 'map_1' }, { name: 'Königsküche', map: 'map_2' }], realmOf = n => Math.min(REALMS.length - 1, Math.floor((n - 1) / 10));
+export const REALMS = [{ name: 'Alter Keller', map: 'map_1' }, { name: 'Königsküche', map: 'map_2' }, { name: 'Blubberkanal', map: 'map_3' }], realmOf = n => Math.min(REALMS.length - 1, Math.floor((n - 1) / 10));
 export const SLOTS = 3, STARS = [20, 35, 50];
 export const WORLDS = [
   { x: 49.9, y: 94.9, name: 'Rattengang', boss: 'Ritter Rostig', rule: 'Keine Sonderregel. Hier lernst du alles kennen.', relic: 'Rostiger Helm', gain: '+2 Schatz-Leben' },
@@ -25,6 +25,17 @@ export const WORLDS = [
   { x: 70.5, y: 32.9, name: 'Eiskeller', boss: 'Sorbetta', rule: 'Glatteis: Helden sind 25 % schneller, aber Bremsen hält doppelt so lange.', relic: 'Eislöffel', gain: 'Bremsen hält 25 % länger' },
   { x: 32.9, y: 23.9, name: 'Suppenkessel', boss: 'Meister Löffel', rule: 'Alle 4 Wellen kocht der Kessel über und verbrüht alle Helden.', relic: 'Salzstreuer', gain: 'Mächte laden 10 % schneller' },
   { x: 62.3, y: 15.9, name: 'Festtafel', boss: 'Sternekoch Gustav', rule: 'Solange der Boss lebt, laufen seine Helfer 30 % schneller. Er gibt doppelte Splitter.', relic: 'Kochmütze', gain: '+10 % Schaden und +10 % Gold' },
+  // Reich 3: Blubberkanal
+  { x: 49.9, y: 94.7, name: 'Gullytor', boss: 'Kanalmeister Rohr', rule: 'Zwei offene Gullys am Weg: Jeder fünfte Held fällt hinein und muss von vorn anfangen.', relic: 'Gullydeckel', gain: 'Der erste Held am Schatz fällt zurück an den Anfang' },
+  { x: 69.5, y: 85.5, name: 'Schleimfall', boss: 'Lady Glibber', rule: 'Besiegte Helden hinterlassen Schleim. Er bremst alle, die hindurchlaufen.', relic: 'Schleimprobe', gain: 'Gift und Pfützen machen 25 % mehr Schaden' },
+  { x: 30.3, y: 77.2, name: 'Ententeich', boss: 'Kapitän Quietsch', rule: 'Zwei Quietscheenten am Weg: Wer drauftritt, erschrickt und rennt zurück.', relic: 'Quietscheente', gain: 'Bosse haben 10 % weniger Leben' },
+  { x: 68.9, y: 67.7, name: 'Rattendorf', boss: 'Rattenfänger Rudi', rule: 'Hier leben fast nur Diebe. Sie sind schnell, bringen aber 50 % mehr Mana.', relic: 'Käserinde', gain: 'Diebe und Heiler geben 50 % mehr Gold' },
+  { x: 30.1, y: 59.3, name: 'Rohrlabyrinth', boss: 'Klempner Klaus', rule: 'Zwei Ventile am Weg zischen alle 6 Sekunden und verbrühen Helden in der Nähe.', relic: 'Ventilrad', gain: 'Alle 20 Sekunden im Kampf +15 Mana' },
+  { x: 69.6, y: 50.2, name: 'Kanalhafen', boss: "Käpt'n Nasebart", rule: 'Jeder dritte Held kommt mit dem Boot und startet weiter vorne. Er gibt doppelte Beute.', relic: 'Kompass', gain: 'Umgesetzte Monster sind nur halb so lang betäubt' },
+  { x: 32.2, y: 41.5, name: 'Leuchtsumpf', boss: 'Moorhexe Hilde', rule: 'Sumpfluft: Helden heilen sich langsam, dafür wirkt Gift doppelt.', relic: 'Moorlaterne', gain: 'Hybride machen 12 % mehr Schaden' },
+  { x: 70, y: 33.3, name: 'Krokodilnest', boss: 'Kroko-Jäger Jack', rule: 'Am Weg lauert ein Krokodil. Alle 10 Sekunden verschluckt es einen Helden.', relic: 'Krokozahn', gain: '+20 % Schaden gegen Helden unter halbem Leben' },
+  { x: 32, y: 23.8, name: 'Großer Strudel', boss: 'Admiral Wirbel', rule: 'Einmal je Welle zieht ein Strudel die Helden zusammen und hält sie 2 Sekunden fest.', relic: 'Flaschenpost', gain: 'Jeder Boss gibt 1 Splitter mehr' },
+  { x: 62.5, y: 16.8, name: 'Kanalthron', boss: 'König Kloake', rule: 'Bei halbem Leben ruft der Boss vier Diebe zu Hilfe. Er gibt doppelte Splitter.', relic: 'Kanalkrone', gain: '+12 % Schaden und +20 % Gold' },
 ];
 // Drei Plätze für Relikte, weitere bringt das Monsterbuch
 export const MORE = GOALS.book.steps.filter(r => r.slot).map(r => r.n), slots = meta => SLOTS + MORE.filter(n => meta.claimed?.['book-' + n]).length;
